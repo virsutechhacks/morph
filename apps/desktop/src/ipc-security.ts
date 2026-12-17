@@ -18,7 +18,10 @@ export function isTrustedUrl(rawUrl: string): boolean {
 }
 
 /** Sender validation (AD-10): main frame of a trusted window at a trusted origin. */
-export function isTrustedSender(event: IpcMainInvokeEvent, trustedWebContentsIds: ReadonlySet<number>): boolean {
+export function isTrustedSender(
+  event: IpcMainInvokeEvent,
+  trustedWebContentsIds: ReadonlySet<number>,
+): boolean {
   const frame = event.senderFrame;
   if (!frame || frame.parent !== null) return false;
   if (!trustedWebContentsIds.has(event.sender.id)) return false;

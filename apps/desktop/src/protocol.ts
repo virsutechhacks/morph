@@ -11,7 +11,19 @@ export function registerAppScheme(): void {
   ]);
 }
 
-const allowedExtensions = new Set([".html", ".js", ".css", ".woff2", ".woff", ".txt", ".json", ".svg", ".png", ".ico", ".webp"]);
+const allowedExtensions = new Set([
+  ".html",
+  ".js",
+  ".css",
+  ".woff2",
+  ".woff",
+  ".txt",
+  ".json",
+  ".svg",
+  ".png",
+  ".ico",
+  ".webp",
+]);
 
 /** Maps an app URL to a file inside root, rejecting traversal, dotfiles and unknown types. */
 export function resolveAppAsset(rawUrl: string, root: string): string | null {
@@ -54,10 +66,14 @@ export function buildContentSecurityPolicy(scriptHashes: readonly string[]): str
 
 function loadScriptHashes(root: string): string[] {
   const file = join(root, ".morph-csp.json");
-  if (!existsSync(file)) throw new Error("Missing .morph-csp.json; build browser-ui with its CSP step");
+  if (!existsSync(file))
+    throw new Error("Missing .morph-csp.json; build browser-ui with its CSP step");
   const parsed: unknown = JSON.parse(readFileSync(file, "utf8"));
   const hashes = (parsed as { scriptHashes?: unknown }).scriptHashes;
-  if (!Array.isArray(hashes) || !hashes.every((h) => typeof h === "string" && /^'sha256-[A-Za-z0-9+/=]+'$/.test(h))) {
+  if (
+    !Array.isArray(hashes) ||
+    !hashes.every((h) => typeof h === "string" && /^'sha256-[A-Za-z0-9+/=]+'$/.test(h))
+  ) {
     throw new Error("Invalid .morph-csp.json");
   }
   return hashes as string[];

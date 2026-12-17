@@ -20,9 +20,16 @@ describe("managed local API", () => {
 
   test("reports credential status without exposing the key", async () => {
     const secret = "sk-th-test-not-a-real-key";
-    const app = buildServer({ sessionToken: token, config: loadConfig({ env: {}, gatewayKey: secret }) });
+    const app = buildServer({
+      sessionToken: token,
+      config: loadConfig({ env: {}, gatewayKey: secret }),
+    });
     servers.push(app);
-    const res = await app.inject({ method: "GET", url: "/v1/health", headers: { authorization: `Bearer ${token}` } });
+    const res = await app.inject({
+      method: "GET",
+      url: "/v1/health",
+      headers: { authorization: `Bearer ${token}` },
+    });
     expect(res.statusCode).toBe(200);
     expect(res.body).not.toContain(secret);
     const health = apiHealthSchema.parse(res.json());
@@ -33,7 +40,11 @@ describe("managed local API", () => {
   test("reports a missing credential", async () => {
     const app = buildServer({ sessionToken: token, config: loadConfig({ env: {} }) });
     servers.push(app);
-    const res = await app.inject({ method: "GET", url: "/v1/health", headers: { authorization: `Bearer ${token}` } });
+    const res = await app.inject({
+      method: "GET",
+      url: "/v1/health",
+      headers: { authorization: `Bearer ${token}` },
+    });
     expect(apiHealthSchema.parse(res.json()).gatewayCredential).toBe("missing");
   });
 
@@ -47,6 +58,8 @@ describe("managed local API", () => {
   });
 
   test("rejects malformed model configuration", () => {
-    expect(() => loadConfig({ env: { MORPH_ANALYSIS_MODEL: "not a model" } })).toThrow(/MORPH_ANALYSIS_MODEL/);
+    expect(() => loadConfig({ env: { MORPH_ANALYSIS_MODEL: "not a model" } })).toThrow(
+      /MORPH_ANALYSIS_MODEL/,
+    );
   });
 });

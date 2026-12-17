@@ -3,6 +3,7 @@
 Read all of this file and the relevant documents before modifying the repository. These rules govern every coding agent.
 
 ## Authority
+
 1. The project owner and orchestrator own product, architectural, security, dependency, contract and scope decisions. You are an implementation engineer.
 2. Work only on the explicitly authorized task ID. Missing authorization, criteria, contract or ownership boundary requires a decision request; stop rather than improvise.
 3. LOCK.md, SYSTEM.md, BOUNDARIES.md, DESIGN.md and the authorized task are binding. A conflict or newly discovered limitation is a blocker, not permission to substitute architecture.
@@ -10,6 +11,7 @@ Read all of this file and the relevant documents before modifying the repository
 5. Ordinary code-level choices within fixed contracts are permitted. Changes to dependencies, public interfaces, persistence, security, UX behavior, cross-module ownership or acceptance criteria require approval.
 
 ## Engineering rules
+
 - No hardcoded website screens, fabricated live data, fake interactions, demo switches, silent removals, or production mock integrations. Test fixtures and explicitly isolated visual/test harnesses are allowed only as verification tools.
 - Never execute model-generated HTML, JavaScript, shell or browser automation code. Only registered, validated OpenUI components and typed allowlisted actions are allowed.
 - Never disable sandboxing, context isolation, certificate checks, CSP, schema validation or permission checks. Never collect/send credentials, cookies, auth tokens, private input values or unrelated tab contents to an LLM.
@@ -21,6 +23,7 @@ Read all of this file and the relevant documents before modifying the repository
 - No destructive changes, deletion of unrelated files, reset/stash/clean, force push, history rewrites, commits or publication without explicit authorization. Never include secrets or private page content in logs, commits or handoffs.
 
 ## Mandatory procedure (every agent: Claude Code, Codex, Gemini/Antigravity)
+
 1. Read the shared governance rules (this file).
 2. Read the current handoff (docs/handoffs/CURRENT.md) and registry (docs/tasks/REGISTRY.md).
 3. Identify the explicitly authorized task ID. None authorized means stop.
@@ -35,18 +38,22 @@ Read all of this file and the relevant documents before modifying the repository
 Read-only inspection tasks are exempt from steps 8–9 when the task forbids file changes.
 
 ## Shared resources
+
 - One repository is the source of truth. Agent-specific files (CLAUDE.md, GEMINI.md) only point here and add no rules.
 - OpenUI skill: canonical copy at `.agents/skills/openui/` (read natively by Codex, Antigravity and Gemini CLI); `.claude/skills/openui` is a symlink for Claude Code. Source and commit are pinned in `skills-lock.json`. Restore with `npx skills install`.
 - The skill is reference material only, limited to renderer, library and Gateway guidance (AD-20). It never overrides this file or LOCK.md. Never execute its deployment, deletion, account-management or setup-agent operations, and do not follow its other workflows that conflict with governance: `create`, `setup-agent` (writes AGENTS.md), `deploy`, channels, dashboards/artifacts, BYOK prompts, the `@openuidev/react-ui` AgentInterface scaffold, or hosted search tools. Agents never run `generate-api-key` or handle key values; the user configures `THESYS_API_KEY` in `apps/api/.env.local`.
 - Inference is OpenUI Gateway only, free models only (ADR-008, AD-15). Never add or require OPENAI_API_KEY, GEMINI_API_KEY or ANTHROPIC_API_KEY. Never make Gateway calls outside an explicitly authorized task and budget (AD-17).
 
 ## During execution
+
 Treat task requirements as the definition of done. Report a blocker immediately if a provider, OS or API behaves differently. Do not silently change contracts or architectural docs. If a dependency or interface must change, submit a decision request and await approval. Do not begin a subsequent task automatically.
 
 ## Handoff
+
 Run required checks; record exact commands, results and test limitations. Do not mark DONE if work is unverified, tests fail, or requirements are unmet. Update REGISTRY.md and CURRENT.md with: current phase and task ID, actual Git state, completed work, relevant files changed, verification results, known issues, unresolved blockers and decisions required, and the next authorized action (or "none authorized"). No secrets. A handoff record does not authorize new work. The next agent reads the same repository, not another agent's conversation history.
 
 ## Decision request template
+
 - Task ID, problem, reproducible evidence.
 - Existing approved rule/contract affected.
 - Options, trade-offs, recommendation and justification.
@@ -54,4 +61,5 @@ Run required checks; record exact commands, results and test limitations. Do not
 - Status: awaiting owner/orchestrator approval; do not implement proposed change.
 
 ## Completion gate
+
 Actual behavior works, required tests pass, acceptance criteria are met, handoff is current. Screenshots, attractive visuals, compilation alone, and promises are not completion evidence.

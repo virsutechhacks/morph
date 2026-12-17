@@ -1,7 +1,10 @@
 import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import {
-  type ApiBootstrapMessage, type ApiConnectionState, apiHealthSchema, apiReadyMessageSchema,
+  type ApiBootstrapMessage,
+  type ApiConnectionState,
+  apiHealthSchema,
+  apiReadyMessageSchema,
 } from "@morph/contracts";
 import { app, type UtilityProcess, utilityProcess } from "electron";
 import { readGatewayCredential } from "./credentials.js";
@@ -53,7 +56,8 @@ export class ApiSupervisor {
     child.on("exit", (code) => {
       clearTimeout(timeout);
       this.#child = null;
-      if (this.#state.state !== "failed") this.#set({ state: "stopped", reason: `exited (${code})` });
+      if (this.#state.state !== "failed")
+        this.#set({ state: "stopped", reason: `exited (${code})` });
     });
 
     const credential = app.isPackaged ? readGatewayCredential() : { status: "missing" as const };

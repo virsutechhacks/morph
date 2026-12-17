@@ -4,8 +4,20 @@
   "private": true,
   "description": "Canonical cross-module schemas: IPC, environment, errors (BOUNDARIES.md).",
   "type": "module",
-  "exports": { ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" } },
-  "files": ["dist"],
-  "scripts": { "build": "tsc -b", "dev": "tsc -b --watch --preserveWatchOutput" },
-  "dependencies": { "zod": "4.6.7" }
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -b",
+    "dev": "tsc -b --watch --preserveWatchOutput"
+  },
+  "dependencies": {
+    "zod": "4.6.7"
+  }
 }

@@ -14,11 +14,15 @@ const walk = (dir: string): void => {
       const html = readFileSync(path, "utf8");
       for (const m of html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)) {
         const body = m[1] ?? "";
-        if (body.length > 0) hashes.add(`'sha256-${createHash("sha256").update(body).digest("base64")}'`);
+        if (body.length > 0)
+          hashes.add(`'sha256-${createHash("sha256").update(body).digest("base64")}'`);
       }
     }
   }
 };
 walk(outDir);
-writeFileSync(join(outDir, ".morph-csp.json"), JSON.stringify({ scriptHashes: [...hashes].sort() }, null, 2));
+writeFileSync(
+  join(outDir, ".morph-csp.json"),
+  JSON.stringify({ scriptHashes: [...hashes].sort() }, null, 2),
+);
 console.log(`CSP: ${hashes.size} inline script hashes written to out/.morph-csp.json`);

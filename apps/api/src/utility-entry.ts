@@ -1,5 +1,5 @@
 // Entry point for the Electron utility process (apps/desktop owns its lifecycle, AD-08).
-import { apiBootstrapMessageSchema, type ApiReadyMessage } from "@morph/contracts";
+import { type ApiReadyMessage, apiBootstrapMessageSchema } from "@morph/contracts";
 import { loadConfig } from "./config.js";
 import { buildServer } from "./server.js";
 
@@ -26,7 +26,11 @@ port.on("message", (event) => {
   void start(bootstrap.data.sessionToken, bootstrap.data.gatewayKey, bootstrap.data.devEnvFile);
 });
 
-async function start(sessionToken: string, gatewayKey?: string, devEnvFile?: string): Promise<void> {
+async function start(
+  sessionToken: string,
+  gatewayKey?: string,
+  devEnvFile?: string,
+): Promise<void> {
   try {
     const config = loadConfig({ env: process.env, gatewayKey, devEnvFile });
     const app = buildServer({ sessionToken, config });

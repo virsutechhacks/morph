@@ -34,5 +34,8 @@ export function applyThemePreference(theme: ThemePreference): ThemeState {
 }
 
 export function currentThemeState(): ThemeState {
-  return { preference: nativeTheme.themeSource, resolved: nativeTheme.shouldUseDarkColors ? "dark" : "light" };
+  return {
+    preference: nativeTheme.themeSource,
+    resolved: nativeTheme.shouldUseDarkColors ? "dark" : "light",
+  };
 }

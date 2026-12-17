@@ -18,7 +18,13 @@ export const morphErrorCodeSchema = z.enum([
 ]);
 export type MorphErrorCode = z.infer<typeof morphErrorCodeSchema>;
 
-export const morphErrorSourceSchema = z.enum(["desktop", "renderer", "api", "gateway", "persistence"]);
+export const morphErrorSourceSchema = z.enum([
+  "desktop",
+  "renderer",
+  "api",
+  "gateway",
+  "persistence",
+]);
 export type MorphErrorSource = z.infer<typeof morphErrorSourceSchema>;
 
 /** Serializable error payload: safe to cross IPC/HTTP. Never contains secrets or page content. */
@@ -44,7 +50,12 @@ export class MorphError extends Error {
   }
 
   toPayload(): MorphErrorPayload {
-    return { code: this.code, message: this.message, source: this.source, retryable: this.retryable };
+    return {
+      code: this.code,
+      message: this.message,
+      source: this.source,
+      retryable: this.retryable,
+    };
   }
 }
 

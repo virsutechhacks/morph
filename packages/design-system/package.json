@@ -4,13 +4,23 @@
   "private": true,
   "description": "MORPH browser-chrome design system: tokens, themes, motion, primitives (DESIGN.md). Not the OpenUI library.",
   "type": "module",
-  "sideEffects": ["*.css"],
+  "sideEffects": [
+    "*.css"
+  ],
   "exports": {
-    ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" },
-    "./tokens": { "types": "./dist/tokens.d.ts", "default": "./dist/tokens.js" },
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./tokens": {
+      "types": "./dist/tokens.d.ts",
+      "default": "./dist/tokens.js"
+    },
     "./theme.css": "./dist/theme.css"
   },
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "build": "tsc -b && node scripts/build-css.ts",
     "dev": "tsc -b --watch --preserveWatchOutput"
@@ -22,6 +32,14 @@
     "radix-ui": "1.9.0",
     "tailwind-merge": "3.7.3"
   },
-  "peerDependencies": { "react": "19.3.1", "react-dom": "19.3.1" },
-  "devDependencies": { "@types/react": "19.3.4", "@types/react-dom": "19.3.0", "react": "19.3.1", "react-dom": "19.3.1" }
+  "peerDependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  }
 }

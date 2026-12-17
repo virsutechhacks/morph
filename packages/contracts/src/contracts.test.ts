@@ -12,13 +12,23 @@ describe("environment validation", () => {
     expect(env.THESYS_API_KEY).toBeUndefined();
   });
   test("rejects malformed model ids", () => {
-    expect(apiEnvironmentSchema.safeParse({ MORPH_ANALYSIS_MODEL: "gemini", MORPH_GENERATION_MODEL: "x/y" }).success).toBe(false);
+    expect(
+      apiEnvironmentSchema.safeParse({
+        MORPH_ANALYSIS_MODEL: "gemini",
+        MORPH_GENERATION_MODEL: "x/y",
+      }).success,
+    ).toBe(false);
   });
 });
 
 describe("typed errors", () => {
   test("MorphError round-trips through its payload schema", () => {
-    const err = new MorphError({ code: "api.unavailable", message: "API not running", source: "desktop", retryable: true });
+    const err = new MorphError({
+      code: "api.unavailable",
+      message: "API not running",
+      source: "desktop",
+      retryable: true,
+    });
     expect(morphErrorPayloadSchema.parse(err.toPayload())).toEqual(err.toPayload());
   });
 });

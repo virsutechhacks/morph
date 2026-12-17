@@ -2,10 +2,23 @@
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
   "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
   "files": {
-    "includes": ["**", "!**/dist", "!**/out", "!**/.next", "!**/release", "!**/next-env.d.ts", "!.agents", "!.claude", "!skills-lock.json", "!**/*.spec.json"]
+    "includes": [
+      "**",
+      "!**/dist",
+      "!**/out",
+      "!**/.next",
+      "!**/release",
+      "!**/next-env.d.ts",
+      "!.agents",
+      "!.claude",
+      "!skills-lock.json",
+      "!**/*.spec.json"
+    ]
   },
   "formatter": { "enabled": true, "indentStyle": "space", "indentWidth": 2, "lineWidth": 100 },
-  "javascript": { "formatter": { "quoteStyle": "double", "semicolons": "always", "trailingCommas": "all" } },
+  "javascript": {
+    "formatter": { "quoteStyle": "double", "semicolons": "always", "trailingCommas": "all" }
+  },
   "css": { "parser": { "tailwindDirectives": true } },
   "linter": {
     "enabled": true,

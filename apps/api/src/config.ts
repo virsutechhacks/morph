@@ -24,7 +24,12 @@ export function loadConfig({ env, gatewayKey, devEnvFile }: LoadConfigInput): Ap
   });
   if (!parsed.success) {
     const fields = parsed.error.issues.map((i) => i.path.join(".")).join(", ");
-    throw new MorphError({ code: "config.invalid_environment", message: `Invalid API environment: ${fields}`, source: "api", retryable: false });
+    throw new MorphError({
+      code: "config.invalid_environment",
+      message: `Invalid API environment: ${fields}`,
+      source: "api",
+      retryable: false,
+    });
   }
   return parsed.data;
 }

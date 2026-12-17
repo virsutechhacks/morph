@@ -5,7 +5,12 @@ import { broadcast, handle, trustWebContents, untrustWebContents } from "./ipc.j
 import { isTrustedUrl } from "./ipc-security.js";
 import { APP_ORIGIN, devServerUrl, preloadPath, uiRoot } from "./paths.js";
 import { handleAppScheme, registerAppScheme } from "./protocol.js";
-import { applyThemePreference, currentThemeState, loadThemePreference, saveThemePreference } from "./theme-store.js";
+import {
+  applyThemePreference,
+  currentThemeState,
+  loadThemePreference,
+  saveThemePreference,
+} from "./theme-store.js";
 
 const MIN_WIDTH = 800;
 const MIN_HEIGHT = 560;
@@ -18,21 +23,26 @@ const api = new ApiSupervisor();
 
 function hardenSessions(): void {
   // Deny all permission requests by default; specific permissions need explicit approval.
-  session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
+  session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) =>
+    callback(false),
+  );
   session.defaultSession.setPermissionCheckHandler(() => false);
   const dev = devServerUrl();
   if (dev) {
     // Development only: Next dev server needs eval + HMR websocket on loopback.
-    session.defaultSession.webRequest.onHeadersReceived({ urls: [`${dev}/*`] }, (details, callback) => {
-      callback({
-        responseHeaders: {
-          ...details.responseHeaders,
-          "Content-Security-Policy": [
-            `default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' ws://127.0.0.1:*; object-src 'none'; base-uri 'none'; frame-ancestors 'none'`,
-          ],
-        },
-      });
-    });
+    session.defaultSession.webRequest.onHeadersReceived(
+      { urls: [`${dev}/*`] },
+      (details, callback) => {
+        callback({
+          responseHeaders: {
+            ...details.responseHeaders,
+            "Content-Security-Policy": [
+              `default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' ws://127.0.0.1:*; object-src 'none'; base-uri 'none'; frame-ancestors 'none'`,
+            ],
+          },
+        });
+      },
+    );
   }
 }
 

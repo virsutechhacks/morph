@@ -10,7 +10,13 @@ export interface IconButtonProps extends Omit<ButtonProps, "children" | "size"> 
   iconSize?: IconSize;
 }
 
-export function IconButton({ icon, label, iconSize = 16, variant = "ghost", ...props }: IconButtonProps) {
+export function IconButton({
+  icon,
+  label,
+  iconSize = 16,
+  variant = "ghost",
+  ...props
+}: IconButtonProps) {
   return (
     <Button variant={variant} size="icon" aria-label={label} title={label} {...props}>
       <Icon icon={icon} size={iconSize} />

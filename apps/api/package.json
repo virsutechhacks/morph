@@ -4,9 +4,22 @@
   "private": true,
   "description": "Managed local MORPH API (Fastify). Runs in an Electron utility process; loopback only (AD-08).",
   "type": "module",
-  "exports": { "./utility-entry": "./dist/utility-entry.js" },
-  "files": ["dist"],
-  "scripts": { "build": "tsc -b", "dev": "tsc -b --watch --preserveWatchOutput" },
-  "dependencies": { "@morph/contracts": "workspace:*", "fastify": "5.12.10", "zod": "4.6.7" },
-  "devDependencies": { "@types/node": "24.19.5" }
+  "exports": {
+    "./utility-entry": "./dist/utility-entry.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -b",
+    "dev": "tsc -b --watch --preserveWatchOutput"
+  },
+  "dependencies": {
+    "@morph/contracts": "workspace:*",
+    "fastify": "5.12.10",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5"
+  }
 }

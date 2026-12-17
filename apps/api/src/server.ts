@@ -1,5 +1,10 @@
 import { timingSafeEqual } from "node:crypto";
-import { type ApiEnvironment, type ApiHealth, apiHealthSchema, type MorphErrorPayload } from "@morph/contracts";
+import {
+  type ApiEnvironment,
+  type ApiHealth,
+  apiHealthSchema,
+  type MorphErrorPayload,
+} from "@morph/contracts";
 import Fastify, { type FastifyInstance } from "fastify";
 
 export const API_VERSION = "0.0.0";
@@ -24,22 +29,37 @@ export function buildServer({ sessionToken, config }: ServerOptions): FastifyIns
 
   app.addHook("onRequest", async (request, reply) => {
     if (!tokenMatches(request.headers.authorization, sessionToken)) {
-      const error: MorphErrorPayload = { code: "api.unauthorized", message: "Unauthorized", source: "api", retryable: false };
+      const error: MorphErrorPayload = {
+        code: "api.unauthorized",
+        message: "Unauthorized",
+        source: "api",
+        retryable: false,
+      };
       return reply.code(401).send({ ok: false, error });
     }
   });
 
-  app.get("/v1/health", async (): Promise<ApiHealth> =>
-    apiHealthSchema.parse({
-      status: "ok",
-      version: API_VERSION,
-      gatewayCredential: config.THESYS_API_KEY ? "configured" : "missing",
-      models: { analysis: config.MORPH_ANALYSIS_MODEL, generation: config.MORPH_GENERATION_MODEL },
-    }),
+  app.get(
+    "/v1/health",
+    async (): Promise<ApiHealth> =>
+      apiHealthSchema.parse({
+        status: "ok",
+        version: API_VERSION,
+        gatewayCredential: config.THESYS_API_KEY ? "configured" : "missing",
+        models: {
+          analysis: config.MORPH_ANALYSIS_MODEL,
+          generation: config.MORPH_GENERATION_MODEL,
+        },
+      }),
   );
 
   app.setNotFoundHandler((_request, reply) => {
-    const error: MorphErrorPayload = { code: "api.invalid_request", message: "Not found", source: "api", retryable: false };
+    const error: MorphErrorPayload = {
+      code: "api.invalid_request",
+      message: "Not found",
+      source: "api",
+      retryable: false,
+    };
     void reply.code(404).send({ ok: false, error });
   });
 

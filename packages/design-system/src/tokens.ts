@@ -3,11 +3,30 @@
  * Values marked "derived" were added for WCAG AA and await architect confirmation.
  */
 export const colorTokenNames = [
-  "window", "sidebar", "canvas", "elevated", "border",
-  "text-primary", "text-secondary", "text-secondary-chrome",
-  "accent", "accent-foreground", "hover", "selected", "disabled-foreground", "focus-ring",
-  "success", "warning", "error", "info",
-  "chart-1", "chart-2", "chart-3", "chart-4", "chart-5", "chart-6",
+  "window",
+  "sidebar",
+  "canvas",
+  "elevated",
+  "border",
+  "text-primary",
+  "text-secondary",
+  "text-secondary-chrome",
+  "accent",
+  "accent-foreground",
+  "hover",
+  "selected",
+  "disabled-foreground",
+  "focus-ring",
+  "success",
+  "warning",
+  "error",
+  "info",
+  "chart-1",
+  "chart-2",
+  "chart-3",
+  "chart-4",
+  "chart-5",
+  "chart-6",
 ] as const;
 export type ColorToken = (typeof colorTokenNames)[number];
 export type ColorScheme = Record<ColorToken, `#${string}`>;

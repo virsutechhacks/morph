@@ -22,7 +22,10 @@ describe.each([
 ] as Array<[string, ColorScheme]>)("%s theme contrast (WCAG AA)", (_name, scheme) => {
   test.each(rules)("%s meets its minimum on its surfaces", (fg, surfaces, min) => {
     for (const surface of surfaces) {
-      expect(contrastRatio(scheme[fg], scheme[surface]), `${fg} on ${surface}`).toBeGreaterThanOrEqual(min);
+      expect(
+        contrastRatio(scheme[fg], scheme[surface]),
+        `${fg} on ${surface}`,
+      ).toBeGreaterThanOrEqual(min);
     }
   });
   test("accent-foreground on accent", () => {

@@ -1,5 +1,11 @@
 import { resolve } from "node:path";
-import { _electron as electron, type ElectronApplication, expect, type Page, test } from "@playwright/test";
+import {
+  type ElectronApplication,
+  _electron as electron,
+  expect,
+  type Page,
+  test,
+} from "@playwright/test";
 
 const desktopDir = resolve(import.meta.dirname, "../../apps/desktop");
 let app: ElectronApplication;
@@ -27,16 +33,35 @@ test("renderer is isolated: no Node globals, only the narrow bridge", async () =
     bridgeKeys: Object.keys((window as unknown as { morph: object }).morph).sort(),
     frozen: Object.isFrozen((window as unknown as { morph: object }).morph),
   }));
-  expect(globals).toEqual({ require: "undefined", process: "undefined", bridgeKeys: ["api", "app", "theme"], frozen: true });
+  expect(globals).toEqual({
+    require: "undefined",
+    process: "undefined",
+    bridgeKeys: ["api", "app", "theme"],
+    frozen: true,
+  });
 });
 
 test("BrowserWindow security preferences are enforced", async () => {
   const prefs = await app.evaluate(({ BrowserWindow }) => {
-    const wc = BrowserWindow.getAllWindows()[0]!.webContents;
-    const p = (wc as unknown as { getLastWebPreferences(): Record<string, unknown> }).getLastWebPreferences();
-    return { sandbox: p.sandbox, contextIsolation: p.contextIsolation, nodeIntegration: p.nodeIntegration, webSecurity: p.webSecurity };
+    const win = BrowserWindow.getAllWindows()[0];
+    if (!win) throw new Error("no window");
+    const wc = win.webContents;
+    const p = (
+      wc as unknown as { getLastWebPreferences(): Record<string, unknown> }
+    ).getLastWebPreferences();
+    return {
+      sandbox: p.sandbox,
+      contextIsolation: p.contextIsolation,
+      nodeIntegration: p.nodeIntegration,
+      webSecurity: p.webSecurity,
+    };
   });
-  expect(prefs).toEqual({ sandbox: true, contextIsolation: true, nodeIntegration: false, webSecurity: true });
+  expect(prefs).toEqual({
+    sandbox: true,
+    contextIsolation: true,
+    nodeIntegration: false,
+    webSecurity: true,
+  });
 });
 
 test("serves a strict CSP and rejects traversal and dotfiles", async () => {
@@ -44,7 +69,11 @@ test("serves a strict CSP and rejects traversal and dotfiles", async () => {
     const index = await fetch("/");
     const traversal = await fetch("/%2e%2e/%2e%2e/package.json");
     const dotfile = await fetch("/.morph-csp.json");
-    return { csp: index.headers.get("content-security-policy"), traversal: traversal.status, dotfile: dotfile.status };
+    return {
+      csp: index.headers.get("content-security-policy"),
+      traversal: traversal.status,
+      dotfile: dotfile.status,
+    };
   });
   expect(result.csp).toContain("script-src 'self' 'sha256-");
   expect(result.csp).not.toContain("unsafe-inline' 'unsafe-eval");
@@ -60,7 +89,9 @@ test("desktop bridge and managed API report real state", async () => {
 
 test("IPC rejects invalid payloads", async () => {
   const res = await page.evaluate(() =>
-    (window as unknown as { morph: { theme: { set(v: unknown): Promise<unknown> } } }).morph.theme.set("sepia"),
+    (
+      window as unknown as { morph: { theme: { set(v: unknown): Promise<unknown> } } }
+    ).morph.theme.set("sepia"),
   );
   expect(res).toMatchObject({ ok: false, error: { code: "ipc.invalid_payload" } });
 });

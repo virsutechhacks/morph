@@ -19,18 +19,31 @@ export default function FoundationPage() {
       </header>
       <dl className="grid grid-cols-[160px_1fr] gap-x-4 gap-y-2 rounded-menu border border-border bg-elevated p-4 text-ui">
         <dt className="text-text-secondary-chrome">Desktop bridge</dt>
-        <dd data-testid="bridge-state">{status.connected ? "connected" : "disconnected (not running inside the desktop app)"}</dd>
+        <dd data-testid="bridge-state">
+          {status.connected ? "connected" : "disconnected (not running inside the desktop app)"}
+        </dd>
         <dt className="text-text-secondary-chrome">App version</dt>
         <dd className="font-mono">{status.connected && status.info ? status.info.version : "-"}</dd>
         <dt className="text-text-secondary-chrome">Theme</dt>
-        <dd>{status.connected && status.theme ? `${status.theme.preference} → ${status.theme.resolved}` : "-"}</dd>
+        <dd>
+          {status.connected && status.theme
+            ? `${status.theme.preference} → ${status.theme.resolved}`
+            : "-"}
+        </dd>
         <dt className="text-text-secondary-chrome">Local API</dt>
         <dd data-testid="api-state">{api ? api.state : "-"}</dd>
         <dt className="text-text-secondary-chrome">Gateway key</dt>
-        <dd data-testid="gateway-credential">{api?.state === "ready" ? api.health.gatewayCredential : "-"}</dd>
+        <dd data-testid="gateway-credential">
+          {api?.state === "ready" ? api.health.gatewayCredential : "-"}
+        </dd>
       </dl>
-      {status.connected && status.error ? <p className="text-ui text-error">{status.error}</p> : null}
-      <a className="morph-focusable w-fit rounded-control text-ui text-text-secondary underline" href="/dev/design-system/">
+      {status.connected && status.error ? (
+        <p className="text-ui text-error">{status.error}</p>
+      ) : null}
+      <a
+        className="morph-focusable w-fit rounded-control text-ui text-text-secondary underline"
+        href="/dev/design-system/"
+      >
         Design-system verification surface (development only)
       </a>
     </main>

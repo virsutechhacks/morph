@@ -5,6 +5,7 @@ Status: approved product scope, architecture revision 1.0 incorporating Next.js,
 MORPH is a Chromium desktop browser that transforms public webpages into source-grounded interactive interfaces and combines selected tabs into generative workspaces. Its original visual identity uses premium sidebar-first organization, not an exact clone of Arc.
 
 ## Read in order
+
 1. AGENTS.md — binding agent governance.
 2. docs/decisions/LOCK.md — decisions and change control. Architect decisions AD-01–AD-25 are recorded here. OPEN_ITEMS.md tracks outstanding work, and COMPATIBILITY.md lists candidate versions and the pending F00 experiments.
 3. docs/architecture/SYSTEM.md — system design and ownership.
