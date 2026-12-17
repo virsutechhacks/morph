@@ -342,3 +342,45 @@ test("browser shortcuts are menu accelerators and ⌘K stays with web pages", as
   await expect(page.getByTestId("address-field")).toBeFocused();
   await page.keyboard.press("Escape");
 });
+
+test("layout holds at 1440x900, 1280x800 and the minimum window without overflow", async () => {
+  for (const [width, height] of [
+    [1440, 900],
+    [1280, 800],
+    [800, 560],
+  ] as const) {
+    await app.evaluate(
+      ({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0]?.setSize(...size),
+      [width, height] as [number, number],
+    );
+    await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(width);
+    const metrics = await page.evaluate(() => ({
+      overflowX: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      overflowY: document.documentElement.scrollHeight - document.documentElement.clientHeight,
+    }));
+    expect(metrics).toEqual({ overflowX: 0, overflowY: 0 });
+    await expect(page.getByTestId("toolbar")).toBeInViewport();
+    await expectViewFitsCanvas();
+    const canvas = await page.getByTestId("canvas").boundingBox();
+    expect(canvas?.width).toBeGreaterThan(400);
+  }
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(1280, 800));
+});
+
+test("an API outage leaves normal browsing working", async () => {
+  const killed = await app.evaluate(({ app: electronApp }) => {
+    const utility = electronApp
+      .getAppMetrics()
+      .filter((m) => m.type === "Utility" && m.name?.includes("API"));
+    for (const m of utility) process.kill(m.pid);
+    return utility.length;
+  });
+  expect(killed).toBe(1);
+  await open("/d");
+  await waitForTitle("Fixture D");
+  expect((await views(app)).attached[0]?.url).toBe(`${fx.origin}/d`);
+  await clickMenu(app, "settings");
+  await page.getByRole("button", { name: "About" }).click();
+  await expect(page.getByTestId("api-state")).not.toHaveText("ready", { timeout: 10_000 });
+  await page.keyboard.press("Escape");
+});
