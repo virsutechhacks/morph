@@ -93,7 +93,9 @@ test("desktop bridge and managed API report real state", async () => {
   await expect(page.getByTestId("api-state")).toHaveText("ready", { timeout: 20_000 });
   const status = await page.evaluate(async () => {
     const result = await window.morph?.api.getState();
-    return result?.ok && result.value.state === "ready" ? result.value.health.gatewayCredential : null;
+    return result?.ok && result.value.state === "ready"
+      ? result.value.health.gatewayCredential
+      : null;
   });
   expect(status).toMatch(/^(configured|missing)$/);
   await page.keyboard.press("Escape");
