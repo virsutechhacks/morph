@@ -85,9 +85,19 @@ test("serves a strict CSP and rejects traversal and dotfiles", async () => {
 });
 
 test("desktop bridge and managed API report real state", async () => {
-  await expect(page.getByTestId("bridge-state")).toHaveText("connected");
+  // The shell renders only once the bridge delivered real browser state.
+  await expect(page.getByTestId("disconnected")).toHaveCount(0);
+  await expect(page.getByTestId("sidebar")).toBeVisible();
+  await app.evaluate(({ Menu }) => Menu.getApplicationMenu()?.getMenuItemById("settings")?.click());
+  await page.getByRole("button", { name: "About" }).click();
   await expect(page.getByTestId("api-state")).toHaveText("ready", { timeout: 20_000 });
-  await expect(page.getByTestId("gateway-credential")).toHaveText(/^(configured|missing)$/);
+  const status = await page.evaluate(async () => {
+    const result = await window.morph?.api.getState();
+    return result?.ok && result.value.state === "ready" ? result.value.health.gatewayCredential : null;
+  });
+  expect(status).toMatch(/^(configured|missing)$/);
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("settings-content")).toHaveCount(0);
 });
 
 test("IPC rejects invalid payloads", async () => {

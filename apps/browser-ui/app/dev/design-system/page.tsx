@@ -15,17 +15,21 @@ import {
 } from "@morph/design-system";
 import { ArrowLeft, ArrowRight, Layers, RotateCw, Search } from "lucide-react";
 import { useState } from "react";
-import { useDesktopStatus } from "../../../components/use-desktop-status";
 import { getBridge } from "../../../lib/bridge";
+import { useShell } from "../../../lib/store";
+import { useShellSync } from "../../../lib/use-shell-sync";
 
 /** DEVELOPMENT-ONLY verification surface for tokens and primitives. Not product UI. */
 export default function DesignSystemVerification() {
-  const status = useDesktopStatus();
+  useShellSync();
+  const connected = useShell((s) => s.connected === true);
+  const theme = useShell((s) => s.theme);
   const [themeError, setThemeError] = useState<string | null>(null);
   const setTheme = async (preference: ThemePreference) => {
     const bridge = getBridge();
     if (!bridge) return;
     const result = await bridge.theme.set(preference);
+    if (result.ok) useShell.getState().setTheme(result.value);
     setThemeError(result.ok ? null : result.error.message);
   };
   return (
@@ -45,15 +49,15 @@ export default function DesignSystemVerification() {
           {(["system", "light", "dark"] as const).map((p) => (
             <Button
               key={p}
-              disabled={!status.connected}
-              variant={status.connected && status.theme?.preference === p ? "primary" : "secondary"}
+              disabled={!connected}
+              variant={connected && theme?.preference === p ? "primary" : "secondary"}
               onClick={() => void setTheme(p)}
             >
               {p}
             </Button>
           ))}
         </div>
-        {!status.connected ? (
+        {!connected ? (
           <p className="text-meta text-text-secondary">
             Theme switching requires the desktop bridge; following the OS setting.
           </p>
