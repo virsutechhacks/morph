@@ -1,6 +1,6 @@
 # P0-03 — Dependency compatibility and Gateway model proposal
 
-Status: **Architect-reviewed 2026-12-18 (AD-01).** The versions below are accepted as **candidates**. They are locked only after the F00 experiments in section 2a pass. Approved decisions are in LOCK.md (AD-01 to AD-25); this file holds candidates and evidence. Research date 2026-12-18. Nothing was installed or tested. Evidence types:
+Status: **F00 experiments passed 2026-12-18 (section 2b); versions locked per AD-01.** Previously: architect-reviewed (AD-01). The versions below are accepted as **candidates**. They are locked only after the F00 experiments in section 2a pass. Approved decisions are in LOCK.md (AD-01 to AD-25); this file holds candidates and evidence. Research date 2026-12-18. Nothing was installed or tested. Evidence types:
 - **D:** documented by an official source.
 - **M:** read from npm or GitHub package metadata.
 - **E:** experimentally verified. **No item is E yet.**
@@ -45,7 +45,35 @@ Status: **Architect-reviewed 2026-12-18 (AD-01).** The versions below are accept
 
 Not approved; propose at F00 if needed: eslint (10.17.0), tsx, @fastify/cors. Vite: test-runner only (AD-03).
 
-## 2a. Experiments required before locking (F00; none run yet)
+## 2b. F00 experiment results (2026-12-18, macOS 15.8.3 arm64, Apple M3)
+Isolated workspace outside the repo (scratchpad), using the exact candidate versions. Synthetic fixtures only; **no Gateway calls**. Install guard: pnpm `allowBuilds` allowed only `electron`. Denied: `@openuidev/lang-core` (telemetry postinstall), `esbuild` (optional binary check) and `electron-winstaller` (Windows-only).
+
+| # | Experiment | Command / evidence | Result |
+|---|---|---|---|
+| 1 | Node + pnpm | `devEngines.runtime` node 24.24.0 `onFail: download`; `packageManager: pnpm@12.29.0` → `pnpm exec node -v` = v24.24.0, pnpm 12.29.0 auto-downloaded | **PASS** (E) |
+| 2 | Electron install + arm64 launch | `pnpm exec electron .` → electron 45.8.1, chrome 156.0.8078.157, node 24.24.0, ABI 150, arch arm64 | **PASS** (E) |
+| 3 | Next static export | `next build` (output: export) → `out/index.html`, TS 6.0.3 type-check passed | **PASS** (E) |
+| 4 | Export via secure protocol | privileged `standard+secure` scheme, `protocol.handle` + `net.fetch`, path-normalized allowlist; `../` traversal rejected; sandboxed, context-isolated window loaded `morph-app://ui/` | **PASS** (E) |
+| 5 | React 19.3.1 + OpenUI renderer | `<Renderer>` in a client component rendered the deterministic program: "Synthetic fixture / Alpha: 1 / Beta: 2" | **PASS** (E) |
+| 6 | Matching react-lang / lang-core | `pnpm why @openuidev/lang-core` → one version, 1.3.1 (react-lang also pulls `@openuidev/devtools` 0.3.2) | **PASS** (E) |
+| 7 | OpenUI spec generation | `openui generate lib/openui.tsx --spec --out …` → spec with root/components/schema/id. The CLI collects analytics unless `--no-telemetry`. | **PASS** (E) |
+| 8 | Server-side prompt + parse | Vitest: `generateSystemPrompt({cloud:true, library: spec})` non-empty; `createParser(spec.schema)` parsed the synthetic program | **PASS** (E) |
+| 9 | Fastify streaming + cancellation | Vitest: bound `127.0.0.1:0` (dynamic port), 401 without token, `timingSafeEqual` Bearer token, SSE chunks streamed, client abort → server `close` seen and writes stopped | **PASS** (E) |
+| 10 | better-sqlite3 in Electron + FTS5 | Electron main: SQLite 3.54.1, `CREATE VIRTUAL TABLE … fts5`, MATCH returned the row. N-API prebuild, no rebuild needed. | **PASS** (E) |
+| 11 | Vitest execution (Vite peer) | `vitest run` → 2 files, 3 tests passed. Vite 8.4.4 present only as the test peer. | **PASS** (E) |
+| 12 | Playwright Electron | `playwright test` with `_electron.launch` → window text asserted, 1 passed | **PASS** (E) |
+| 13 | safeStorage | `safeStorage.isEncryptionAvailable()` = true (no encryption performed, to avoid a Keychain prompt) | **PASS** (availability only) |
+| 14 | Packaging native deps | `CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --mac dir --arm64` (identity null); the packaged binary repeated #2/#4/#5/#10, and `better-sqlite3` `.node` ran from `app.asar.unpacked` | **PASS** (E), unsigned |
+
+Findings to carry into the foundation:
+- **App size.** Desktop packaging must declare only main-process runtime dependencies. The probe bundled next/swc (650 MB). Exclude non-darwin prebuilds.
+- **Dev-only audit findings.** `pnpm audit --prod` reported no known vulnerabilities. The full audit has 26 dev-only advisories (21 high, mostly `tar`, plus glob/minimatch/semver), all through `electron-builder`/`@electron/rebuild` build tooling. They aren't shipped at runtime. Monitor them for upstream fixes.
+- **Use pnpm, not npm.** With `devEngines.runtime` set, plain `npm` commands inside the repo fail (`EBADDEVENGINES`).
+- **Electron download.** `pnpm rebuild electron` didn't fetch the binary after a guarded install. A first install with `allowBuilds` already present, or running the package's `install.js` directly, does.
+
+**Versions locked (AD-01 criteria met):** all section 1–2 candidates exercised above. lucide-react 1.94.0, @biomejs/biome 2.6.11, @fontsource-variable/inter 5.3.2 and geist 1.10.0 were verified in the foundation build, not in this probe.
+
+## 2a. Experiments required before locking (F00): status in 2b
 1. Next 16.5.3 static export served through Electron 45's restricted secure app protocol, with no Next runtime server (packaged smoke).
 2. `@openuidev/react-lang` `<Renderer>` streaming in a static-export client component, at the same lang-core version as the API.
 3. better-sqlite3 13.2.0 prebuilt binary loading in Electron 45 (main or utility process) and from an asar-unpacked package; FTS5 table create and query (AD-21).
