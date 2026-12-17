@@ -30,6 +30,7 @@
     "setup:electron": "pnpm --filter @morph/desktop exec node node_modules/electron/install.js",
     "test": "vitest run",
     "test:e2e": "playwright test",
+    "test:smoke": "MORPH_PUBLIC_SMOKE=1 playwright test tests/e2e/public-smoke.spec.ts",
     "typecheck": "tsc -b packages/contracts packages/design-system packages/browser-core packages/capture-engine packages/page-graph packages/context-engine packages/persistence packages/ai-orchestrator packages/openui-library packages/openui-runtime packages/action-engine apps/api apps/desktop && pnpm --filter @morph/browser-ui run typecheck"
   },
   "devDependencies": {
