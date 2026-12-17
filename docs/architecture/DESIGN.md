@@ -1,6 +1,6 @@
 # MORPH: visual design specification (Phase 1, AD-30)
 
-Status: owner-approved visual direction (2026-12-18). Token values marked _derived_ were added for accessibility and need architect confirmation (OPEN_ITEMS C7). The source of truth for implemented values is `packages/design-system/src/tokens.ts`. Its contrast is checked by unit tests.
+Status: owner-approved visual direction (2026-12-18). Token values marked _derived_ were added for accessibility and are architect-approved (AD-33). The source of truth for implemented values is `packages/design-system/src/tokens.ts`. Its contrast is checked by unit tests.
 
 ## 1. Design intent
 
