@@ -24,6 +24,8 @@ export const apiBootstrapMessageSchema = z.object({
   sessionToken: z.string().min(32),
   /** Gateway key from secure storage (packaged) when available; absent in development. */
   gatewayKey: z.string().min(1).optional(),
+  /** Development only: absolute path of apps/api/.env.local to load (git-ignored). */
+  devEnvFile: z.string().min(1).optional(),
 });
 export type ApiBootstrapMessage = z.infer<typeof apiBootstrapMessageSchema>;
 

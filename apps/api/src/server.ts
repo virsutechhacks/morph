@@ -1,0 +1,47 @@
+import { timingSafeEqual } from "node:crypto";
+import { type ApiEnvironment, type ApiHealth, apiHealthSchema, type MorphErrorPayload } from "@morph/contracts";
+import Fastify, { type FastifyInstance } from "fastify";
+
+export const API_VERSION = "0.0.0";
+
+export interface ServerOptions {
+  sessionToken: string;
+  config: ApiEnvironment;
+}
+
+function tokenMatches(header: string | undefined, expected: string): boolean {
+  const got = Buffer.from(header ?? "");
+  const want = Buffer.from(`Bearer ${expected}`);
+  return got.length === want.length && timingSafeEqual(got, want);
+}
+
+/**
+ * Builds the API server. Every route requires the per-session bearer token (AD-08).
+ * No inference routes exist yet; the Gateway is never called by this foundation.
+ */
+export function buildServer({ sessionToken, config }: ServerOptions): FastifyInstance {
+  const app = Fastify({ logger: false, bodyLimit: 1_048_576, trustProxy: false });
+
+  app.addHook("onRequest", async (request, reply) => {
+    if (!tokenMatches(request.headers.authorization, sessionToken)) {
+      const error: MorphErrorPayload = { code: "api.unauthorized", message: "Unauthorized", source: "api", retryable: false };
+      return reply.code(401).send({ ok: false, error });
+    }
+  });
+
+  app.get("/v1/health", async (): Promise<ApiHealth> =>
+    apiHealthSchema.parse({
+      status: "ok",
+      version: API_VERSION,
+      gatewayCredential: config.THESYS_API_KEY ? "configured" : "missing",
+      models: { analysis: config.MORPH_ANALYSIS_MODEL, generation: config.MORPH_GENERATION_MODEL },
+    }),
+  );
+
+  app.setNotFoundHandler((_request, reply) => {
+    const error: MorphErrorPayload = { code: "api.invalid_request", message: "Not found", source: "api", retryable: false };
+    void reply.code(404).send({ ok: false, error });
+  });
+
+  return app;
+}
