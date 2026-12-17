@@ -28,4 +28,5 @@
 - **Next authorized action:** none. The architect authorizes P1-D (UI/UX design) when ready.
 
 ## Future handoff template
+
 Phase and task ID, status, scope, actual branch/diff, completed work, changed paths, completed acceptance criteria, verification commands/results, known issues, unresolved blockers/decisions, next authorized action. Update this file truthfully before an agent switch. No API secrets or private source content.

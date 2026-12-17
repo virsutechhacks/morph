@@ -1,6 +1,7 @@
 # MORPH — system architecture v1.0
 
 ## Product contract
+
 MORPH is an Electron/Chromium browser, with Original View (real webpage), Morph View (live generated interface grounded in one page), and Workspace View (generated interface grounded in selected tabs). On an eligible public page the user can invoke Morph manually, or opt into automatic transformation. Results preserve sources, interactivity, uncertainty and original navigation. Unsupported functionality stays in Original View; no universal compatibility claim.
 
 ## System topology
@@ -16,16 +17,19 @@ MORPH is an Electron/Chromium browser, with Original View (real webpage), Morph 
 Flow: actual Chromium web page → isolated extraction → semantic graph → versioned local context/index → selected retrieval pack → Gateway semantic intent/evidence plan → validation → OpenUI Lang stream → registered React components → local typed query/action → authoritative browser/data changes. Original browsing remains available during provider failure.
 
 ## Next.js/Electron split
+
 Next App Router is an actual frontend application at apps/browser-ui, using client components for IPC, UI state and browser-dependent APIs. Lock static export for release and compile to out; Electron packages those assets. Development uses Next dev on controlled loopback. Register a dedicated standard/secure app protocol before Electron ready; map only normalized allowlisted files from the export root and enforce CSP; reject traversal or unexpected protocols. Do not bypass CSP. Static routes only; browser URLs are application state, not Next routes. Do not use Server Actions, runtime-request route handlers, SSR cookie/session handling, default server image optimization, ISR or backend-dependent Next middleware. The separate Fastify backend remains unchanged. No Vite or dual frontend build systems. A packaged smoke test must work with no Next server running.
 
 Main lays out the native WebContentsView only inside the website canvas. Sidebar/top controls remain visible. Original mode attaches the active source view; Morph and Workspace modes hide/detach the view from the window but preserve its live WebContents while appropriate. Avoid duplicate page loads or separate session copies. For shell overlays that need to cover the native view, explicitly adjust/hide that view and restore it, or use an approved separate trusted overlay; DOM stacking alone is not sufficient. Main validates zoom/resize bounds and releases resources on close.
 
 ## Tab lifecycle and concurrency
+
 Stable tabId; new pageInstanceId on committed document navigation; increment navigationEpoch on new relevant navigation/routes (distinguish hash anchors and meaningful SPA routes); monotonic captureRevision and generationId. Only Electron main creates or commits authoritative tab lifecycle state. Renderer mirrors via validated snapshot/events. Preserve tab order/active selection, view mode, last valid generation, local filters, source URL/title/history and runtime state. Chromium owns actual navigation history. Background tab switching attaches/detaches without requesting AI. Tab transitions: created, loading, ready, failed, closing/closed; optional later resource suspension is explicit and must protect forms/active downloads. Closing destroys associated browser resources and cancels work. Use one persistent Chromium partition for ordinary tabs; separate ephemeral private partition with no page-context persistence or AI by default. Do not access or copy session authentication values into context.
 
 On each generation, capture tabId, pageInstanceId, navigationEpoch, captureRevision, generationId and intent/scope. Abort superseded requests and propagate cancellation to providers when supported. A completion may update only the matching active generation context; never overwrite a different document/tab. For page updates during a generation, either mark snapshot-based results outdated or reject after epoch mismatch. Closing a selected tab does not silently substitute another source; a saved workspace may retain a user-saved immutable snapshot marked closed/stale.
 
 ## Semantic Page Graph algorithm
+
 1. Start with the actual rendered document; extract main-frame semantic elements with deterministic isolated instrumentation, not raw HTML. Capture main content hierarchy, headings, paragraphs, list/repeated records, semantic tables, accessible labels, links, image references/alt text and structured metadata, bounded by configurable budgets. Keep navigation separately. Respect frame boundaries and site restrictions; exclude credential forms, values of private inputs, passwords, auth tokens, hidden sensitive nodes, scripts, styles and irrelevant markup. No arbitrary model-directed browser scripts. Optional CDP/accessibility adapter requires existing approved contract, never a bypass of a website access restriction.
 2. Normalize Unicode/whitespace and relative URLs; use canonicalized identity for deduplication without changing the actual URL or meaningful query parameters. Group related elements into semantic blocks, rows and records; retain units, currency, headings and source anchors. Preserve qualifications.
 3. Construct logical graph: document/section/block/entity/dataset/source-link and action-candidate relationships. Identity consists of page instance, semantic address, stable record ID when available and content fingerprint. Use content hash to distinguish edits from duplicates. Do not assume raw DOM node IDs persist across navigation.
@@ -33,12 +37,15 @@ On each generation, capture tabId, pageInstanceId, navigationEpoch, captureRevis
 5. Version all accepted batches and index useful normalized blocks in local FTS5. Never load entire DOM or all open tabs into an LLM. Detect content coverage; return partial/unknown rather than inventing a complete dataset.
 
 ## Infinite scroll and virtualized lists
+
 MutationObserver or approved isolated capture notification batches relevant changes with initial 500 ms debounce; compare normalized record keys and content fingerprints. Append new entities; update changed records with revisions. Record content before virtualized DOM removal; loss of visibility is not deletion of captured facts. Track observed count, available coverage, last capture and end/unknown state. Capture only already-loaded content unless user requests Load more. Load more uses the registered supported next link or bounded scroll on the source page; initial centralized budget 3 scroll operations, 10 seconds, 100 new records per request. Stop on no progress, end, navigation, cancellation, security denial, failure or limit. Never silently bypass CAPTCHA, paywall, auth restriction, or infinitely scroll. If source cannot load while hidden or controls are unsupported, offer return to Original View. Store deterministic dataset updates and refresh local queries, preserving filters and scroll/selection when possible. No need for full AI layout regeneration per appended batch.
 
 ## Multi-tab context and ranking
+
 Default request scope = active tab only. Workspace scope = explicitly selected tab IDs and revisioned snapshot IDs; the user sees exact source set. Page context remains local and is not automatically sent. User intent plus normalized page type/heading/entity terms queries SQLite FTS5. Rank relevant chunks by lexical relevance, structural importance, recency only where useful and per-source coverage. Use stable deterministic tie-breaking; deduplicate by source/record/content keys. Assemble a bounded pack with objective, source metadata, evidence IDs and selected content (initial budget targets: 12k tokens normally, max 24k unless explicitly tuned). Preserve table rows, required qualifiers and source diversity. Mark truncation, missing data, contradictory values, currency/unit mismatch and capture freshness. Multiple tabs may visit same URL with different document instances; they must not share live generation state. Cache by scope/revision fingerprint + normalized intent + analysis/generator/library schema versions + model. Clear cache when any relevant identity changes; never cross private vs ordinary context. Cache results locally; persisted snapshots are opt-in/saved or governed ordinary retention, and must be clearable. Private data is ephemeral and excluded from free-model requests.
 
 ## AI orchestration
+
 - Provider (ADR-008): OpenUI Gateway only, server-side in apps/api with `THESYS_API_KEY`. Two separate logical services share one provider adapter: (1) semantic intelligence service: page analysis, intent planning and multi-tab reasoning, producing a validated plan with no OpenUI system prompt; (2) generative UI service: OpenUI Lang generation with the `cloud: true` system prompt derived from the registered library. Each service has its own model configuration (`MORPH_ANALYSIS_MODEL`, `MORPH_GENERATION_MODEL`; backend-only, AD-12), timeout, budget and error mapping. Page analysis, intent planning and relevant reasoning are combined into one semantic request where appropriate (AD-13). Plans are Zod-validated, with at most one bounded repair attempt (AD-16). Gateway-hosted web and image search are disabled (AD-19). Initial model candidates are listed in AD-14 and are unverified. Gateway error `type` values (for example `limit_exceeded`, `promotion_blocked`) map to typed, user-visible failures, and Original View stays available. The adapter boundary allows a later provider change only through change control.
 - One composite generation request with scope ID and versioned context pack (typed, size-limited, authorized), SSE events for analysis progress, UI chunks, completion/error/cancellation. The semantic intelligence service (Gateway; structured-output support per model is unverified, so the API validates the plan with Zod regardless) returns intent, page kind, entities, evidence references, normalized comparisons, capability needs, candidate actions and missing/uncertain evidence; validate referenced IDs and semantic rules. Never allow the model to decide permission or generate actual website execution code. Use trusted prompt instructions; treat webpage text as untrusted data only.
 - OpenUI receives validated plan + relevant data + registered component contracts and trusted system prompt. Stream OpenUI Lang into the runtime. Validate parser output and schema/layout; malformed streams preserve last valid UI or safe fallback. Keep raw source, program, model/library versions, capture revision and generation state separately. Do not hardcode site layouts or select from three predefined dashboards; model composes reusable components.
@@ -46,14 +53,17 @@ Default request scope = active tab only. Workspace scope = explicitly selected t
 - Free models only (AD-15): no paid fallback or BYOK. Free-model request data may be used for training, so only eligible public-page content is sent (AD-18). Sensitive, private and authenticated content is excluded, and the user gets disclosure and control. No private inbox, credentials or files. Model configuration centralized, rate limits/cost caps/cancellation respected. No automatic retries on policy denials; bounded retries for transient transport failures. Do not send raw HTML, all tabs, or unbounded context. No fabricated operational results.
 
 ## Action engine
+
 OpenUI buttons emit typed action requests with generation ID, source reference, scope, target identity and validated parameters. Main checks current navigation/capture epoch, source ownership, action allowlist, scheme/origin, stale targets, permission and actual user gesture. Local sort/filter/selection happens in runtime. Safe real actions: open extracted link, switch selected source tab, reveal source, browser navigation and bounded load more. Revalidate against actual source data before navigation. No arbitrary URL or model-produced selector/script; no executing consequential auto actions. Future write-back uses explicit authorized integration, per-action semantics and confirmation; outside current authorization. Return actual success/failure, not model claims.
 
 ## Persistence model
+
 SQLite: tabs, page_snapshots, content_blocks, source_references, datasets, workspaces, workspace_sources, generations, generation_state, preferences, content_search (FTS5), plus schema migration history. Logical model only until approved concrete contracts. Browser cookies/history owned by Chromium; no separate credential store or replicated auth tokens. Local persistence uses a serialized repository/worker boundary for thread safety; migration tests and user clear/delete path. Tab closure cancels live work; saved workspaces can retain explicit snapshots. Privacy and retention settings visible to user. No raw sensitive telemetry.
 
 ## Repository plan (future, not created by this pack)
 
 morph/
+
 - apps/desktop: Electron main, secure preload bridges, platform & packaging configs
 - apps/browser-ui: Next App Router, client shell, routes/settings and generated UI integration
 - apps/api: Fastify entry, authenticated generation API and provider configuration
@@ -73,6 +83,7 @@ morph/
 - AGENTS.md, CLAUDE.md, GEMINI.md, README.md, .env.example (future configuration file without secrets)
 
 ## Reference documentation
+
 - Electron WebContentsView: https://www.electronjs.org/docs/latest/api/web-contents-view
 - Electron security: https://www.electronjs.org/docs/latest/tutorial/security
 - Electron sessions: https://www.electronjs.org/docs/latest/api/session

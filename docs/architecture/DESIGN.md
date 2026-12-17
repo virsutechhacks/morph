@@ -1,9 +1,11 @@
 # MORPH: visual design specification (Phase 1, AD-30)
 
-Status: owner-approved visual direction (2026-12-18). Token values marked *derived* were added for accessibility and need architect confirmation (OPEN_ITEMS C7). The source of truth for implemented values is `packages/design-system/src/tokens.ts`. Its contrast is checked by unit tests.
+Status: owner-approved visual direction (2026-12-18). Token values marked _derived_ were added for accessibility and need architect confirmation (OPEN_ITEMS C7). The source of truth for implemented values is `packages/design-system/src/tokens.ts`. Its contrast is checked by unit tests.
 
 ## 1. Design intent
+
 MORPH is a premium, AI-native desktop browser. It draws on:
+
 - the sidebar-first organization of Arc;
 - the contextual, in-place AI interactions of Dia;
 - the visual precision of Linear;
@@ -12,61 +14,65 @@ MORPH is a premium, AI-native desktop browser. It draws on:
 It must not clone any of them: no copied proportions, assets, icons, gradients, layout details or branding. The signature moment is the seamless move from the real web page to a generated interface.
 
 **Principles:**
+
 - A minimal monochrome interface, with equally polished light and dark modes and a neutral accent.
 - Strong typography and clear hierarchy.
 - Compact but comfortable controls, 1 px subtle borders and restrained motion.
 - Semantic color only where it carries information, and never color as the only signal.
 
 **Prohibited:**
+
 - Decorative gradients, glowing "AI" effects and heavy glassmorphism.
 - Gratuitous badges or step numbers, and a generic dashboard aesthetic.
 - Fake OS controls.
 
 ## 2. Color tokens
 
-| Token | Light | Dark | Use |
-|---|---|---|---|
-| `window` | #F2F2F0 | #151515 | Window background behind sidebar/canvas |
-| `sidebar` | #EAEAE8 | #1B1B1B | Sidebar surface |
-| `canvas` | #FFFFFF | #202020 | Browser/Morph content canvas |
-| `elevated` | #F7F7F6 | #292929 | Popovers, palette, menus, cards |
-| `border` | #DEDEDC | #343434 | All 1 px borders/dividers |
-| `text-primary` | #171717 | #F5F5F5 | Primary text |
-| `text-secondary` | #737373 | #A3A3A3 | Secondary text on canvas (light 4.74:1 on canvas) |
-| `text-secondary-chrome` *derived* | #616161 | #A3A3A3 | Secondary text on window/sidebar/elevated/hover/selected (≥4.5:1). The approved #737373 drops to 3.94:1 on the light sidebar. |
-| `accent` | #262626 | #E5E5E5 | Primary action fill, active indicators |
-| `accent-foreground` | #FFFFFF | #151515 | Text/icons on accent (15.1:1 / 14.5:1) |
-| `hover` | #E4E4E2 | #252525 | Hover fill on chrome rows/controls |
-| `selected` | #DDDDDB | #2F2F2F | Selected tab/row fill |
-| `disabled-foreground` | #A3A3A1 | #6B6B6B | Disabled text (exempt from AA; never the only cue) |
-| `focus-ring` | #2563EB | #60A5FA | 2 px focus outline, 2 px offset (≥3:1 non-text) |
-| `success` | #127035 *derived* | #4ADE80 | Status text/icons |
-| `warning` | #9E4907 *derived* | #FBBF24 | Status text/icons |
-| `error` | #B91C1C | #F87171 | Status text/icons |
-| `info` | #1D4ED8 | #93C5FD | Status text/icons |
-| `chart-1…6` | #262626, #3B6EA8, #2F7D6D, #A86A1F, #A8475A, #6B5CA5 | #E5E5E5, #7FA8D8, #6BB8A6, #D9A35C, #D98496, #A79AE0 | Generated-UI data series. Always paired with labels/patterns. |
+| Token                             | Light                                                | Dark                                                 | Use                                                                                                                           |
+| --------------------------------- | ---------------------------------------------------- | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `window`                          | #F2F2F0                                              | #151515                                              | Window background behind sidebar/canvas                                                                                       |
+| `sidebar`                         | #EAEAE8                                              | #1B1B1B                                              | Sidebar surface                                                                                                               |
+| `canvas`                          | #FFFFFF                                              | #202020                                              | Browser/Morph content canvas                                                                                                  |
+| `elevated`                        | #F7F7F6                                              | #292929                                              | Popovers, palette, menus, cards                                                                                               |
+| `border`                          | #DEDEDC                                              | #343434                                              | All 1 px borders/dividers                                                                                                     |
+| `text-primary`                    | #171717                                              | #F5F5F5                                              | Primary text                                                                                                                  |
+| `text-secondary`                  | #737373                                              | #A3A3A3                                              | Secondary text on canvas (light 4.74:1 on canvas)                                                                             |
+| `text-secondary-chrome` _derived_ | #616161                                              | #A3A3A3                                              | Secondary text on window/sidebar/elevated/hover/selected (≥4.5:1). The approved #737373 drops to 3.94:1 on the light sidebar. |
+| `accent`                          | #262626                                              | #E5E5E5                                              | Primary action fill, active indicators                                                                                        |
+| `accent-foreground`               | #FFFFFF                                              | #151515                                              | Text/icons on accent (15.1:1 / 14.5:1)                                                                                        |
+| `hover`                           | #E4E4E2                                              | #252525                                              | Hover fill on chrome rows/controls                                                                                            |
+| `selected`                        | #DDDDDB                                              | #2F2F2F                                              | Selected tab/row fill                                                                                                         |
+| `disabled-foreground`             | #A3A3A1                                              | #6B6B6B                                              | Disabled text (exempt from AA; never the only cue)                                                                            |
+| `focus-ring`                      | #2563EB                                              | #60A5FA                                              | 2 px focus outline, 2 px offset (≥3:1 non-text)                                                                               |
+| `success`                         | #127035 _derived_                                    | #4ADE80                                              | Status text/icons                                                                                                             |
+| `warning`                         | #9E4907 _derived_                                    | #FBBF24                                              | Status text/icons                                                                                                             |
+| `error`                           | #B91C1C                                              | #F87171                                              | Status text/icons                                                                                                             |
+| `info`                            | #1D4ED8                                              | #93C5FD                                              | Status text/icons                                                                                                             |
+| `chart-1…6`                       | #262626, #3B6EA8, #2F7D6D, #A86A1F, #A8475A, #6B5CA5 | #E5E5E5, #7FA8D8, #6BB8A6, #D9A35C, #D98496, #A79AE0 | Generated-UI data series. Always paired with labels/patterns.                                                                 |
 
 Contrast rule: text tokens must reach ≥4.5:1 and UI boundaries or focus ≥3:1 on every surface where they are used. `tokens.test.ts` enforces this.
 
 ## 3. Typography
+
 - **Typefaces:** Inter for the interface (variable font, `@fontsource-variable/inter`); Geist Mono for URLs, IDs and technical values (`geist`). Both are bundled locally (AD-28), with no runtime font requests.
 - **Scale (size/line-height/weight):**
 
-| Role | Size/line-height | Weight |
-|---|---|---|
-| meta | 11/16 | 400 |
-| meta-strong | 12/16 | 500 |
-| ui | 13/18 | 400 |
-| ui-strong | 13/18 | 500 |
-| ui-lg | 14/20 | 400–500 |
-| body | 15/24 | 400 |
-| heading-sm | 20/28 | 600 |
-| heading-md | 24/32 | 600 |
-| heading-lg | 32/40 | 600 |
+| Role        | Size/line-height | Weight  |
+| ----------- | ---------------- | ------- |
+| meta        | 11/16            | 400     |
+| meta-strong | 12/16            | 500     |
+| ui          | 13/18            | 400     |
+| ui-strong   | 13/18            | 500     |
+| ui-lg       | 14/20            | 400–500 |
+| body        | 15/24            | 400     |
+| heading-sm  | 20/28            | 600     |
+| heading-md  | 24/32            | 600     |
+| heading-lg  | 32/40            | 600     |
 
-  Letter-spacing is −0.01em at 20 px and above. Interface text is 13–14 px and metadata 11–12 px.
+Letter-spacing is −0.01em at 20 px and above. Interface text is 13–14 px and metadata 11–12 px.
 
 ## 4. Geometry and spacing
+
 - **Sidebar:** 248 px default, resizable 200–340 px, collapsible. Below a 900 px window width it auto-collapses instead of covering controls.
 - **Fixed heights and radii:** tab row 36 px, toolbar 44 px. Browser canvas radius 12 px; components 6 px (controls), 8 px (menus/cards), 10 px (palette/dialogs).
 - **Icons and borders:** Lucide icons at 16, 18 and 20 px with a 1.5 stroke; borders 1 px.
@@ -75,25 +81,27 @@ Contrast rule: text tokens must reach ≥4.5:1 and UI boundaries or focus ≥3:1
 
 ## 5. Motion
 
-| Interaction | Duration |
-|---|---|
-| hover/press | 100 ms |
-| popover | 150 ms |
-| tab selection | 160 ms |
-| sidebar collapse | 220 ms |
-| Original ↔ Morph | 240 ms |
-| workspace transition | 280 ms |
+| Interaction          | Duration |
+| -------------------- | -------- |
+| hover/press          | 100 ms   |
+| popover              | 150 ms   |
+| tab selection        | 160 ms   |
+| sidebar collapse     | 220 ms   |
+| Original ↔ Morph     | 240 ms   |
+| workspace transition | 280 ms   |
 
 - **Easing:** standard `cubic-bezier(0.2, 0, 0, 1)`; exit `cubic-bezier(0.4, 0, 1, 1)`.
 - **Reduced motion:** `prefers-reduced-motion: reduce` sets every duration to 0 ms (opacity changes only).
 - **No delays:** animation never delays navigation, website rendering or the attachment of a native view.
 
 ## 6. Native view layering rule
+
 The website is a native `WebContentsView` that main lays out inside the measured canvas rectangle. Renderer CSS (z-index, overlays) **cannot** draw above it. Any surface that must cover the canvas, such as the palette, menus or dialogs, makes a typed request to main to hide or detach the view (or to shrink its bounds), and main restores it on close. Popovers anchored in the sidebar or toolbar stay outside the canvas rectangle.
 
 ## 7. Screens
 
 ### S01: Browser shell
+
 - **Window:** native macOS traffic lights (hidden-inset title bar). The sidebar sits on the left; the toolbar and content canvas on the right.
 - **Sidebar, top to bottom:**
   - traffic-light inset;
@@ -110,10 +118,12 @@ The website is a native `WebContentsView` that main lays out inside the measured
 - **States:** loading (thin progress line under the toolbar), load failure (inline message with Retry), disconnected desktop bridge (controls disabled, with the reason given).
 
 ### S02: New tab and command palette
+
 - **New tab:** a centered MORPH wordmark and search/URL field. Below them, recent websites from real history and saved workspaces from real persistence. Empty states say so plainly. No widgets, news or invented destinations.
 - **Command palette (⌘K / ⌘T / ⌘L):** a 10 px-radius elevated panel with grouped results: navigate/open URL, switch tab (search titles and URLs), spaces, settings, "Morph this page". Only wired commands are enabled. It is keyboard-first and restores focus on close. While it is open, the native view is hidden (section 6).
 
 ### S03: Morph View
+
 - **Source header:** favicon, title and URL (mono), capture time and coverage, Original toggle, Inspect sources.
 - **Intent controls:** suggested intents derived from the validated plan, plus a free-text objective.
 - **Body:** the dynamic OpenUI interface, made only of registered components. There is no fixed or universal dashboard layout.
@@ -121,47 +131,51 @@ The website is a native `WebContentsView` that main lays out inside the measured
 - **Refinement input:** pinned at the bottom of the canvas.
 - **States:**
 
-| State | Behavior |
-|---|---|
-| not generated | explains Morph; primary "Morph this page" |
-| capturing | progress with stage text; cancellable |
-| analyzing | progress with stage text; cancellable |
-| streaming | partial UI renders progressively, with a stop control |
-| complete | full interface |
-| partial / unknown coverage | labelled |
-| stale | the page changed, so offer refresh |
-| unsupported | explains why, and offers Original |
-| provider error | Gateway message shown verbatim plus guidance |
-| quota reached | free-model limit, with reset time if given |
-| cancelled | — |
-| Original fallback | always one click away; browsing is never blocked |
+| State                      | Behavior                                              |
+| -------------------------- | ----------------------------------------------------- |
+| not generated              | explains Morph; primary "Morph this page"             |
+| capturing                  | progress with stage text; cancellable                 |
+| analyzing                  | progress with stage text; cancellable                 |
+| streaming                  | partial UI renders progressively, with a stop control |
+| complete                   | full interface                                        |
+| partial / unknown coverage | labelled                                              |
+| stale                      | the page changed, so offer refresh                    |
+| unsupported                | explains why, and offers Original                     |
+| provider error             | Gateway message shown verbatim plus guidance          |
+| quota reached              | free-model limit, with reset time if given            |
+| cancelled                  | —                                                     |
+| Original fallback          | always one click away; browsing is never blocked      |
 
 ### S04: Multi-tab workspace
+
 - **Source selection:** an explicit list of chosen tabs with checkboxes. The exact source set is always visible, and unselected tabs are never sent.
 - **Body:** user objective field; generated workspace; per-item provenance chips that open the exact source tab or location.
 - **Refresh:** per source or for all.
 - **Source status:** stale or closed sources are labelled (closed sources keep their saved snapshot, marked as historical).
 
 ### S05: Settings
+
 - **Sections:**
 
-| Section | Contents |
-|---|---|
-| General | default view, Auto Morph opt-in |
-| Appearance | system/light/dark |
-| Intelligence | model IDs read-only from the backend; free-model notice |
-| Privacy | AI-processing disclosure, public-pages-only rule, clear local context |
+| Section        | Contents                                                               |
+| -------------- | ---------------------------------------------------------------------- |
+| General        | default view, Auto Morph opt-in                                        |
+| Appearance     | system/light/dark                                                      |
+| Intelligence   | model IDs read-only from the backend; free-model notice                |
+| Privacy        | AI-processing disclosure, public-pages-only rule, clear local context  |
 | API connection | key status: configured/missing/unprotected; set key via secure storage |
-| Shortcuts | — |
-| About | — |
+| Shortcuts      | —                                                                      |
+| About          | —                                                                      |
 
 - **Honesty:** a setting without a working backend is rendered disabled with the reason, never as a working control.
 
 ## 8. AI disclosure and user control (AD-18)
+
 - **Before the first Morph:** a one-time disclosure explains that eligible public-page content is sent to OpenUI Gateway free models, and that their request data may be used for training. Sensitive, private and signed-in content is excluded.
 - **Ongoing control:** per-tab indicators and settings let the user turn Auto Morph off and clear stored context.
 
 ## 9. Component boundary
+
 - `packages/design-system`: tokens, themes, fonts, primitives.
 - `apps/browser-ui`: shell UI.
 - `packages/openui-library`: generated-UI components, kept separate from browser chrome. Generated components still consume the design tokens.
