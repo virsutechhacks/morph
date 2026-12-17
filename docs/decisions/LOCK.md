@@ -53,6 +53,11 @@ These are approved decisions. Compatibility claims behind them stay **unverified
 | AD-23 | Apple Developer signing, notarization and full Xcode requirements deferred to packaging. |
 | AD-24 | Phase 1 begins with architect-approved UI/UX design. F00 foundation implementation follows design approval. |
 | AD-25 | Monid remains an optional, independent integration. |
+| AD-26 | Personal API credentials are never bundled into any build artifact, fixture, log or commit (reaffirms AD-09). |
+| AD-27 | Lint and format: Biome (`@biomejs/biome`), approved by owner on 2026-12-18. No ESLint or Prettier. |
+| AD-28 | Fonts are bundled locally from `@fontsource-variable/inter` (Inter) and `geist` (Geist Mono), approved by owner on 2026-12-18. No runtime external font requests. |
+| AD-29 | Project-scoped runtime: Node 24.24.0 is provided by pnpm `devEngines.runtime` (downloaded into pnpm's store) and pnpm is pinned via `packageManager`. Global runtimes stay unchanged. |
+| AD-30 | Owner-approved Phase 1 visual specification (monochrome tokens, Inter/Geist Mono, geometry, motion, screens S01–S05) in DESIGN.md supersedes the earlier proposed palette. |
 
 ## Change control
 A proposal requires an ID, problem/evidence, options, selected outcome, owner/orchestrator approval, impacted contracts and migration/test plan. Record the approved decision before implementing. Agents cannot approve their own proposal. Schedules do not amend this document. No implementation currently authorized. Phase 0 decision register: docs/decisions/OPEN_ITEMS.md. Candidate versions and the pending experiments: docs/decisions/COMPATIBILITY.md (candidates, not locked).
