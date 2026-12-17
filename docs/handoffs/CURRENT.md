@@ -1,59 +1,71 @@
-# Current handoff: design system and F00 foundation complete
+# Current handoff: browser experience batch complete (F01–F03, F06 partial)
 
-- **Phase / task:** P1-D (design specification) and F00 (compatibility experiments + repository foundation), executed 2026-12-18 under the owner's design-system and foundation batch. Awaiting architect acceptance. No further task is authorized.
-- **Git:** branch `main`, remote `origin` = github.com/wizardsWeb/morph (private), with small Conventional Commits pushed (owner instruction: no AI co-author trailers). The working tree is clean after the final push.
-- **Completed work:**
-  - Decisions AD-26 to AD-31 recorded:
-    - credentials never bundled;
-    - Biome;
-    - local fonts;
-    - project-scoped Node 24;
-    - visual specification;
-    - versions locked.
-  - DESIGN.md rewritten: tokens, type, geometry, motion, native-view layering, screens S01–S05, AI disclosure.
-  - F00 experiments: all 14 passed (COMPATIBILITY.md 2b).
-  - Monorepo:
-    - `apps/desktop`: hardened Electron main, `morph-app://` protocol with hash CSP, sandboxed typed preload, validated IPC, theme store, safeStorage credential read, API supervisor.
-    - `apps/browser-ui`: Next static export, Tailwind 4 + tokens, local fonts, theme sync, honest foundation status page, development-only `/dev/design-system/` verification surface.
-    - `apps/api`: Fastify in an Electron utility process, loopback only, dynamic port, per-session token, env validation, `/v1/health`.
-    - `packages/contracts`: IPC/env/API/error contracts.
-    - `packages/design-system`: tokens, contrast tests, generated theme CSS, Button, IconButton, TextField, Tooltip, Icon.
-    - Nine further package boundaries, which are documented as empty.
-- **Not implemented, and not to be claimed:**
-  - browser shell, tabs, WebContentsView browsing;
-  - capture, page graph, persistence (SQLite);
-  - AI orchestration, any Gateway call;
-  - OpenUI library/runtime, actions, workspace, settings UI.
-- **Verification (exact commands, all passing on macOS 15.8.3 arm64):**
+- **Phase / task:** F01 (design system and shell), F02 (tabs, sidebar, command UI) and F03 (navigation and native canvas) were executed 2026-12-18 under the owner's browser experience implementation batch. The browser-scope parts of F06 were also done. Awaiting architect acceptance. No further task is authorized.
+- **Git:** branch `main`. There are 29 local commits after `824ba3c` (Conventional Commits, no AI attribution). They are **not pushed**, because the batch forbids remote pushes without explicit owner authorization. History has not been rewritten.
+  - Known wart: `d43eaed` deleted `theme-store.ts` one commit before `main.ts` stopped importing it, so that single commit does not build on its own. It was left as is because amending is not authorized.
+- **Decisions recorded:** AD-32 to AD-36 (approved versions, accessible tokens, interim JSON persistence, root AGENTS.md authoritative, no new dependencies / no Gateway credentials). OPEN_ITEMS C4, C7, C8 and C9 are closed.
 
-| Command                                                        | Result                                                                |
-| -------------------------------------------------------------- | --------------------------------------------------------------------- |
-| `pnpm run build`                                               | exit 0. Static export at `apps/browser-ui/out`, 16 CSP script hashes. |
-| `pnpm run typecheck`                                           | Pass                                                                  |
-| `pnpm run lint`                                                | Biome: 0 errors                                                       |
-| `pnpm test`                                                    | Vitest: 5 files, 46 tests passed                                      |
-| `pnpm run test:e2e`                                            | Playwright Electron: 8 passed (desktop and packaged suites)           |
-| `pnpm --filter @morph/desktop run package:dir`                 | Unsigned arm64 `MORPH.app`, 270 MB                                    |
-| Dev-mode launch check (Next dev + Electron, ad hoc Playwright) | Pass                                                                  |
-| `pnpm audit --prod`                                            | Clean                                                                 |
+## Completed work
 
-The desktop E2E suite covers:
+- **Browser core.** `packages/browser-core` holds the pure model for spaces, tabs, favorites, recents, the closed-tab stack, navigation-input resolution and lifecycle guards. `apps/desktop` `BrowserController` provides:
+  - WebContentsView per tab in the separate `persist:morph-browsing` session;
+  - only the active view attached;
+  - navigation lifecycle, title, favicon (including ICO), history, failures and crashes;
+  - safe-scheme blocking, popups as tabs (rate-limited), denied permissions and blocked downloads;
+  - native app and context menus, plus a confirm sheet for deleting a space.
+- **Shell UI.** `apps/browser-ui` provides:
+  - sidebar with spaces, favorites, pinned and ordinary tabs, drag and keyboard reorder, rename, and a resizable, collapsible layout that auto-hides when narrow;
+  - toolbar with history controls, reload/stop and the address field. HTTP shows "Not secure"; HTTPS makes no security claim;
+  - canvas with new-tab, failure, certificate-error, crash and restoring states, and a still-frame backdrop under overlays;
+  - command palette, with future Morph features listed as unavailable;
+  - settings (General, Appearance, Search, Sidebar, Privacy, Shortcuts, About).
+- **Persistence (AD-34).** `preferences.json` v2 (migrates from v1) and `browser-session.json` v1 hold metadata only. Restore is lazy: only the active tab loads. Startup can restore all tabs or pinned tabs only.
+- **Tests.**
+  - Deterministic loopback fixtures (`tests/fixtures/server.ts`).
+  - Browser and shell E2E suites.
+  - Opt-in public-site smoke (`pnpm test:smoke`) and screenshot capture (`MORPH_CAPTURE_SCREENSHOTS=1`).
+  - Unit tests for the model, navigation input, persistence and the ICO decoder.
+- **Screenshots:** `docs/design/screenshots/{light,dark}-{browsing,palette,settings,new-tab,certificate-error,sidebar-hidden}.png`.
 
-- protocol load;
-- no Node globals and a frozen narrow bridge;
-- sandbox, context isolation and nodeIntegration=false;
-- strict CSP, with traversal and dotfiles returning 404;
-- real bridge/API state;
-- IPC payload rejection;
-- theme switching.
+## Not implemented, and not to be claimed
 
-The packaged smoke test checks that the app runs with no Next server and that the managed API is ready.
+- Morph View, Workspace, capture, page graph, context engine, AI orchestration, OpenUI.
+- Private tabs, downloads, permission prompts, find-in-page, printing.
+- Key entry (S05), SQLite persistence, signing.
 
-- **Known issues:** OPEN_ITEMS C10–C12 (dev-only audit advisories, packaged key entry pending S05, unsigned builds). `pnpm run setup:electron` is needed after a fresh install. The OpenUI CLI must run with `--no-telemetry`.
-- **Unresolved decisions:** OPEN_ITEMS C4 (exact versions of lucide/Biome/fonts), C7 (derived accessible tokens), C8 (interim theme JSON store), C9 (Next-generated `apps/browser-ui/AGENTS.md`).
-- **User actions:** create `THESYS_API_KEY` and save it in `apps/api/.env.local` (optional until AI tasks).
-- **Next authorized action:** none. Recommended next batch: F01 (design system and shell layout), after the architect accepts F00/P1-D and decides C7.
+## Verification
+
+Exact commands, all passing on macOS arm64 on 2026-12-18.
+
+| Command                | Result                                                                                                |
+| ---------------------- | ----------------------------------------------------------------------------------------------------- |
+| `pnpm run package:dir` | Runs `pnpm run build` and packages. Exit 0. 15 CSP script hashes. Unsigned arm64 `MORPH.app`, 270 MB. |
+| `pnpm run typecheck`   | Pass                                                                                                  |
+| `pnpm run lint`        | Biome: 143 files, 0 errors                                                                            |
+| `pnpm test`            | Vitest: 9 files, 106 tests passed                                                                     |
+| `pnpm run test:e2e`    | Playwright Electron: 32 passed (browser 13, shell 11, desktop 7, packaged 1); 7 opt-in skipped        |
+| `pnpm run test:smoke`  | 4 passed (example.com, Wikipedia, DuckDuckGo search, expired.badssl.com certificate failure)          |
+| `pnpm audit --prod`    | No known vulnerabilities                                                                              |
+
+## Open items and next action
+
+- **Known issues and open decisions:** OPEN_ITEMS C10–C22. Most important:
+  - C13: default search engine;
+  - C14: the F03 Morph-switch criteria move to F04;
+  - C15–C18: permission prompts, downloads, popups without an opener, private tabs;
+  - C19: still-frame backdrop held in memory.
+- **User actions:** decide whether to push the local commits. `THESYS_API_KEY` remains optional until AI tasks.
+- **Next authorized action:** none. Recommended next batch: extraction (capture engine and Semantic Page Graph) once the architect accepts F01–F03 and decides C14.
 
 ## Future handoff template
 
-Phase and task ID, status, scope, actual branch/diff, completed work, changed paths, completed acceptance criteria, verification commands/results, known issues, unresolved blockers/decisions, next authorized action. Update this file truthfully before an agent switch. No API secrets or private source content.
+Include:
+
+- phase and task ID, status and scope;
+- actual branch/diff, completed work and changed paths;
+- completed acceptance criteria;
+- verification commands and results;
+- known issues and unresolved blockers or decisions;
+- the next authorized action.
+
+Update this file truthfully before an agent switch. Never include API secrets or private source content.
