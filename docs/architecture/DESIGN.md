@@ -1,30 +1,168 @@
-# MORPH — premium browser visual direction
+# MORPH: visual design specification (Phase 1, AD-30)
 
-## Design intent
-A premium desktop browser with sidebar-first navigation and organized workspaces, inspired by the interaction principles of Arc while retaining a distinctive MORPH identity. Do not reproduce Arc's precise proportions, assets, logos, icons, gradients, layout details, branding or proprietary interface. The key product signature is seamless switching from the web to a generated experience; prioritize this over decorative chrome.
+Status: owner-approved visual direction (2026-12-18). Token values marked *derived* were added for accessibility and need architect confirmation (OPEN_ITEMS C7). The source of truth for implemented values is `packages/design-system/src/tokens.ts`. Its contrast is checked by unit tests.
 
-## Proposed initial design system (architect-selected; owner may revise before implementation)
-- Light theme: warm porcelain canvas #F7F7F4; graphite text #20232A; restrained borders #E3E5E7; muted violet accent #6558C9; semantic colors for status only. Dark theme: near-black #17191E, raised surface #23262D, text #F0F1F4, muted violet #A39AF5. Contrast and readability take precedence over exact colors; actual token values must pass accessibility checks.
-- Modern neutral sans typography (Inter or approved local/packaged equivalent), 12–13 px metadata, 13–14 px UI controls, 15–16 px regular text, clear generated content hierarchies. No unnecessary captions/badges/step numbers or ornamental headings.
-- Sidebar: approximately 252 px initial width, adjustable 224–320 px and collapsible. Tab rows ~36 px, title/favicon, close on hover/focus, clearly selected state, drag reorder, pinned section, workspace groups. A compact workspace switcher and search/command launcher. Distinct Morph state glyph; distinguish source tabs from saved workspaces.
-- Main: real browsing canvas with rounded, restrained frame and top controls; URL/search, back, forward, reload/stop, Original/Morph toggle, source status and workspace action. Keep URL visible/trustworthy on all page modes. Native window controls remain platform-correct; no fake OS controls. No persistent AI chat panel.
-- New-tab screen: minimal input and useful shortcuts from allowed local settings; no invented destinations, marketing filler or dummy recent history. Empty and disconnected states explicit.
-- Morph View: true application-like interface occupying main canvas; clear current source(s), objective control, compact Original toggle, progressive streaming and data/interaction states. Content layouts determined by registered components and model output, not hardcoded domain pages.
-- Workspace View: selected-source list, source coverage/freshness, intent, generated content and direct source navigation. Tab selection visibly controls what is sent to models. No implicit collection from other tabs.
-- Command palette: keyboard-first search/new tab/navigate/switch/Morph/workspace operations, with only genuinely wired commands enabled. The palette must not be accidentally covered by native WebContentsViews; temporary main-owned view detachment or approved overlay.
-- Motion: subtle 140–220ms easing, no unending spring effects, no unnecessary animation of website content. Respect reduced-motion. Smooth open/close, tab selection, sidebar collapse and Morph transitions; correctness before visual animation. Do not imitate Arc pixel-for-pixel.
-- Accessibility: keyboard navigation and focus restoration, correct semantics, screen reader labels, contrast checks, platform shortcuts, no color-only status. Readable at laptop and large desktop widths. Minimum supported window size documented; gracefully collapse sidebar at smaller sizes rather than cover essential controls.
+## 1. Design intent
+MORPH is a premium, AI-native desktop browser. It draws on:
+- the sidebar-first organization of Arc;
+- the contextual, in-place AI interactions of Dia;
+- the visual precision of Linear;
+- native macOS behavior.
 
-## Frontend surface list
-1. Shell: window-aligned sidebar, workspace switcher, tab list, toolbar, canvas and status feedback.
-2. New tab and command palette: navigation and intent entry, real history/saved context only after backend connection.
-3. Original: empty/loading/ready/error with native view layout; source URL and original webpage remain visible.
-4. Morph: not-generated, capture/analysis/generation progress, streaming, complete, stale, unsupported, failed, cancellation, retry, source inspection. No fake results.
-5. Workspace: source selection, source-set confirmation, objective, generation, stale/closed source indicators and source navigation.
-6. Settings: appearance, Auto Morph toggle, capture/rate policy information, privacy and clear local context; only genuinely connected settings enabled and persist via approved contracts.
+It must not clone any of them: no copied proportions, assets, icons, gradients, layout details or branding. The signature moment is the seamless move from the real web page to a generated interface.
 
-## Component boundary
-Design primitives and tokens in packages/design-system; browser shell UI in apps/browser-ui; generated component contracts and functionality in packages/openui-library. Do not conflate product chrome with website-derived generated content. No proprietary copied assets; use standard icons, original assets or permitted media.
+**Principles:**
+- A minimal monochrome interface, with equally polished light and dark modes and a neutral accent.
+- Strong typography and clear hierarchy.
+- Compact but comfortable controls, 1 px subtle borders and restrained motion.
+- Semantic color only where it carries information, and never color as the only signal.
 
-## Reference direction
-Arc's official help describes vertical/organized tabs, Spaces and pinned tabs: https://start.arc.net/cure-tab-overload. The project borrows organizational concepts, not its exact visual design. The initial visual token values and dimensions above are design proposals, not user-supplied pixel specifications.
+**Prohibited:**
+- Decorative gradients, glowing "AI" effects and heavy glassmorphism.
+- Gratuitous badges or step numbers, and a generic dashboard aesthetic.
+- Fake OS controls.
+
+## 2. Color tokens
+
+| Token | Light | Dark | Use |
+|---|---|---|---|
+| `window` | #F2F2F0 | #151515 | Window background behind sidebar/canvas |
+| `sidebar` | #EAEAE8 | #1B1B1B | Sidebar surface |
+| `canvas` | #FFFFFF | #202020 | Browser/Morph content canvas |
+| `elevated` | #F7F7F6 | #292929 | Popovers, palette, menus, cards |
+| `border` | #DEDEDC | #343434 | All 1 px borders/dividers |
+| `text-primary` | #171717 | #F5F5F5 | Primary text |
+| `text-secondary` | #737373 | #A3A3A3 | Secondary text on canvas (light 4.74:1 on canvas) |
+| `text-secondary-chrome` *derived* | #616161 | #A3A3A3 | Secondary text on window/sidebar/elevated/hover/selected (≥4.5:1). The approved #737373 drops to 3.94:1 on the light sidebar. |
+| `accent` | #262626 | #E5E5E5 | Primary action fill, active indicators |
+| `accent-foreground` | #FFFFFF | #151515 | Text/icons on accent (15.1:1 / 14.5:1) |
+| `hover` | #E4E4E2 | #252525 | Hover fill on chrome rows/controls |
+| `selected` | #DDDDDB | #2F2F2F | Selected tab/row fill |
+| `disabled-foreground` | #A3A3A1 | #6B6B6B | Disabled text (exempt from AA; never the only cue) |
+| `focus-ring` | #2563EB | #60A5FA | 2 px focus outline, 2 px offset (≥3:1 non-text) |
+| `success` | #127035 *derived* | #4ADE80 | Status text/icons |
+| `warning` | #9E4907 *derived* | #FBBF24 | Status text/icons |
+| `error` | #B91C1C | #F87171 | Status text/icons |
+| `info` | #1D4ED8 | #93C5FD | Status text/icons |
+| `chart-1…6` | #262626, #3B6EA8, #2F7D6D, #A86A1F, #A8475A, #6B5CA5 | #E5E5E5, #7FA8D8, #6BB8A6, #D9A35C, #D98496, #A79AE0 | Generated-UI data series. Always paired with labels/patterns. |
+
+Contrast rule: text tokens must reach ≥4.5:1 and UI boundaries or focus ≥3:1 on every surface where they are used. `tokens.test.ts` enforces this.
+
+## 3. Typography
+- **Typefaces:** Inter for the interface (variable font, `@fontsource-variable/inter`); Geist Mono for URLs, IDs and technical values (`geist`). Both are bundled locally (AD-28), with no runtime font requests.
+- **Scale (size/line-height/weight):**
+
+| Role | Size/line-height | Weight |
+|---|---|---|
+| meta | 11/16 | 400 |
+| meta-strong | 12/16 | 500 |
+| ui | 13/18 | 400 |
+| ui-strong | 13/18 | 500 |
+| ui-lg | 14/20 | 400–500 |
+| body | 15/24 | 400 |
+| heading-sm | 20/28 | 600 |
+| heading-md | 24/32 | 600 |
+| heading-lg | 32/40 | 600 |
+
+  Letter-spacing is −0.01em at 20 px and above. Interface text is 13–14 px and metadata 11–12 px.
+
+## 4. Geometry and spacing
+- **Sidebar:** 248 px default, resizable 200–340 px, collapsible. Below a 900 px window width it auto-collapses instead of covering controls.
+- **Fixed heights and radii:** tab row 36 px, toolbar 44 px. Browser canvas radius 12 px; components 6 px (controls), 8 px (menus/cards), 10 px (palette/dialogs).
+- **Icons and borders:** Lucide icons at 16, 18 and 20 px with a 1.5 stroke; borders 1 px.
+- **Spacing scale:** 4, 8, 12, 16, 20, 24, 32 and 48 px.
+- **Minimum window:** 800×560.
+
+## 5. Motion
+
+| Interaction | Duration |
+|---|---|
+| hover/press | 100 ms |
+| popover | 150 ms |
+| tab selection | 160 ms |
+| sidebar collapse | 220 ms |
+| Original ↔ Morph | 240 ms |
+| workspace transition | 280 ms |
+
+- **Easing:** standard `cubic-bezier(0.2, 0, 0, 1)`; exit `cubic-bezier(0.4, 0, 1, 1)`.
+- **Reduced motion:** `prefers-reduced-motion: reduce` sets every duration to 0 ms (opacity changes only).
+- **No delays:** animation never delays navigation, website rendering or the attachment of a native view.
+
+## 6. Native view layering rule
+The website is a native `WebContentsView` that main lays out inside the measured canvas rectangle. Renderer CSS (z-index, overlays) **cannot** draw above it. Any surface that must cover the canvas, such as the palette, menus or dialogs, makes a typed request to main to hide or detach the view (or to shrink its bounds), and main restores it on close. Popovers anchored in the sidebar or toolbar stay outside the canvas rectangle.
+
+## 7. Screens
+
+### S01: Browser shell
+- **Window:** native macOS traffic lights (hidden-inset title bar). The sidebar sits on the left; the toolbar and content canvas on the right.
+- **Sidebar, top to bottom:**
+  - traffic-light inset;
+  - space switcher;
+  - favorites grid (icon tiles);
+  - pinned tabs;
+  - a divider;
+  - ordinary tabs (36 px rows: favicon, title, close on hover/focus, Morph glyph when a generation exists);
+  - "New tab" row;
+  - settings entry and spaces footer.
+  - Tabs reorder by drag. Spaces separate tab sets.
+- **Toolbar (44 px):** back, forward, reload/stop, address field (URL shown in Geist Mono, editable, security state), Original/Morph segmented toggle, and a workspace action.
+- **Canvas:** rounded, 12 px. In Original mode the native Chromium view fills it. In Morph mode the trusted renderer draws the generated interface and the native view is detached but keeps running.
+- **States:** loading (thin progress line under the toolbar), load failure (inline message with Retry), disconnected desktop bridge (controls disabled, with the reason given).
+
+### S02: New tab and command palette
+- **New tab:** a centered MORPH wordmark and search/URL field. Below them, recent websites from real history and saved workspaces from real persistence. Empty states say so plainly. No widgets, news or invented destinations.
+- **Command palette (⌘K / ⌘T / ⌘L):** a 10 px-radius elevated panel with grouped results: navigate/open URL, switch tab (search titles and URLs), spaces, settings, "Morph this page". Only wired commands are enabled. It is keyboard-first and restores focus on close. While it is open, the native view is hidden (section 6).
+
+### S03: Morph View
+- **Source header:** favicon, title and URL (mono), capture time and coverage, Original toggle, Inspect sources.
+- **Intent controls:** suggested intents derived from the validated plan, plus a free-text objective.
+- **Body:** the dynamic OpenUI interface, made only of registered components. There is no fixed or universal dashboard layout.
+- **Source inspection:** a side panel listing evidence with links to the exact source location.
+- **Refinement input:** pinned at the bottom of the canvas.
+- **States:**
+
+| State | Behavior |
+|---|---|
+| not generated | explains Morph; primary "Morph this page" |
+| capturing | progress with stage text; cancellable |
+| analyzing | progress with stage text; cancellable |
+| streaming | partial UI renders progressively, with a stop control |
+| complete | full interface |
+| partial / unknown coverage | labelled |
+| stale | the page changed, so offer refresh |
+| unsupported | explains why, and offers Original |
+| provider error | Gateway message shown verbatim plus guidance |
+| quota reached | free-model limit, with reset time if given |
+| cancelled | — |
+| Original fallback | always one click away; browsing is never blocked |
+
+### S04: Multi-tab workspace
+- **Source selection:** an explicit list of chosen tabs with checkboxes. The exact source set is always visible, and unselected tabs are never sent.
+- **Body:** user objective field; generated workspace; per-item provenance chips that open the exact source tab or location.
+- **Refresh:** per source or for all.
+- **Source status:** stale or closed sources are labelled (closed sources keep their saved snapshot, marked as historical).
+
+### S05: Settings
+- **Sections:**
+
+| Section | Contents |
+|---|---|
+| General | default view, Auto Morph opt-in |
+| Appearance | system/light/dark |
+| Intelligence | model IDs read-only from the backend; free-model notice |
+| Privacy | AI-processing disclosure, public-pages-only rule, clear local context |
+| API connection | key status: configured/missing/unprotected; set key via secure storage |
+| Shortcuts | — |
+| About | — |
+
+- **Honesty:** a setting without a working backend is rendered disabled with the reason, never as a working control.
+
+## 8. AI disclosure and user control (AD-18)
+- **Before the first Morph:** a one-time disclosure explains that eligible public-page content is sent to OpenUI Gateway free models, and that their request data may be used for training. Sensitive, private and signed-in content is excluded.
+- **Ongoing control:** per-tab indicators and settings let the user turn Auto Morph off and clear stored context.
+
+## 9. Component boundary
+- `packages/design-system`: tokens, themes, fonts, primitives.
+- `apps/browser-ui`: shell UI.
+- `packages/openui-library`: generated-UI components, kept separate from browser chrome. Generated components still consume the design tokens.
+- Icons are Lucide only. No proprietary or copied assets.
