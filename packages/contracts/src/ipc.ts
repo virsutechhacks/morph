@@ -1,7 +1,23 @@
 import { z } from "zod";
 import { apiConnectionStateSchema } from "./api.js";
+import {
+  browserCommandResultSchema,
+  browserCommandSchema,
+  browserSnapshotSchema,
+  canvasBoundsSchema,
+  favoriteIdSchema,
+  shellOverlaySchema,
+  spaceIdSchema,
+  tabIdSchema,
+  uiCommandEventSchema,
+} from "./browser.js";
 import { resultSchema } from "./errors.js";
-import { themePreferenceSchema, themeStateSchema } from "./preferences.js";
+import {
+  browserPreferencesPatchSchema,
+  browserPreferencesSchema,
+  themePreferenceSchema,
+  themeStateSchema,
+} from "./preferences.js";
 
 /** App information exposed to the trusted renderer. */
 export const appInfoSchema = z.object({
@@ -9,6 +25,7 @@ export const appInfoSchema = z.object({
   version: z.string(),
   platform: z.enum(["darwin", "win32", "linux"]),
   packaged: z.boolean(),
+  versions: z.object({ electron: z.string(), chromium: z.string(), node: z.string() }),
 });
 export type AppInfo = z.infer<typeof appInfoSchema>;
 
@@ -21,16 +38,46 @@ export const ipcContract = {
   "theme:get": { request: z.undefined(), response: resultSchema(themeStateSchema) },
   "theme:set": { request: themePreferenceSchema, response: resultSchema(themeStateSchema) },
   "api:get-state": { request: z.undefined(), response: resultSchema(apiConnectionStateSchema) },
+  "browser:get-state": { request: z.undefined(), response: resultSchema(browserSnapshotSchema) },
+  "browser:execute": {
+    request: browserCommandSchema,
+    response: resultSchema(browserCommandResultSchema),
+  },
+  "view:set-bounds": { request: canvasBoundsSchema, response: resultSchema(z.null()) },
+  "view:set-overlays": {
+    request: z.array(shellOverlaySchema).max(8),
+    response: resultSchema(z.null()),
+  },
+  "menu:tab": { request: z.object({ tabId: tabIdSchema }), response: resultSchema(z.null()) },
+  "menu:space": {
+    request: z.object({ spaceId: spaceIdSchema }),
+    response: resultSchema(z.null()),
+  },
+  "menu:favorite": {
+    request: z.object({ favoriteId: favoriteIdSchema }),
+    response: resultSchema(z.null()),
+  },
+  "preferences:get": { request: z.undefined(), response: resultSchema(browserPreferencesSchema) },
+  "preferences:set": {
+    request: browserPreferencesPatchSchema,
+    response: resultSchema(browserPreferencesSchema),
+  },
 } as const;
 
 export type IpcChannel = keyof typeof ipcContract;
-export type IpcRequest<C extends IpcChannel> = z.infer<(typeof ipcContract)[C]["request"]>;
+/** What a caller sends (defaults may be omitted). */
+export type IpcRequest<C extends IpcChannel> = z.input<(typeof ipcContract)[C]["request"]>;
+/** What a handler receives after validation (defaults applied). */
+export type IpcParsedRequest<C extends IpcChannel> = z.output<(typeof ipcContract)[C]["request"]>;
 export type IpcResponse<C extends IpcChannel> = z.infer<(typeof ipcContract)[C]["response"]>;
 
 /** Main to renderer push events. */
 export const ipcEventContract = {
   "theme:changed": themeStateSchema,
   "api:state-changed": apiConnectionStateSchema,
+  "browser:state-changed": browserSnapshotSchema,
+  "preferences:changed": browserPreferencesSchema,
+  "ui:command": uiCommandEventSchema,
 } as const;
 export type IpcEventChannel = keyof typeof ipcEventContract;
 export type IpcEventPayload<C extends IpcEventChannel> = z.infer<(typeof ipcEventContract)[C]>;
@@ -46,5 +93,31 @@ export interface MorphBridge {
   api: {
     getState(): Promise<IpcResponse<"api:get-state">>;
     onStateChanged(listener: (state: IpcEventPayload<"api:state-changed">) => void): () => void;
+  };
+  browser: {
+    getState(): Promise<IpcResponse<"browser:get-state">>;
+    execute(command: IpcRequest<"browser:execute">): Promise<IpcResponse<"browser:execute">>;
+    onStateChanged(
+      listener: (snapshot: IpcEventPayload<"browser:state-changed">) => void,
+    ): () => void;
+  };
+  view: {
+    setBounds(bounds: IpcRequest<"view:set-bounds">): Promise<IpcResponse<"view:set-bounds">>;
+    setOverlays(
+      overlays: IpcRequest<"view:set-overlays">,
+    ): Promise<IpcResponse<"view:set-overlays">>;
+  };
+  menu: {
+    showTab(request: IpcRequest<"menu:tab">): Promise<IpcResponse<"menu:tab">>;
+    showSpace(request: IpcRequest<"menu:space">): Promise<IpcResponse<"menu:space">>;
+    showFavorite(request: IpcRequest<"menu:favorite">): Promise<IpcResponse<"menu:favorite">>;
+  };
+  preferences: {
+    get(): Promise<IpcResponse<"preferences:get">>;
+    set(patch: IpcRequest<"preferences:set">): Promise<IpcResponse<"preferences:set">>;
+    onChanged(listener: (prefs: IpcEventPayload<"preferences:changed">) => void): () => void;
+  };
+  ui: {
+    onCommand(listener: (event: IpcEventPayload<"ui:command">) => void): () => void;
   };
 }

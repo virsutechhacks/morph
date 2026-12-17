@@ -14,6 +14,12 @@ export const morphErrorCodeSchema = z.enum([
   "gateway.promotion_blocked",
   "gateway.authentication_failed",
   "gateway.provider_error",
+  "browser.unknown_tab",
+  "browser.unknown_space",
+  "browser.unknown_favorite",
+  "browser.invalid_navigation",
+  "browser.invalid_operation",
+  "browser.window_unavailable",
   "internal.unexpected",
 ]);
 export type MorphErrorCode = z.infer<typeof morphErrorCodeSchema>;
