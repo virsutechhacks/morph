@@ -90,18 +90,20 @@ Findings to carry into the foundation:
 10. Gateway capability benchmark (section 3), after the key is configured and the run is authorized.
 
 ## 2c. Locked versions (AD-01 criteria met; foundation build verified 2026-12-18)
+
 Exact pins are in the package manifests and `pnpm-lock.yaml`. `savePrefix: ""` keeps future additions exact.
 
-| Area | Locked |
-|---|---|
-| Runtime / tooling | Node 24.24.0 (pnpm `devEngines.runtime`), pnpm 12.29.0, TypeScript 6.0.3, @types/node 24.19.5, @biomejs/biome 2.6.11 (AD-27) |
-| Desktop | electron 45.8.1, electron-builder 26.18.0 |
-| UI | next 16.5.3, react / react-dom 19.3.1, @types/react 19.3.4, @types/react-dom 19.3.0, tailwindcss + @tailwindcss/postcss 4.3.5, radix-ui 1.9.0, class-variance-authority 0.7.1, clsx 2.1.1, tailwind-merge 3.7.3, lucide-react 1.94.0 (AD-07), @fontsource-variable/inter 5.3.2, geist 1.10.0 (AD-28) |
-| Shared / API | zod 4.6.7, fastify 5.12.10 |
-| Testing | vitest 5.1.2, vite 8.4.4 (test-runner only, AD-03), @playwright/test 1.66.0 |
-| Verified, not yet added to the workspace (added by their feature tasks) | @openuidev/react-lang 1.3.1, @openuidev/lang-core 1.3.1, @openuidev/cli 0.6.6 (run with `--no-telemetry`), better-sqlite3 13.2.0, openai 7.77.0 (Gateway transport only; not exercised) |
+| Area                                                                    | Locked                                                                                                                                                                                                                                                                                               |
+| ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Runtime / tooling                                                       | Node 24.24.0 (pnpm `devEngines.runtime`), pnpm 12.29.0, TypeScript 6.0.3, @types/node 24.19.5, @biomejs/biome 2.6.11 (AD-27)                                                                                                                                                                         |
+| Desktop                                                                 | electron 45.8.1, electron-builder 26.18.0                                                                                                                                                                                                                                                            |
+| UI                                                                      | next 16.5.3, react / react-dom 19.3.1, @types/react 19.3.4, @types/react-dom 19.3.0, tailwindcss + @tailwindcss/postcss 4.3.5, radix-ui 1.9.0, class-variance-authority 0.7.1, clsx 2.1.1, tailwind-merge 3.7.3, lucide-react 1.94.0 (AD-07), @fontsource-variable/inter 5.3.2, geist 1.10.0 (AD-28) |
+| Shared / API                                                            | zod 4.6.7, fastify 5.12.10                                                                                                                                                                                                                                                                           |
+| Testing                                                                 | vitest 5.1.2, vite 8.4.4 (test-runner only, AD-03), @playwright/test 1.66.0                                                                                                                                                                                                                          |
+| Verified, not yet added to the workspace (added by their feature tasks) | @openuidev/react-lang 1.3.1, @openuidev/lang-core 1.3.1, @openuidev/cli 0.6.6 (run with `--no-telemetry`), better-sqlite3 13.2.0, openai 7.77.0 (Gateway transport only; not exercised)                                                                                                              |
 
 Known issues:
+
 - **Electron binary not fetched.** pnpm's guarded install may skip Electron's binary download. `pnpm run setup:electron` runs it explicitly.
 - **Next writes agent guidance.** `next dev` writes `apps/browser-ui/AGENTS.md`. Agent upgrade reminders are disabled (`experimental.agentUpgrade: false`).
 - **Dev-only audit advisories.** The electron-builder tooling has dev-only advisories (section 2b).

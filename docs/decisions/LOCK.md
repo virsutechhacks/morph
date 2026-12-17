@@ -60,7 +60,7 @@ These are approved decisions. Compatibility claims behind them stay **unverified
 | AD-28 | Fonts are bundled locally from `@fontsource-variable/inter` (Inter) and `geist` (Geist Mono), approved by owner on 2026-12-18. No runtime external font requests.                                                                                                                                                             |
 | AD-29 | Project-scoped runtime: Node 24.24.0 is provided by pnpm `devEngines.runtime` (downloaded into pnpm's store) and pnpm is pinned via `packageManager`. Global runtimes stay unchanged.                                                                                                                                         |
 | AD-30 | Owner-approved Phase 1 visual specification (monochrome tokens, Inter/Geist Mono, geometry, motion, screens S01–S05) in DESIGN.md supersedes the earlier proposed palette.                                                                                                                                                    |
-| AD-31 | Versions locked on 2026-12-18 under AD-01 after the F00 experiments passed. See COMPATIBILITY.md sections 2b–2c. Upgrades require change control. |
+| AD-31 | Versions locked on 2026-12-18 under AD-01 after the F00 experiments passed. See COMPATIBILITY.md sections 2b–2c. Upgrades require change control.                                                                                                                                                                             |
 
 ## Change control
 

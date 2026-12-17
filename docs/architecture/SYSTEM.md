@@ -17,6 +17,7 @@ MORPH is an Electron/Chromium browser, with Original View (real webpage), Morph 
 Flow: actual Chromium web page → isolated extraction → semantic graph → versioned local context/index → selected retrieval pack → Gateway semantic intent/evidence plan → validation → OpenUI Lang stream → registered React components → local typed query/action → authoritative browser/data changes. Original browsing remains available during provider failure.
 
 ## Foundation implementation notes (F00, 2026-12-18)
+
 - The managed API runs in an Electron `utilityProcess` (Electron's embedded Node 24), so no separate Node runtime ships. Main sends the per-session token, and in packaged builds the safeStorage-decrypted key, over the parent port, never through env, argv or logs. The token and port never reach the renderer.
 - App protocol `morph-app://ui/` serves the static export from an allowlisted root. It rejects traversal, dotfiles and unknown extensions. The strict CSP uses SHA-256 hashes of Next's inline scripts, generated at build. Development uses the Next dev server on `127.0.0.1:3000` with a dev-only CSP.
 - Custom-scheme origins are compared on `protocol + host`, because WHATWG `URL.origin` is `"null"` for non-special schemes.
