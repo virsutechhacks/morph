@@ -1,0 +1,118 @@
+"use client";
+
+import type {
+  ApiConnectionState,
+  AppInfo,
+  BrowserCommand,
+  BrowserCommandResult,
+  BrowserPreferences,
+  BrowserPreferencesPatch,
+  BrowserSnapshot,
+  SpaceSnapshot,
+  TabSnapshot,
+  ThemePreference,
+  ThemeState,
+} from "@morph/contracts";
+import { create } from "zustand";
+import { getBridge } from "./bridge";
+
+export type PaletteMode = "current" | "new-tab";
+export type SettingsSection =
+  "general" | "appearance" | "search" | "sidebar" | "privacy" | "shortcuts" | "about";
+export type Overlay =
+  { kind: "palette"; mode: PaletteMode } | { kind: "settings"; section: SettingsSection };
+
+/**
+ * Presentation store. Browser state is a read-only mirror of Electron main's snapshots
+ * (BOUNDARIES.md invariant): it changes only when main publishes a newer revision. Local state
+ * here is limited to overlays, focus requests and transient messages.
+ */
+interface ShellState {
+  connected: boolean | null;
+  snapshot: BrowserSnapshot | null;
+  preferences: BrowserPreferences | null;
+  theme: ThemeState | null;
+  appInfo: AppInfo | null;
+  api: ApiConnectionState | null;
+  overlay: Overlay | null;
+  addressFocusNonce: number;
+  renamingSpaceId: string | null;
+  sidebarPeek: boolean;
+  message: string | null;
+
+  receiveSnapshot(snapshot: BrowserSnapshot): void;
+  setPreferences(preferences: BrowserPreferences): void;
+  setTheme(theme: ThemeState): void;
+  setConnection(state: Partial<Pick<ShellState, "connected" | "appInfo" | "api">>): void;
+  openOverlay(overlay: Overlay): void;
+  closeOverlay(): void;
+  focusAddress(): void;
+  setRenamingSpace(spaceId: string | null): void;
+  setSidebarPeek(peek: boolean): void;
+  showMessage(message: string | null): void;
+}
+
+export const useShell = create<ShellState>()((set, get) => ({
+  connected: null,
+  snapshot: null,
+  preferences: null,
+  theme: null,
+  appInfo: null,
+  api: null,
+  overlay: null,
+  addressFocusNonce: 0,
+  renamingSpaceId: null,
+  sidebarPeek: false,
+  message: null,
+
+  receiveSnapshot(snapshot) {
+    const current = get().snapshot;
+    if (current && snapshot.revision < current.revision) return;
+    set({ snapshot });
+  },
+  setPreferences: (preferences) => set({ preferences }),
+  setTheme: (theme) => set({ theme }),
+  setConnection: (state) => set(state),
+  openOverlay: (overlay) => set({ overlay }),
+  closeOverlay: () => set({ overlay: null }),
+  focusAddress: () => set((s) => ({ addressFocusNonce: s.addressFocusNonce + 1 })),
+  setRenamingSpace: (renamingSpaceId) => set({ renamingSpaceId }),
+  setSidebarPeek: (sidebarPeek) => set({ sidebarPeek }),
+  showMessage: (message) => set({ message }),
+}));
+
+/** Sends a command to main and reports a rejection to the user; main remains the authority. */
+export async function runCommand(command: BrowserCommand): Promise<BrowserCommandResult | null> {
+  const bridge = getBridge();
+  if (!bridge) return null;
+  const result = await bridge.browser.execute(command);
+  if (!result.ok) {
+    useShell.getState().showMessage(result.error.message);
+    return null;
+  }
+  return result.value;
+}
+
+export async function updatePreferences(patch: BrowserPreferencesPatch): Promise<void> {
+  const result = await getBridge()?.preferences.set(patch);
+  if (result?.ok) useShell.getState().setPreferences(result.value);
+}
+
+export async function setThemePreference(preference: ThemePreference): Promise<void> {
+  const result = await getBridge()?.theme.set(preference);
+  if (result?.ok) useShell.getState().setTheme(result.value);
+}
+
+export function activeSpace(snapshot: BrowserSnapshot | null): SpaceSnapshot | null {
+  return snapshot?.spaces.find((s) => s.id === snapshot.activeSpaceId) ?? null;
+}
+
+export function tabsById(snapshot: BrowserSnapshot | null): Map<string, TabSnapshot> {
+  return new Map((snapshot?.tabs ?? []).map((t) => [t.id, t]));
+}
+
+export function activeTab(snapshot: BrowserSnapshot | null): TabSnapshot | null {
+  const space = activeSpace(snapshot);
+  if (!space?.activeTabId) return null;
+  return snapshot?.tabs.find((t) => t.id === space.activeTabId) ?? null;
+}
