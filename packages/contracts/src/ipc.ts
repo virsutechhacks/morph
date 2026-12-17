@@ -10,6 +10,7 @@ import {
   spaceIdSchema,
   tabIdSchema,
   uiCommandEventSchema,
+  viewBackdropSchema,
 } from "./browser.js";
 import { resultSchema } from "./errors.js";
 import {
@@ -48,6 +49,7 @@ export const ipcContract = {
     request: z.array(shellOverlaySchema).max(8),
     response: resultSchema(z.null()),
   },
+  "view:capture-backdrop": { request: z.undefined(), response: resultSchema(viewBackdropSchema) },
   "menu:tab": { request: z.object({ tabId: tabIdSchema }), response: resultSchema(z.null()) },
   "menu:space": {
     request: z.object({ spaceId: spaceIdSchema }),
@@ -106,6 +108,7 @@ export interface MorphBridge {
     setOverlays(
       overlays: IpcRequest<"view:set-overlays">,
     ): Promise<IpcResponse<"view:set-overlays">>;
+    captureBackdrop(): Promise<IpcResponse<"view:capture-backdrop">>;
   };
   menu: {
     showTab(request: IpcRequest<"menu:tab">): Promise<IpcResponse<"menu:tab">>;

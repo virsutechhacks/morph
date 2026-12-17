@@ -75,14 +75,33 @@ export function useShellSync(): void {
   }, []);
 
   // Coordinate native-view layering: any shell overlay detaches the website view (DESIGN.md §6).
-  useEffect(
-    () =>
-      useShell.subscribe((state, previous) => {
-        if (state.overlay?.kind === previous.overlay?.kind) return;
-        void getBridge()?.view.setOverlays(state.overlay ? [state.overlay.kind] : []);
-      }),
-    [],
-  );
+  // Opening over a live page first paints a still frame of it beneath the overlay, then detaches
+  // the view, so the page stays visible (dimmed) instead of flashing away.
+  useEffect(() => {
+    let sequence = 0;
+    return useShell.subscribe((state, previous) => {
+      const kind = state.overlay?.kind ?? null;
+      const before = previous.overlay?.kind ?? null;
+      const bridge = getBridge();
+      if (kind === before || !bridge) return;
+      const run = ++sequence;
+      if (kind && !before) {
+        void (async () => {
+          const frame = await bridge.view.captureBackdrop();
+          if (run !== sequence) return;
+          useShell.getState().setBackdrop(frame.ok ? frame.value : null);
+          await nextPaint();
+          if (run === sequence) await bridge.view.setOverlays([kind]);
+        })();
+      } else if (kind) {
+        void bridge.view.setOverlays([kind]);
+      } else {
+        void bridge.view.setOverlays([]).then(() => {
+          if (run === sequence) useShell.getState().setBackdrop(null);
+        });
+      }
+    });
+  }, []);
 
   // ⌘K is page-first in main's menu; the trusted shell handles it whenever it has focus.
   useEffect(() => {
@@ -97,6 +116,19 @@ export function useShellSync(): void {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
+}
+
+/** Resolves after the next frame is painted, or shortly if frames are throttled. */
+function nextPaint(): Promise<void> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(resolve, 60);
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        clearTimeout(timer);
+        resolve();
+      }),
+    );
+  });
 }
 
 export const NARROW_WINDOW = 900;

@@ -17,6 +17,7 @@ import { NewTabPage } from "./new-tab-page";
 export function Canvas({ tab }: { tab: TabSnapshot | null }) {
   const ref = useRef<HTMLDivElement>(null);
   const overlay = useShell((s) => s.overlay);
+  const backdrop = useShell((s) => s.backdrop);
 
   useLayoutEffect(() => {
     const element = ref.current;
@@ -58,12 +59,20 @@ export function Canvas({ tab }: { tab: TabSnapshot | null }) {
       data-testid="canvas"
       className="relative mr-2 mb-2 min-h-0 min-w-0 flex-1 overflow-hidden rounded-canvas border border-border bg-canvas"
     >
-      <CanvasContent tab={tab} covered={overlay !== null} />
+      <CanvasContent tab={tab} covered={overlay !== null} backdrop={backdrop} />
     </main>
   );
 }
 
-function CanvasContent({ tab, covered }: { tab: TabSnapshot | null; covered: boolean }) {
+function CanvasContent({
+  tab,
+  covered,
+  backdrop,
+}: {
+  tab: TabSnapshot | null;
+  covered: boolean;
+  backdrop: string | null;
+}) {
   if (!tab) return <NewTabPage tab={null} />;
   switch (tab.lifecycle) {
     case "new":
@@ -91,8 +100,19 @@ function CanvasContent({ tab, covered }: { tab: TabSnapshot | null; covered: boo
         </Centered>
       );
     default:
-      // The native view is attached over this area; while a shell overlay covers the canvas the
-      // view is detached, so show which page is waiting underneath.
+      // The native view is attached over this area. While a shell overlay covers the canvas the
+      // view is detached: show a still frame of the page, else which page is waiting underneath.
+      if (covered && backdrop)
+        return (
+          // biome-ignore lint/performance/noImgElement: an in-memory data URL in a static export.
+          <img
+            src={backdrop}
+            alt=""
+            draggable={false}
+            data-testid="canvas-backdrop"
+            className="pointer-events-none absolute inset-0 size-full select-none object-cover object-top-left"
+          />
+        );
       return covered ? (
         <Centered>
           <div className="flex flex-col items-center gap-2 text-text-secondary">

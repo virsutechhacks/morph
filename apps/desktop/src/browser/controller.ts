@@ -132,6 +132,19 @@ export class BrowserController {
     this.sync();
   }
 
+  /**
+   * A still frame of the attached page, so the shell can keep it visible (dimmed) beneath an
+   * overlay while the native view is detached. Only the attached view is ever captured.
+   */
+  async captureBackdrop(): Promise<string | null> {
+    const view = this.attached;
+    if (!view || view.webContents.isDestroyed()) return null;
+    const image = await view.webContents.capturePage();
+    if (image.isEmpty()) return null;
+    const jpeg = image.toJPEG(80).toString("base64");
+    return jpeg.length < 15_000_000 ? `data:image/jpeg;base64,${jpeg}` : null;
+  }
+
   // ---------- commands ----------
 
   async execute(command: ParsedBrowserCommand): Promise<BrowserCommandResult> {
@@ -477,7 +490,10 @@ export class BrowserController {
       if (!this.allowPopup(tabId)) {
         apply({
           type: "notice",
-          notice: { kind: "blocked-popup", message: "Blocked pop-ups from this page after it opened several tabs." },
+          notice: {
+            kind: "blocked-popup",
+            message: "Blocked pop-ups from this page after it opened several tabs.",
+          },
         });
         return { action: "deny" };
       }

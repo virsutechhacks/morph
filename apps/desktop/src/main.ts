@@ -160,6 +160,10 @@ function registerIpc(): void {
   handle("browser:execute", (command) => browserResult(() => controller.execute(command)));
   handle("view:set-bounds", (bounds) => done(() => controller.setCanvasBounds(bounds)));
   handle("view:set-overlays", (overlays) => done(() => controller.setOverlays(overlays)));
+  handle("view:capture-backdrop", async () => ({
+    ok: true as const,
+    value: await controller.captureBackdrop(),
+  }));
   handle("menu:tab", ({ tabId }) => done(() => showTabMenu(menuDeps, tabId)));
   handle("menu:space", ({ spaceId }) => done(() => showSpaceMenu(menuDeps, spaceId)));
   handle("menu:favorite", ({ favoriteId }) => done(() => showFavoriteMenu(menuDeps, favoriteId)));

@@ -181,6 +181,16 @@ export type CanvasBounds = z.infer<typeof canvasBoundsSchema>;
  * the native view (DESIGN.md section 6) and restores it, without reloading, when all close.
  */
 export const shellOverlaySchema = z.enum(["palette", "settings", "dialog", "menu"]);
+
+/**
+ * A still JPEG of the attached page, shown dimmed beneath shell overlays while the native view
+ * is detached. Held in memory only; never persisted.
+ */
+export const viewBackdropSchema = z
+  .string()
+  .regex(/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/)
+  .max(16_000_000)
+  .nullable();
 export type ShellOverlay = z.infer<typeof shellOverlaySchema>;
 
 /** Commands that main's native menus and shortcuts ask the trusted renderer to perform. */

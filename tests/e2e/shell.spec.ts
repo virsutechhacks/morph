@@ -114,15 +114,21 @@ test("palette and settings detach the native view and restore it without reloadi
   const id = (await views(app)).attached[0]?.webContentsId;
   const hits = fx.hits.get("/a");
 
+  // A still frame of the page is painted beneath the overlay before the view is detached.
   await page.keyboard.press("Meta+k");
   await expect(page.getByTestId("palette-input")).toBeFocused();
-  expect((await views(app)).attached).toHaveLength(0);
+  await expect(page.getByTestId("canvas-backdrop")).toHaveAttribute(
+    "src",
+    /^data:image\/jpeg;base64,/,
+  );
+  await expect.poll(async () => (await views(app)).attached).toHaveLength(0);
   await page.keyboard.press("Escape");
   await expect.poll(async () => (await views(app)).attached[0]?.webContentsId).toBe(id);
+  await expect(page.getByTestId("canvas-backdrop")).toHaveCount(0);
 
   await clickMenu(app, "settings");
   await expect(page.getByTestId("settings-content")).toBeVisible();
-  expect((await views(app)).attached).toHaveLength(0);
+  await expect.poll(async () => (await views(app)).attached).toHaveLength(0);
   await page.keyboard.press("Escape");
   await expect.poll(async () => (await views(app)).attached[0]?.webContentsId).toBe(id);
 

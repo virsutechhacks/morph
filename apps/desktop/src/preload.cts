@@ -35,6 +35,7 @@ const bridge: MorphBridge = {
   view: {
     setBounds: (bounds) => invoke("view:set-bounds", bounds),
     setOverlays: (overlays) => invoke("view:set-overlays", overlays),
+    captureBackdrop: () => invoke("view:capture-backdrop"),
   },
   menu: {
     showTab: (request) => invoke("menu:tab", request),

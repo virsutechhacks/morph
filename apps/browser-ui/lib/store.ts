@@ -35,6 +35,8 @@ interface ShellState {
   appInfo: AppInfo | null;
   api: ApiConnectionState | null;
   overlay: Overlay | null;
+  /** Still frame of the detached page shown beneath an overlay; memory only. */
+  backdrop: string | null;
   addressFocusNonce: number;
   renamingSpaceId: string | null;
   sidebarPeek: boolean;
@@ -46,6 +48,7 @@ interface ShellState {
   setConnection(state: Partial<Pick<ShellState, "connected" | "appInfo" | "api">>): void;
   openOverlay(overlay: Overlay): void;
   closeOverlay(): void;
+  setBackdrop(backdrop: string | null): void;
   focusAddress(): void;
   setRenamingSpace(spaceId: string | null): void;
   setSidebarPeek(peek: boolean): void;
@@ -60,6 +63,7 @@ export const useShell = create<ShellState>()((set, get) => ({
   appInfo: null,
   api: null,
   overlay: null,
+  backdrop: null,
   addressFocusNonce: 0,
   renamingSpaceId: null,
   sidebarPeek: false,
@@ -75,6 +79,7 @@ export const useShell = create<ShellState>()((set, get) => ({
   setConnection: (state) => set(state),
   openOverlay: (overlay) => set({ overlay }),
   closeOverlay: () => set({ overlay: null }),
+  setBackdrop: (backdrop) => set({ backdrop }),
   focusAddress: () => set((s) => ({ addressFocusNonce: s.addressFocusNonce + 1 })),
   setRenamingSpace: (renamingSpaceId) => set({ renamingSpaceId }),
   setSidebarPeek: (sidebarPeek) => set({ sidebarPeek }),
