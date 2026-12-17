@@ -10,16 +10,14 @@ export function Spinner({
   className?: string;
   label?: string;
 }) {
-  return (
-    <span
-      role={label ? "status" : undefined}
-      aria-label={label}
-      aria-hidden={label ? undefined : true}
-      className={cn(
-        "morph-spin inline-block shrink-0 rounded-full border-[1.5px] border-current border-r-transparent opacity-70",
-        className,
-      )}
-      style={{ width: size, height: size }}
-    />
+  const ring = cn(
+    "morph-spin inline-block shrink-0 rounded-full border-[1.5px] border-current border-r-transparent opacity-70",
+    className,
+  );
+  const style = { width: size, height: size };
+  return label ? (
+    <span role="status" aria-label={label} className={ring} style={style} />
+  ) : (
+    <span aria-hidden="true" className={ring} style={style} />
   );
 }
