@@ -1,0 +1,286 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
+import { type FixtureServer, startFixtureServer } from "../fixtures/server";
+import { clickMenu, inView, launch, snapshot, views } from "./helpers";
+
+let fx: FixtureServer;
+let app: ElectronApplication;
+let page: Page;
+let userData: string;
+
+test.describe.configure({ mode: "serial" });
+
+test.beforeAll(async () => {
+  fx = await startFixtureServer();
+  ({ app, page, userData } = await launch());
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(1280, 800));
+});
+test.afterAll(async () => {
+  await app?.close();
+  await fx?.close();
+});
+
+const open = async (path: string) => {
+  await clickMenu(app, "new-tab");
+  await page.getByTestId("palette-input").fill(`${fx.origin}${path}`);
+  await page.getByTestId("palette-input").press("Enter");
+};
+const activeTab = async () => {
+  const s = await snapshot(page);
+  const space = s.spaces.find((x) => x.id === s.activeSpaceId);
+  return s.tabs.find((t) => t.id === space?.activeTabId) ?? null;
+};
+const waitForTitle = (title: string) =>
+  expect.poll(async () => (await activeTab())?.title, { timeout: 10_000 }).toBe(title);
+
+/** The attached native view must sit exactly inside the canvas border. */
+const expectViewFitsCanvas = () =>
+  expect
+    .poll(async () => {
+      const box = await page.getByTestId("canvas").boundingBox();
+      const view = (await views(app)).attached[0]?.bounds;
+      if (!box || !view) return "missing";
+      return {
+        x: view.x - Math.round(box.x),
+        y: view.y - Math.round(box.y),
+        w: Math.round(box.width) - view.width,
+        h: Math.round(box.height) - view.height,
+      };
+    })
+    .toEqual({ x: 1, y: 1, w: 2, h: 2 });
+
+test("the native view follows sidebar collapse, expand and resize", async () => {
+  await open("/a");
+  await waitForTitle("Fixture A");
+  await expectViewFitsCanvas();
+  const wide = (await views(app)).attached[0]?.bounds;
+
+  // The sidebar animates; the native view must settle at the new canvas bounds.
+  await clickMenu(app, "toggle-sidebar");
+  await expect(page.locator("[data-sidebar]")).toHaveAttribute("data-sidebar", "hidden");
+  await expect.poll(async () => (await views(app)).attached[0]?.bounds.x).toBe(9);
+  await expectViewFitsCanvas();
+  expect((await views(app)).attached[0]?.bounds.width).toBeGreaterThan(wide?.width ?? 0);
+
+  await clickMenu(app, "toggle-sidebar");
+  await expect(page.locator("[data-sidebar]")).toHaveAttribute("data-sidebar", "visible");
+  await expect.poll(async () => (await views(app)).attached[0]?.bounds).toEqual(wide);
+  await expectViewFitsCanvas();
+
+  const resizer = page.getByTestId("sidebar-resizer");
+  await resizer.focus();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  await expect(resizer).toHaveAttribute("aria-valuenow", "264");
+  await expectViewFitsCanvas();
+  const handle = await resizer.boundingBox();
+  if (!handle) throw new Error("no resizer");
+  await page.mouse.move(handle.x + 3, handle.y + 200);
+  await page.mouse.down();
+  await page.mouse.move(handle.x + 500, handle.y + 200, { steps: 4 });
+  await page.mouse.up();
+  await expect(resizer).toHaveAttribute("aria-valuenow", "340");
+  await expectViewFitsCanvas();
+  await resizer.dblclick();
+  await expect(resizer).toHaveAttribute("aria-valuenow", "248");
+  await expect
+    .poll(() =>
+      page.evaluate(async () => {
+        const result = await window.morph?.preferences.get();
+        return result?.ok ? result.value.sidebar.width : null;
+      }),
+    )
+    .toBe(248);
+});
+
+test("window resizing keeps the view fitted and narrow windows hide the sidebar", async () => {
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(1000, 680));
+  await expectViewFitsCanvas();
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(860, 640));
+  await expect(page.locator("[data-sidebar]")).toHaveAttribute("data-sidebar", "hidden");
+  await expectViewFitsCanvas();
+  await clickMenu(app, "toggle-sidebar");
+  await expect(page.locator("[data-sidebar]")).toHaveAttribute("data-sidebar", "visible");
+  await expectViewFitsCanvas();
+  await clickMenu(app, "toggle-sidebar");
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(1280, 800));
+  await expect(page.locator("[data-sidebar]")).toHaveAttribute("data-sidebar", "visible");
+  await expectViewFitsCanvas();
+});
+
+test("palette and settings detach the native view and restore it without reloading", async () => {
+  await inView(app, `window.__marker = "kept"`);
+  const id = (await views(app)).attached[0]?.webContentsId;
+  const hits = fx.hits.get("/a");
+
+  await page.keyboard.press("Meta+k");
+  await expect(page.getByTestId("palette-input")).toBeFocused();
+  expect((await views(app)).attached).toHaveLength(0);
+  await page.keyboard.press("Escape");
+  await expect.poll(async () => (await views(app)).attached[0]?.webContentsId).toBe(id);
+
+  await clickMenu(app, "settings");
+  await expect(page.getByTestId("settings-content")).toBeVisible();
+  expect((await views(app)).attached).toHaveLength(0);
+  await page.keyboard.press("Escape");
+  await expect.poll(async () => (await views(app)).attached[0]?.webContentsId).toBe(id);
+
+  expect(await inView(app, "window.__marker")).toBe("kept");
+  expect(fx.hits.get("/a")).toBe(hits);
+  await expectViewFitsCanvas();
+});
+
+test("the palette searches open tabs and runs only implemented commands", async () => {
+  await open("/b");
+  await waitForTitle("Fixture B");
+  await page.keyboard.press("Meta+k");
+  await page.getByTestId("palette-input").fill("Fixture A");
+  await expect(page.getByTestId("palette-item").first()).toContainText("Search");
+  await expect(page.getByTestId("palette-item").nth(1)).toContainText("Fixture A");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await waitForTitle("Fixture A");
+
+  await page.keyboard.press("Meta+k");
+  await page.getByTestId("palette-input").fill("morph");
+  const morph = page.getByTestId("palette-item").filter({ hasText: "Morph This Page" });
+  await expect(morph).toHaveAttribute("aria-disabled", "true");
+  await morph.click({ force: true });
+  await expect(page.getByTestId("palette-input")).toBeVisible();
+  await page.keyboard.press("Escape");
+});
+
+test("light and dark themes apply to the shell from main", async () => {
+  const set = (preference: "light" | "dark" | "system") =>
+    page.evaluate((p) => window.morph?.theme.set(p), preference);
+  await set("dark");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  const dark = await page
+    .locator("[data-sidebar]")
+    .evaluate((e) => getComputedStyle(e).backgroundColor);
+  await set("light");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  const light = await page
+    .locator("[data-sidebar]")
+    .evaluate((e) => getComputedStyle(e).backgroundColor);
+  expect(dark).not.toBe(light);
+  await clickMenu(app, "settings");
+  await page.getByRole("button", { name: "Appearance" }).click();
+  await page.getByRole("radio", { name: "Dark" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await page.getByRole("radio", { name: "System" }).click();
+  await page.keyboard.press("Escape");
+});
+
+test("spaces keep their own tabs and switching swaps the native view", async () => {
+  const first = await snapshot(page);
+  const firstSpace = first.activeSpaceId;
+  const firstView = (await views(app)).attached[0]?.webContentsId;
+
+  await page.getByTestId("new-space-button").click();
+  await expect.poll(async () => (await snapshot(page)).spaces.length).toBe(2);
+  await expect(page.getByTestId("new-tab-page")).toBeVisible();
+  expect((await views(app)).attached).toHaveLength(0);
+
+  await page.getByTestId("space-name").dblclick();
+  await page.keyboard.press("Meta+a");
+  await page.keyboard.type("Research");
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("space-name")).toHaveText("Research");
+
+  await page.getByTestId("new-tab-input").fill(`${fx.origin}/c`);
+  await page.getByTestId("new-tab-input").press("Enter");
+  await waitForTitle("Fixture C");
+  await expect(page.getByTestId("tab-row")).toHaveCount(1);
+  const secondView = (await views(app)).attached[0]?.webContentsId;
+  expect(secondView).not.toBe(firstView);
+
+  await page.getByTestId("space-button").first().click();
+  await expect.poll(async () => (await snapshot(page)).activeSpaceId).toBe(firstSpace);
+  await expect.poll(async () => (await views(app)).attached[0]?.webContentsId).toBe(firstView);
+  await expect(page.getByTestId("tab-row")).toHaveCount(2);
+
+  const tab = await activeTab();
+  const research = (await snapshot(page)).spaces.find((s) => s.name === "Research");
+  await page.evaluate(
+    ([tabId, spaceId]) =>
+      window.morph?.browser.execute({ type: "tab.move-to-space", tabId, spaceId } as never),
+    [tab?.id, research?.id],
+  );
+  await expect(page.getByTestId("tab-row")).toHaveCount(1);
+  await expect
+    .poll(
+      async () => (await snapshot(page)).spaces.find((s) => s.name === "Research")?.tabIds.length,
+    )
+    .toBe(2);
+});
+
+test("session metadata persists and restores lazily after relaunch", async () => {
+  const before = await snapshot(page);
+  await page.evaluate(() =>
+    window.morph?.preferences.set({ search: { engine: "brave" }, sidebar: { width: 280 } }),
+  );
+  await app.close();
+
+  const stored = readFileSync(join(userData, "browser-session.json"), "utf8");
+  // Browser metadata only: no page content, form values or scripts' state.
+  const session = JSON.parse(stored);
+  expect(session.version).toBe(1);
+  for (const space of session.spaces)
+    for (const tab of space.tabs)
+      expect(Object.keys(tab).sort()).toEqual(["favicon", "id", "pinned", "title", "url"]);
+  expect(stored).not.toContain("typed");
+  expect(stored).not.toContain("kept");
+
+  const hits = { a: fx.hits.get("/a"), b: fx.hits.get("/b"), c: fx.hits.get("/c") };
+  ({ app, page } = await launch(userData));
+  const after = await snapshot(page);
+  expect(after.spaces.map((s) => s.name)).toEqual(before.spaces.map((s) => s.name));
+  expect(after.activeSpaceId).toBe(before.activeSpaceId);
+  expect(after.tabs.map((t) => t.url).sort()).toEqual(before.tabs.map((t) => t.url).sort());
+  await expect(page.getByTestId("sidebar-resizer")).toHaveAttribute("aria-valuenow", "280");
+  await expect(
+    page.getByTestId("new-tab-input").or(page.getByTestId("address-field")),
+  ).toBeVisible();
+
+  // Only the active tab loads; background tabs wait until selected.
+  const unloaded = after.tabs.filter((t) => t.lifecycle === "unloaded");
+  expect(unloaded.length).toBeGreaterThan(0);
+  await page.waitForTimeout(500);
+  const loadedNow = ["a", "b", "c"].filter(
+    (k) => fx.hits.get(`/${k}`) !== hits[k as keyof typeof hits],
+  );
+  expect(loadedNow.length).toBeLessThanOrEqual(1);
+
+  const background = unloaded[0];
+  if (!background) throw new Error("no unloaded tab");
+  await page.evaluate(
+    (tabId) => window.morph?.browser.execute({ type: "tab.select", tabId }),
+    background.id,
+  );
+  await expect
+    .poll(async () => (await snapshot(page)).tabs.find((t) => t.id === background.id)?.lifecycle)
+    .toBe("ready");
+  expect((await views(app)).attached).toHaveLength(1);
+  expect((await views(app)).attached[0]?.url).toBe(background.url);
+});
+
+test("organization-only startup keeps spaces and pinned tabs but not ordinary tabs", async () => {
+  const s = await snapshot(page);
+  const keep = s.tabs[0];
+  if (!keep) throw new Error("no tab");
+  await page.evaluate(
+    (tabId) => window.morph?.browser.execute({ type: "tab.set-pinned", tabId, pinned: true }),
+    keep.id,
+  );
+  await page.evaluate(() =>
+    window.morph?.preferences.set({ startup: { restore: "organization" } }),
+  );
+  await app.close();
+  ({ app, page } = await launch(userData));
+  const after = await snapshot(page);
+  expect(after.spaces.map((x) => x.name)).toEqual(s.spaces.map((x) => x.name));
+  expect(after.tabs.map((t) => t.url)).toEqual([keep.url]);
+  expect(after.tabs[0]?.pinned).toBe(true);
+});
