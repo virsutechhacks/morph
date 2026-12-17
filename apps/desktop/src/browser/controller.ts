@@ -470,8 +470,15 @@ export class BrowserController {
     });
     wc.on("will-attach-webview", (event) => event.preventDefault());
     wc.setWindowOpenHandler(({ url, disposition }) => {
-      if (!isNavigableWebUrl(url) || !this.allowPopup(tabId)) {
+      if (!isNavigableWebUrl(url)) {
         block(url, "blocked-popup");
+        return { action: "deny" };
+      }
+      if (!this.allowPopup(tabId)) {
+        apply({
+          type: "notice",
+          notice: { kind: "blocked-popup", message: "Blocked pop-ups from this page after it opened several tabs." },
+        });
         return { action: "deny" };
       }
       if (!this.model.hasTab(tabId)) return { action: "deny" };
