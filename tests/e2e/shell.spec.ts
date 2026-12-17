@@ -284,3 +284,55 @@ test("organization-only startup keeps spaces and pinned tabs but not ordinary ta
   expect(after.tabs.map((t) => t.url)).toEqual([keep.url]);
   expect(after.tabs[0]?.pinned).toBe(true);
 });
+
+test("browser shortcuts are menu accelerators and ⌘K stays with web pages", async () => {
+  const accelerators = await app.evaluate(({ Menu }) => {
+    const out: Record<string, { accelerator: string | null; registered: boolean }> = {};
+    const walk = (menu: Electron.Menu | null | undefined) => {
+      for (const item of menu?.items ?? []) {
+        if (item.id && item.accelerator)
+          out[item.id] = {
+            accelerator: String(item.accelerator),
+            registered: item.registerAccelerator !== false,
+          };
+        walk(item.submenu);
+      }
+    };
+    walk(Menu.getApplicationMenu());
+    return out;
+  });
+  expect(accelerators).toMatchObject({
+    "new-tab": { accelerator: "CmdOrCtrl+T", registered: true },
+    "close-tab": { accelerator: "CmdOrCtrl+W", registered: true },
+    "reopen-closed-tab": { accelerator: "CmdOrCtrl+Shift+T", registered: true },
+    "open-location": { accelerator: "CmdOrCtrl+L", registered: true },
+    "toggle-sidebar": { accelerator: "CmdOrCtrl+Shift+L", registered: true },
+    back: { accelerator: "CmdOrCtrl+[", registered: true },
+    forward: { accelerator: "CmdOrCtrl+]", registered: true },
+    settings: { accelerator: "CmdOrCtrl+,", registered: true },
+    "command-palette": { accelerator: "CmdOrCtrl+K", registered: false },
+  });
+
+  await open("/a");
+  await waitForTitle("Fixture A");
+  await inView(
+    app,
+    `window.__k = 0; addEventListener("keydown", (e) => { if (e.metaKey && e.key === "k") window.__k++; })`,
+  );
+  await app.evaluate(({ BrowserWindow, WebContentsView }) => {
+    const win = BrowserWindow.getAllWindows()[0];
+    const view = win?.contentView.children.find(
+      (v): v is Electron.WebContentsView =>
+        v instanceof WebContentsView && v.webContents.id !== win.webContents.id,
+    );
+    view?.webContents.focus();
+    view?.webContents.sendInputEvent({ type: "keyDown", keyCode: "K", modifiers: ["meta"] });
+    view?.webContents.sendInputEvent({ type: "keyUp", keyCode: "K", modifiers: ["meta"] });
+  });
+  await expect.poll(() => inView(app, "window.__k")).toBe(1);
+  await expect(page.getByTestId("palette-input")).toHaveCount(0);
+
+  await clickMenu(app, "open-location");
+  await expect(page.getByTestId("address-field")).toBeFocused();
+  await page.keyboard.press("Escape");
+});
