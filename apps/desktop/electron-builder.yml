@@ -1,0 +1,21 @@
+# Packaging (AD-23: signing/notarization deferred; unsigned local builds only).
+appId: dev.morph.browser
+productName: MORPH
+directories:
+  output: release
+files:
+  - dist/**
+  - package.json
+extraResources:
+  - from: ../browser-ui/out
+    to: ui
+asarUnpack:
+  - "**/*.node"
+npmRebuild: false
+mac:
+  target:
+    - target: dir
+      arch: [arm64]
+  identity: null
+  hardenedRuntime: false
+  category: public.app-category.productivity
