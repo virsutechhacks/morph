@@ -1,0 +1,19 @@
+{
+  "name": "@morph/openui-library",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Governed OpenUI component contracts and components (AD-04). Separate from browser chrome.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -b"
+  }
+}

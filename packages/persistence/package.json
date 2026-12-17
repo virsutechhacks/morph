@@ -1,0 +1,19 @@
+{
+  "name": "@morph/persistence",
+  "version": "0.0.0",
+  "private": true,
+  "description": "SQLite (better-sqlite3, FTS5) migrations, repositories and index (SYSTEM.md, AD-21).",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -b"
+  }
+}

@@ -1,0 +1,10 @@
+import { defineConfig } from "vitest/config";
+
+// Vite is present only as Vitest's test-runner dependency (AD-03). Next.js builds the app.
+export default defineConfig({
+  test: {
+    include: ["packages/*/src/**/*.test.ts", "apps/*/src/**/*.test.ts"],
+    environment: "node",
+    passWithNoTests: false,
+  },
+});

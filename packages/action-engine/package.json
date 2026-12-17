@@ -1,0 +1,19 @@
+{
+  "name": "@morph/action-engine",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Typed action policies and validation (SYSTEM.md action engine).",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -b"
+  }
+}

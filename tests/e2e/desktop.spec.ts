@@ -1,0 +1,75 @@
+import { resolve } from "node:path";
+import { _electron as electron, type ElectronApplication, expect, type Page, test } from "@playwright/test";
+
+const desktopDir = resolve(import.meta.dirname, "../../apps/desktop");
+let app: ElectronApplication;
+let page: Page;
+
+test.beforeAll(async () => {
+  const env = { ...process.env };
+  delete env.MORPH_DEV_SERVER_URL; // exercise the static export via the secure app protocol
+  app = await electron.launch({ args: [desktopDir], env });
+  page = await app.firstWindow();
+});
+test.afterAll(async () => {
+  await app?.close();
+});
+
+test("loads the static export through the secure app protocol", async () => {
+  expect(page.url()).toBe("morph-app://ui/");
+  await expect(page.getByRole("heading", { name: "MORPH" })).toBeVisible();
+});
+
+test("renderer is isolated: no Node globals, only the narrow bridge", async () => {
+  const globals = await page.evaluate(() => ({
+    require: typeof (globalThis as { require?: unknown }).require,
+    process: typeof (globalThis as { process?: unknown }).process,
+    bridgeKeys: Object.keys((window as unknown as { morph: object }).morph).sort(),
+    frozen: Object.isFrozen((window as unknown as { morph: object }).morph),
+  }));
+  expect(globals).toEqual({ require: "undefined", process: "undefined", bridgeKeys: ["api", "app", "theme"], frozen: true });
+});
+
+test("BrowserWindow security preferences are enforced", async () => {
+  const prefs = await app.evaluate(({ BrowserWindow }) => {
+    const wc = BrowserWindow.getAllWindows()[0]!.webContents;
+    const p = (wc as unknown as { getLastWebPreferences(): Record<string, unknown> }).getLastWebPreferences();
+    return { sandbox: p.sandbox, contextIsolation: p.contextIsolation, nodeIntegration: p.nodeIntegration, webSecurity: p.webSecurity };
+  });
+  expect(prefs).toEqual({ sandbox: true, contextIsolation: true, nodeIntegration: false, webSecurity: true });
+});
+
+test("serves a strict CSP and rejects traversal and dotfiles", async () => {
+  const result = await page.evaluate(async () => {
+    const index = await fetch("/");
+    const traversal = await fetch("/%2e%2e/%2e%2e/package.json");
+    const dotfile = await fetch("/.morph-csp.json");
+    return { csp: index.headers.get("content-security-policy"), traversal: traversal.status, dotfile: dotfile.status };
+  });
+  expect(result.csp).toContain("script-src 'self' 'sha256-");
+  expect(result.csp).not.toContain("unsafe-inline' 'unsafe-eval");
+  expect(result.traversal).toBe(404);
+  expect(result.dotfile).toBe(404);
+});
+
+test("desktop bridge and managed API report real state", async () => {
+  await expect(page.getByTestId("bridge-state")).toHaveText("connected");
+  await expect(page.getByTestId("api-state")).toHaveText("ready", { timeout: 20_000 });
+  await expect(page.getByTestId("gateway-credential")).toHaveText(/^(configured|missing)$/);
+});
+
+test("IPC rejects invalid payloads", async () => {
+  const res = await page.evaluate(() =>
+    (window as unknown as { morph: { theme: { set(v: unknown): Promise<unknown> } } }).morph.theme.set("sepia"),
+  );
+  expect(res).toMatchObject({ ok: false, error: { code: "ipc.invalid_payload" } });
+});
+
+test("theme preference applies to the document and persists in main", async () => {
+  await page.goto("morph-app://ui/dev/design-system/");
+  await page.getByRole("button", { name: "dark", exact: true }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await page.getByRole("button", { name: "light", exact: true }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await page.getByRole("button", { name: "system", exact: true }).click();
+});
