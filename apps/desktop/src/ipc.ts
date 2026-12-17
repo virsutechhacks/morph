@@ -2,17 +2,18 @@ import {
   type IpcChannel,
   type IpcEventChannel,
   type IpcEventPayload,
-  type IpcRequest,
+  type IpcParsedRequest,
   type IpcResponse,
   ipcContract,
   ipcEventContract,
+  MorphError,
   type MorphErrorPayload,
 } from "@morph/contracts";
 import { BrowserWindow, ipcMain } from "electron";
 import { isTrustedSender } from "./ipc-security.js";
 
 type Handler<C extends IpcChannel> = (
-  request: IpcRequest<C>,
+  request: IpcParsedRequest<C>,
 ) => Promise<IpcResponse<C>> | IpcResponse<C>;
 
 const trustedWebContents = new Set<number>();
@@ -36,9 +37,10 @@ export function handle<C extends IpcChannel>(channel: C, handler: Handler<C>): v
     const request = contract.request.safeParse(raw);
     if (!request.success) return failure("ipc.invalid_payload", `Invalid payload for ${channel}`);
     try {
-      const response = await handler(request.data as IpcRequest<C>);
+      const response = await handler(request.data as IpcParsedRequest<C>);
       return contract.response.parse(response);
-    } catch {
+    } catch (error) {
+      if (error instanceof MorphError) return { ok: false, error: error.toPayload() };
       return failure("internal.unexpected", `Handler for ${channel} failed`);
     }
   });

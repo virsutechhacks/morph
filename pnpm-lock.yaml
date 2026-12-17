@@ -274,6 +274,9 @@ importers:
       '@morph/api':
         specifier: workspace:*
         version: link:../api
+      '@morph/browser-core':
+        specifier: workspace:*
+        version: link:../../packages/browser-core
       '@morph/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts

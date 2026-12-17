@@ -39,7 +39,7 @@ test("renderer is isolated: no Node globals, only the narrow bridge", async () =
   expect(globals).toEqual({
     require: "undefined",
     process: "undefined",
-    bridgeKeys: ["api", "app", "theme"],
+    bridgeKeys: ["api", "app", "browser", "menu", "preferences", "theme", "ui", "view"],
     frozen: true,
   });
 });

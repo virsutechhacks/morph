@@ -1,16 +1,22 @@
-import { type AppInfo, appInfoSchema } from "@morph/contracts";
-import { app, BrowserWindow, nativeTheme, session, shell } from "electron";
+import { join } from "node:path";
+import { type AppInfo, appInfoSchema, type UiCommandEvent } from "@morph/contracts";
+import { app, BrowserWindow, nativeTheme, session } from "electron";
 import { ApiSupervisor } from "./api-supervisor.js";
+import { configureBrowsingSession } from "./browser/browsing-session.js";
+import { BrowserController } from "./browser/controller.js";
+import {
+  installApplicationMenu,
+  type MenuDeps,
+  showFavoriteMenu,
+  showSpaceMenu,
+  showTabMenu,
+} from "./browser/menus.js";
+import { JsonBrowserSessionRepository } from "./browser/session-store.js";
 import { broadcast, handle, trustWebContents, untrustWebContents } from "./ipc.js";
 import { isTrustedUrl } from "./ipc-security.js";
 import { APP_ORIGIN, devServerUrl, preloadPath, uiRoot } from "./paths.js";
+import { JsonPreferencesRepository, PreferencesService } from "./preferences.js";
 import { handleAppScheme, registerAppScheme } from "./protocol.js";
-import {
-  applyThemePreference,
-  currentThemeState,
-  loadThemePreference,
-  saveThemePreference,
-} from "./theme-store.js";
 
 const MIN_WIDTH = 800;
 const MIN_HEIGHT = 560;
@@ -25,9 +31,13 @@ app.enableSandbox();
 if (!app.requestSingleInstanceLock()) app.quit();
 
 const api = new ApiSupervisor();
+let mainWindow: BrowserWindow | null = null;
+let controller: BrowserController;
+let preferences: PreferencesService;
+let browsingContents: Electron.Session;
 
-function hardenSessions(): void {
-  // Deny all permission requests by default; specific permissions need explicit approval.
+function hardenTrustedSession(): void {
+  // The trusted UI needs no web permissions.
   session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) =>
     callback(false),
   );
@@ -52,15 +62,29 @@ function hardenSessions(): void {
 }
 
 app.on("web-contents-created", (_event, contents) => {
-  contents.setWindowOpenHandler(({ url }) => {
-    if (/^https?:\/\//.test(url)) void shell.openExternal(url);
-    return { action: "deny" };
-  });
+  contents.on("will-attach-webview", (event) => event.preventDefault());
+  // Website views get their own navigation and window policy from the BrowserController.
+  if (contents.session === browsingContents) return;
+  // Trusted shell: never opens windows and never leaves the app origin.
+  contents.setWindowOpenHandler(() => ({ action: "deny" }));
   contents.on("will-navigate", (event, url) => {
     if (!isTrustedUrl(url)) event.preventDefault();
   });
-  contents.on("will-attach-webview", (event) => event.preventDefault());
 });
+
+function sendUi(event: UiCommandEvent): void {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  mainWindow.webContents.focus();
+  broadcast("ui:command", event);
+}
+
+const menuDeps: MenuDeps = {
+  get controller() {
+    return controller;
+  },
+  sendUi,
+  window: () => (mainWindow && !mainWindow.isDestroyed() ? mainWindow : null),
+};
 
 function createWindow(): BrowserWindow {
   const win = new BrowserWindow({
@@ -70,6 +94,7 @@ function createWindow(): BrowserWindow {
     minHeight: MIN_HEIGHT,
     show: false,
     titleBarStyle: "hiddenInset",
+    trafficLightPosition: { x: 16, y: 16 },
     backgroundColor: nativeTheme.shouldUseDarkColors ? "#151515" : "#F2F2F0",
     webPreferences: {
       preload: preloadPath(),
@@ -85,11 +110,33 @@ function createWindow(): BrowserWindow {
   });
   const id = win.webContents.id;
   trustWebContents(id);
-  win.on("closed", () => untrustWebContents(id));
+  // Trusted UI geometry is measured in DIPs; it must never zoom.
+  win.webContents.setVisualZoomLevelLimits(1, 1).catch(() => {});
+  win.webContents.on("zoom-changed", () => win.webContents.setZoomLevel(0));
+  win.on("closed", () => {
+    untrustWebContents(id);
+    controller.detachWindow();
+    mainWindow = null;
+  });
+  nativeTheme.on("updated", () => {
+    if (!win.isDestroyed())
+      win.setBackgroundColor(nativeTheme.shouldUseDarkColors ? "#151515" : "#F2F2F0");
+  });
   win.once("ready-to-show", () => win.show());
   void win.loadURL(devServerUrl() ?? `${APP_ORIGIN}/`);
+  controller.attachWindow(win);
+  mainWindow = win;
   return win;
 }
+
+const browserResult = async <T>(task: () => T | Promise<T>) => {
+  return { ok: true as const, value: await task() };
+};
+/** Runs a side-effecting task and reports success with a null value. */
+const done = async (task: () => unknown) => {
+  await task();
+  return { ok: true as const, value: null };
+};
 
 function registerIpc(): void {
   handle("app:get-info", () => {
@@ -98,32 +145,61 @@ function registerIpc(): void {
       version: app.getVersion(),
       platform: process.platform,
       packaged: app.isPackaged,
+      versions: {
+        electron: process.versions.electron,
+        chromium: process.versions.chrome,
+        node: process.versions.node,
+      },
     });
     return { ok: true, value: info };
   });
-  handle("theme:get", () => ({ ok: true, value: currentThemeState() }));
-  handle("theme:set", (preference) => {
-    saveThemePreference(preference);
-    return { ok: true, value: applyThemePreference(preference) };
-  });
+  handle("theme:get", () => ({ ok: true, value: preferences.themeState }));
+  handle("theme:set", (preference) => ({ ok: true, value: preferences.setTheme(preference) }));
   handle("api:get-state", () => ({ ok: true, value: api.state }));
-  nativeTheme.on("updated", () => broadcast("theme:changed", currentThemeState()));
+  handle("browser:get-state", () => ({ ok: true, value: controller.snapshot() }));
+  handle("browser:execute", (command) => browserResult(() => controller.execute(command)));
+  handle("view:set-bounds", (bounds) => done(() => controller.setCanvasBounds(bounds)));
+  handle("view:set-overlays", (overlays) => done(() => controller.setOverlays(overlays)));
+  handle("menu:tab", ({ tabId }) => done(() => showTabMenu(menuDeps, tabId)));
+  handle("menu:space", ({ spaceId }) => done(() => showSpaceMenu(menuDeps, spaceId)));
+  handle("menu:favorite", ({ favoriteId }) => done(() => showFavoriteMenu(menuDeps, favoriteId)));
+  handle("preferences:get", () => ({ ok: true, value: preferences.browser }));
+  handle("preferences:set", (patch) => ({ ok: true, value: preferences.patchBrowser(patch) }));
+  nativeTheme.on("updated", () => broadcast("theme:changed", preferences.themeState));
+  preferences.onBrowserChanged((prefs) => broadcast("preferences:changed", prefs));
   api.onChange((state) => broadcast("api:state-changed", state));
 }
 
 void app.whenReady().then(() => {
-  hardenSessions();
+  hardenTrustedSession();
   if (!devServerUrl()) handleAppScheme(uiRoot());
-  applyThemePreference(loadThemePreference());
+  const userData = app.getPath("userData");
+  preferences = new PreferencesService(
+    new JsonPreferencesRepository(join(userData, "preferences.json")),
+  );
+  preferences.applyStoredTheme();
+  browsingContents = configureBrowsingSession((webContentsId) =>
+    controller.notifyBlockedDownload(webContentsId),
+  );
+  controller = new BrowserController({
+    session: browsingContents,
+    repository: new JsonBrowserSessionRepository(join(userData, "browser-session.json")),
+    preferences: () => preferences.browser,
+    onSnapshot: (snapshot) => broadcast("browser:state-changed", snapshot),
+  });
   registerIpc();
+  installApplicationMenu(menuDeps);
   api.start();
   createWindow();
   app.on("activate", () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+    if (!mainWindow) createWindow();
   });
 });
 
 app.on("window-all-closed", () => {
   if (process.platform !== "darwin") app.quit();
 });
-app.on("before-quit", () => api.stop());
+app.on("before-quit", () => {
+  controller?.flush();
+  api.stop();
+});

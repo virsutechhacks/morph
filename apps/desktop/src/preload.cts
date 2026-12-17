@@ -27,6 +27,28 @@ const bridge: MorphBridge = {
     getState: () => invoke("api:get-state"),
     onStateChanged: (listener) => subscribe("api:state-changed", listener),
   },
+  browser: {
+    getState: () => invoke("browser:get-state"),
+    execute: (command) => invoke("browser:execute", command),
+    onStateChanged: (listener) => subscribe("browser:state-changed", listener),
+  },
+  view: {
+    setBounds: (bounds) => invoke("view:set-bounds", bounds),
+    setOverlays: (overlays) => invoke("view:set-overlays", overlays),
+  },
+  menu: {
+    showTab: (request) => invoke("menu:tab", request),
+    showSpace: (request) => invoke("menu:space", request),
+    showFavorite: (request) => invoke("menu:favorite", request),
+  },
+  preferences: {
+    get: () => invoke("preferences:get"),
+    set: (patch) => invoke("preferences:set", patch),
+    onChanged: (listener) => subscribe("preferences:changed", listener),
+  },
+  ui: {
+    onCommand: (listener) => subscribe("ui:command", listener),
+  },
 };
 
 contextBridge.exposeInMainWorld("morph", Object.freeze(bridge));
