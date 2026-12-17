@@ -20,7 +20,30 @@ Read all of this file and the relevant documents before modifying the repository
 - Strict TypeScript; validated boundary payloads; explicit loading/error/cancellation; no blanket any, swallowed failures, duplicate source-of-truth state, or claims of correctness solely based on appearance.
 - Preserve source links and capture revisions. No unverified or ambiguous data claims, unsafe arbitrary selectors, or false claims of complete capture.
 - Reuse shared modules. No unrelated refactoring, file moves, architecture edits or duplicated implementations. Modify only authorized paths.
-- No destructive changes, deletion of unrelated files, reset/stash/clean, force push, history rewrites, commits or publication without explicit authorization. Never include secrets or private page content in logs, commits or handoffs.
+- No destructive changes, deletion of unrelated files, reset/stash/clean or publication without explicit authorization. Never include secrets or private page content in logs, commits or handoffs. Git operations follow the Git and commit rules below.
+
+## Git and commit rules (mandatory, all coding agents)
+
+These rules supersede earlier no-commit restrictions for authorized implementation tasks.
+
+- Create small, atomic commits after completing and verifying each logical unit of work.
+- Do not combine unrelated changes into a single commit.
+- Follow Conventional Commits with concise, professional, descriptive messages. Use the prefixes `feat:`, `fix:`, `refactor:`, `docs:`, `test:`, `chore:`, `style:` and `perf:` (an optional scope is allowed, e.g. `feat(desktop):`).
+- Write in the imperative mood with a meaningful description.
+- Never include AI attribution, agent names, generated-by statements or `Co-authored-by` trailers.
+- Never commit credentials, environment secrets, temporary files or build artifacts.
+- Review the staged changes (`git diff --staged`) before every commit.
+- Never amend existing commits, rewrite history, force-push or push to a remote without explicit authorization.
+- Maintain a clean, traceable Git history throughout development.
+
+Examples:
+
+- `feat: implement browser tab lifecycle`
+- `fix: prevent stale generation responses`
+- `refactor: centralize browser state management`
+- `docs: update architecture decision records`
+- `test: verify tab context isolation`
+- `chore: configure monorepo dependencies`
 
 ## Mandatory procedure (every agent: Claude Code, Codex, Gemini/Antigravity)
 
