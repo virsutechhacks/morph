@@ -16,9 +16,21 @@ test("packaged app serves the static export with no Next server and starts the m
     const page = await app.firstWindow();
     expect(page.url()).toBe("morph-app://ui/");
     expect(await app.evaluate(({ app }) => app.isPackaged)).toBe(true);
-    await expect(page.getByTestId("bridge-state")).toHaveText("connected");
+    // The browser shell renders only once the bridge delivered real state from main.
+    await expect(page.getByTestId("sidebar")).toBeVisible();
+    await expect(page.getByTestId("disconnected")).toHaveCount(0);
+    await app.evaluate(({ Menu }) =>
+      Menu.getApplicationMenu()?.getMenuItemById("settings")?.click(),
+    );
+    await page.getByRole("button", { name: "About" }).click();
     await expect(page.getByTestId("api-state")).toHaveText("ready", { timeout: 20_000 });
-    await expect(page.getByTestId("gateway-credential")).toHaveText("missing");
+    const credential = await page.evaluate(async () => {
+      const result = await window.morph?.api.getState();
+      return result?.ok && result.value.state === "ready"
+        ? result.value.health.gatewayCredential
+        : null;
+    });
+    expect(credential).toBe("missing");
   } finally {
     await app.close();
   }
