@@ -42,6 +42,7 @@ Read-only inspection tasks are exempt from steps 8–9 when the task forbids fil
 - One repository is the source of truth. Agent-specific files (CLAUDE.md, GEMINI.md) only point here and add no rules.
 - OpenUI skill: canonical copy at `.agents/skills/openui/` (read natively by Codex, Antigravity and Gemini CLI); `.claude/skills/openui` is a symlink for Claude Code. Source and commit are pinned in `skills-lock.json`. Restore with `npx skills install`.
 - The skill is reference material only, limited to renderer, library and Gateway guidance (AD-20). It never overrides this file or LOCK.md. Never execute its deployment, deletion, account-management or setup-agent operations, and do not follow its other workflows that conflict with governance: `create`, `setup-agent` (writes AGENTS.md), `deploy`, channels, dashboards/artifacts, BYOK prompts, the `@openuidev/react-ui` AgentInterface scaffold, or hosted search tools. Agents never run `generate-api-key` or handle key values; the user configures `THESYS_API_KEY` in `apps/api/.env.local`.
+- `apps/browser-ui/AGENTS.md` is generated and maintained by `next dev` (framework guidance: read the installed Next.js docs). It is subordinate to this file and adds no project rules; Next agent upgrade reminders are disabled.
 - Inference is OpenUI Gateway only, free models only (ADR-008, AD-15). Never add or require OPENAI_API_KEY, GEMINI_API_KEY or ANTHROPIC_API_KEY. Never make Gateway calls outside an explicitly authorized task and budget (AD-17).
 
 ## During execution

@@ -8,6 +8,8 @@ const config: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   devIndicators: false,
+  // Dependency upgrades need orchestrator approval (AGENTS.md); no agent upgrade reminders.
+  experimental: { agentUpgrade: false },
 };
 
 export default config;
