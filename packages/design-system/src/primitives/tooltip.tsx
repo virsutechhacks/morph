@@ -1,0 +1,20 @@
+import { Tooltip as RadixTooltip } from "radix-ui";
+import type { ReactNode } from "react";
+
+export const TooltipProvider = RadixTooltip.Provider;
+
+export function Tooltip({ content, children }: { content: ReactNode; children: ReactNode }) {
+  return (
+    <RadixTooltip.Root>
+      <RadixTooltip.Trigger asChild>{children}</RadixTooltip.Trigger>
+      <RadixTooltip.Portal>
+        <RadixTooltip.Content
+          sideOffset={6}
+          className="morph-popover rounded-menu border border-border bg-elevated px-2 py-1 text-meta text-text-primary shadow-sm"
+        >
+          {content}
+        </RadixTooltip.Content>
+      </RadixTooltip.Portal>
+    </RadixTooltip.Root>
+  );
+}
