@@ -19,7 +19,7 @@
     "build": "pnpm run build:packages && pnpm run build:api && pnpm run build:ui && pnpm run build:desktop",
     "build:api": "pnpm --filter @morph/api run build",
     "build:desktop": "pnpm --filter @morph/desktop run build",
-    "build:packages": "pnpm --filter @morph/contracts run build && pnpm --filter @morph/design-system run build",
+    "build:packages": "pnpm --filter @morph/contracts run build && pnpm --filter @morph/browser-core run build && pnpm --filter @morph/design-system run build",
     "build:ui": "pnpm --filter @morph/browser-ui run build",
     "dev": "pnpm run build:packages && pnpm run build:api && pnpm run --parallel \"/^dev:(ui|desktop)$/\"",
     "dev:desktop": "pnpm --filter @morph/desktop run dev",
