@@ -1,5 +1,6 @@
 import { MAX_FAVICON_LENGTH } from "@morph/contracts";
 import { nativeImage, type Session } from "electron";
+import { decodeIco, isIco } from "./ico.js";
 
 const MAX_BYTES = 256 * 1024;
 const MAX_SVG_BYTES = 48 * 1024;
@@ -33,6 +34,15 @@ async function fetchIcon(ses: Session, url: string): Promise<string | null> {
     return bytes.length <= MAX_SVG_BYTES
       ? `data:image/svg+xml;base64,${bytes.toString("base64")}`
       : null;
+  }
+  if (isIco(bytes)) {
+    const icon = decodeIco(bytes);
+    if (!icon) return null;
+    return fromImage(
+      icon.kind === "png"
+        ? nativeImage.createFromBuffer(icon.data)
+        : nativeImage.createFromBitmap(icon.bgra, { width: icon.width, height: icon.height }),
+    );
   }
   return fromImage(nativeImage.createFromBuffer(bytes));
 }
