@@ -62,6 +62,22 @@ ${Object.keys(motion)
   outline: 2px solid var(--morph-focus-ring);
   outline-offset: 2px;
 }
+/* Window chrome: draggable title-bar regions (macOS hidden-inset title bar). */
+.morph-drag { -webkit-app-region: drag; }
+.morph-no-drag { -webkit-app-region: no-drag; }
+/* Restrained motion (DESIGN.md section 5). Reduced motion sets every duration to 0 ms. */
+@keyframes morph-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes morph-pop-in { from { opacity: 0; transform: translateY(-2px) scale(0.98); } to { opacity: 1; transform: none; } }
+@keyframes morph-spin { to { transform: rotate(360deg); } }
+@keyframes morph-progress { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+.morph-popover { animation: morph-pop-in var(--morph-duration-popover) var(--morph-ease-standard); }
+.morph-overlay { animation: morph-fade-in var(--morph-duration-popover) var(--morph-ease-standard); }
+.morph-dialog { animation: morph-pop-in var(--morph-duration-popover) var(--morph-ease-standard); }
+.morph-spin { animation: morph-spin 800ms linear infinite; }
+.morph-progress { animation: morph-progress 1200ms var(--morph-ease-standard) infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .morph-spin, .morph-progress { animation: none !important; }
+}
 /* Tailwind v4 theme mapping (consumed via @import in the app stylesheet). */
 @theme inline {
 ${colorTokenNames.map((n) => `  --color-${n}: var(--morph-${n});`).join("\n")}
