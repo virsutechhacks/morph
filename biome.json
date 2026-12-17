@@ -23,7 +23,7 @@
   "linter": {
     "enabled": true,
     "rules": {
-      "recommended": true,
+      "preset": "recommended",
       "suspicious": { "noExplicitAny": "error" },
       "security": { "noDangerouslySetInnerHtml": "error" },
       "correctness": { "noUnusedImports": "error", "noUnusedVariables": "error" }
