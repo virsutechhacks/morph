@@ -389,7 +389,8 @@ export class BrowserController {
     this.views.delete(tabId);
     this.popupTimes.delete(tabId);
     if (this.attached === view) {
-      this.window?.contentView.removeChildView(view);
+      // The window may already be destroyed when it closes; its child views go with it.
+      if (this.window && !this.window.isDestroyed()) this.window.contentView.removeChildView(view);
       this.attached = null;
     }
     if (this.fullscreenTabId === tabId) this.fullscreenTabId = null;
