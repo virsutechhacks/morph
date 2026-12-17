@@ -15,4 +15,22 @@ MORPH is a Chromium desktop browser that transforms public webpages into source-
 7. docs/engineering/VERIFICATION.md — acceptance and tests.
 8. docs/tasks/REGISTRY.md and docs/handoffs/CURRENT.md — status and cross-agent continuity.
 
-This directory is the MORPH repository root (Git, branch `main`, Phase 0 committed, no remote). Keep AGENTS.md, CLAUDE.md and GEMINI.md at the root. No implementation task is currently authorized. Architecture changes require project owner/orchestrator approval; time limits do not authorize reduced scope.
+This directory is the MORPH repository root (Git, branch `main`, remote `origin` = github.com/wizardsWeb/morph). Keep AGENTS.md, CLAUDE.md and GEMINI.md at the root. The repository foundation (F00) is in place; browser features are not implemented. No further implementation task is currently authorized. Architecture changes require project owner/orchestrator approval; time limits do not authorize reduced scope.
+
+## Development
+
+Requirements: macOS arm64, pnpm (any recent version; `packageManager` pins 12.29.0 and pnpm downloads it). Node 24.24.0 is provided per project by pnpm `devEngines.runtime`; global Node is not changed. Use `pnpm`, not `npm`, inside the repo.
+
+```bash
+pnpm install
+pnpm run setup:electron   # fetches the Electron binary (pnpm's guarded install may skip it)
+pnpm run build            # contracts, design system, API, static UI export, desktop
+pnpm run dev              # Next dev server on 127.0.0.1:3000 + Electron
+pnpm test                 # Vitest unit tests
+pnpm run test:e2e         # Playwright Electron tests (after build)
+pnpm run lint             # Biome
+pnpm run typecheck
+pnpm run package:dir      # unsigned macOS arm64 app in apps/desktop/release (signing deferred, AD-23)
+```
+
+Gateway key (optional during the foundation): copy `apps/api/.env.example` to `apps/api/.env.local` and set `THESYS_API_KEY`. The file is git-ignored and read only by the backend in development. No Gateway requests are made by the foundation.

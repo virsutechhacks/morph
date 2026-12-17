@@ -16,6 +16,12 @@ MORPH is an Electron/Chromium browser, with Original View (real webpage), Morph 
 
 Flow: actual Chromium web page → isolated extraction → semantic graph → versioned local context/index → selected retrieval pack → Gateway semantic intent/evidence plan → validation → OpenUI Lang stream → registered React components → local typed query/action → authoritative browser/data changes. Original browsing remains available during provider failure.
 
+## Foundation implementation notes (F00, 2026-12-18)
+- The managed API runs in an Electron `utilityProcess` (Electron's embedded Node 24), so no separate Node runtime ships. Main sends the per-session token, and in packaged builds the safeStorage-decrypted key, over the parent port, never through env, argv or logs. The token and port never reach the renderer.
+- App protocol `morph-app://ui/` serves the static export from an allowlisted root. It rejects traversal, dotfiles and unknown extensions. The strict CSP uses SHA-256 hashes of Next's inline scripts, generated at build. Development uses the Next dev server on `127.0.0.1:3000` with a dev-only CSP.
+- Custom-scheme origins are compared on `protocol + host`, because WHATWG `URL.origin` is `"null"` for non-special schemes.
+- Theme preference is owned by main and stored in a validated `userData/preferences.json` until packages/persistence provides the SQLite `preferences` repository (OPEN_ITEMS C8).
+
 ## Next.js/Electron split
 
 Next App Router is an actual frontend application at apps/browser-ui, using client components for IPC, UI state and browser-dependent APIs. Lock static export for release and compile to out; Electron packages those assets. Development uses Next dev on controlled loopback. Register a dedicated standard/secure app protocol before Electron ready; map only normalized allowlisted files from the export root and enforce CSP; reject traversal or unexpected protocols. Do not bypass CSP. Static routes only; browser URLs are application state, not Next routes. Do not use Server Actions, runtime-request route handlers, SSR cookie/session handling, default server image optimization, ISR or backend-dependent Next middleware. The separate Fastify backend remains unchanged. No Vite or dual frontend build systems. A packaged smoke test must work with no Next server running.
