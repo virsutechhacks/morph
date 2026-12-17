@@ -4,7 +4,7 @@ import type { ButtonHTMLAttributes, Ref } from "react";
 import { cn } from "../cn.js";
 
 export const buttonVariants = cva(
-  "morph-focusable inline-flex items-center justify-center gap-2 rounded-control font-medium select-none transition-colors duration-press ease-standard disabled:pointer-events-none disabled:text-disabled-foreground",
+  "morph-focusable inline-flex items-center justify-center gap-2 rounded-control font-medium select-none transition-colors duration-(--morph-duration-press) ease-standard disabled:pointer-events-none disabled:text-disabled-foreground",
   {
     variants: {
       variant: {
