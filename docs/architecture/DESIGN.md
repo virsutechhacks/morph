@@ -98,6 +98,8 @@ Letter-spacing is −0.01em at 20 px and above. Interface text is 13–14 px and
 
 The website is a native `WebContentsView` that main lays out inside the measured canvas rectangle. Renderer CSS (z-index, overlays) **cannot** draw above it. Any surface that must cover the canvas, such as the palette, menus or dialogs, makes a typed request to main to hide or detach the view (or to shrink its bounds), and main restores it on close. Popovers anchored in the sidebar or toolbar stay outside the canvas rectangle.
 
+Implemented (browser batch): before an overlay detaches the view, the shell asks main for a still JPEG of the attached page and paints it, dimmed by the overlay scrim, in the canvas. The page therefore does not flash away. The frame stays in renderer memory only and is dropped when the view is reattached. Context menus are native Electron menus and need no detachment.
+
 ## 7. Screens
 
 ### S01: Browser shell

@@ -21,7 +21,34 @@ Flow: actual Chromium web page → isolated extraction → semantic graph → ve
 - The managed API runs in an Electron `utilityProcess` (Electron's embedded Node 24), so no separate Node runtime ships. Main sends the per-session token, and in packaged builds the safeStorage-decrypted key, over the parent port, never through env, argv or logs. The token and port never reach the renderer.
 - App protocol `morph-app://ui/` serves the static export from an allowlisted root. It rejects traversal, dotfiles and unknown extensions. The strict CSP uses SHA-256 hashes of Next's inline scripts, generated at build. Development uses the Next dev server on `127.0.0.1:3000` with a dev-only CSP.
 - Custom-scheme origins are compared on `protocol + host`, because WHATWG `URL.origin` is `"null"` for non-special schemes.
-- Theme preference is owned by main and stored in a validated `userData/preferences.json` until packages/persistence provides the SQLite `preferences` repository (OPEN_ITEMS C8).
+- Theme preference is owned by main and stored in a validated `userData/preferences.json` until packages/persistence provides the SQLite `preferences` repository (AD-34).
+
+## Browser core implementation notes (F01–F03, 2026-12-18)
+
+- **Ownership.** `packages/browser-core` holds the pure `BrowserModel`, with no Electron: spaces, tabs, favorites, recent sites, the closed-tab stack, navigation-input resolution and lifecycle guards. `apps/desktop` `BrowserController` owns one `WebContentsView` per loaded tab, attaches only the active tab's view, and publishes revisioned snapshots. The renderer Zustand store mirrors those snapshots, ignoring older revisions, and keeps only local UI state: overlays, focus requests, rename and sidebar peek. Every browser change is a validated `browser:execute` command. There is no second authoritative store.
+- **IPC.** Channels are listed in `packages/contracts/src/ipc.ts`:
+  - `browser:get-state`, `browser:execute` (a discriminated union of narrow commands), `view:set-bounds`, `view:set-overlays`, `view:capture-backdrop`;
+  - `menu:tab|space|favorite` (native context menus), `preferences:get|set`;
+  - events `browser:state-changed`, `preferences:changed`, `ui:command`.
+    Every handler validates the sender and the Zod payload, and returns a typed Result. There is no channel that runs arbitrary JavaScript.
+- **Website views.** Views use `persist:morph-browsing`, a session separate from the trusted UI. They are sandboxed and context-isolated, with no Node, no preload, `webSecurity` on, `<webview>` blocked, no drag-drop navigation and safe dialogs.
+  - Permissions: only fullscreen, sanitized clipboard writes and pointer lock are granted. Devices and display capture are denied. Downloads are cancelled with a tab notice.
+  - Navigation: main frames navigate only to http/https. `will-navigate` and `will-redirect` block other schemes with a tab notice, and Chromium itself refuses `file:` links from web pages. Certificate errors are never bypassed.
+  - New windows open as tabs after their opener, at most 3 per 10 s per tab.
+  - User agent: the Electron and app tokens are stripped.
+- **Lifecycle guards.** `BrowserModel.applyLifecycle` rejects:
+  - events from a replaced webContents (stale-source);
+  - events for unknown tabs;
+  - favicons for an older document (stale-document);
+  - load failures for a superseded URL.
+    A committed document gets a new `pageInstanceId`. A SPA route increments `navigationEpoch`, but a fragment-only change does not.
+- **Geometry and layering.** The renderer measures the canvas (ResizeObserver, window resize and sidebar transitions, rAF-coalesced). Main clamps the bounds to the window, insets 1 px for the border and applies radius 11. Any shell overlay detaches the view. Before detaching, the shell paints a still frame from `view:capture-backdrop`. Background tabs keep their live webContents, so switching never reloads. Closing a tab or window destroys its webContents.
+- **Favicons.** Main fetches favicons through the browsing session and normalizes them to small PNG or SVG data URLs, because the trusted CSP forbids remote images. ICO is decoded by a bounds-checked TypeScript decoder (`apps/desktop/src/browser/ico.ts`), since `nativeImage` cannot read it.
+- **Persistence (AD-34).** Data is written atomically with mode 600, and corrupt files are quarantined to `.corrupt`.
+  - `userData/preferences.json` (v2: theme, sidebar, search engine, startup restore; migrates from v1).
+  - `userData/browser-session.json` (v1: spaces, tab id/url/title/favicon/pinned, favorites, recent sites).
+  - Page content, form data and credentials are never written. On restore only the active tab loads; others stay `unloaded` until selected.
+- **Shortcuts.** Browser shortcuts are application-menu accelerators, so they take precedence over pages as in other macOS browsers. ⌘K is listed in the menu but not registered: a focused web app keeps it, and the shell handles it when the trusted UI has focus.
 
 ## Next.js/Electron split
 
