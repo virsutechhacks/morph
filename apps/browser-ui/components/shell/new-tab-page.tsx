@@ -16,8 +16,7 @@ export function NewTabPage({ tab }: { tab: TabSnapshot | null }) {
   const overlay = useShell((s) => s.overlay);
   const inputRef = useRef<HTMLInputElement>(null);
   const [value, setValue] = useState("");
-  const openTabUrls = new Set((snapshot?.tabs ?? []).map((t) => t.url));
-  const recent = (snapshot?.recentSites ?? []).filter((r) => !openTabUrls.has(r.url)).slice(0, 8);
+  const recent = (snapshot?.recentSites ?? []).slice(0, 8);
   const favorites = snapshot?.favorites ?? [];
 
   useEffect(() => {
