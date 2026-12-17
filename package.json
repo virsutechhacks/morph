@@ -5,25 +5,32 @@
   "description": "MORPH: AI-native desktop browser (monorepo root)",
   "type": "module",
   "packageManager": "pnpm@12.29.0",
-  "engines": { "node": "24.24.0" },
+  "engines": {
+    "node": "24.24.0"
+  },
   "devEngines": {
-    "runtime": { "name": "node", "version": "24.24.0", "onFail": "download" }
+    "runtime": {
+      "name": "node",
+      "version": "24.24.0",
+      "onFail": "download"
+    }
   },
   "scripts": {
-    "build:packages": "tsc -b packages/contracts packages/design-system",
-    "build:ui": "pnpm --filter @morph/browser-ui run build",
+    "build": "pnpm run build:packages && pnpm run build:api && pnpm run build:ui && pnpm run build:desktop",
     "build:api": "pnpm --filter @morph/api run build",
     "build:desktop": "pnpm --filter @morph/desktop run build",
-    "build": "pnpm run build:packages && pnpm run build:api && pnpm run build:ui && pnpm run build:desktop",
-    "dev:ui": "pnpm --filter @morph/browser-ui run dev",
-    "dev:desktop": "pnpm --filter @morph/desktop run dev",
+    "build:packages": "pnpm --filter @morph/contracts run build && pnpm --filter @morph/design-system run build",
+    "build:ui": "pnpm --filter @morph/browser-ui run build",
     "dev": "pnpm run build:packages && pnpm run build:api && pnpm run --parallel \"/^dev:(ui|desktop)$/\"",
-    "typecheck": "tsc -b packages/contracts packages/design-system packages/browser-core packages/capture-engine packages/page-graph packages/context-engine packages/persistence packages/ai-orchestrator packages/openui-library packages/openui-runtime packages/action-engine apps/api apps/desktop && pnpm --filter @morph/browser-ui run typecheck",
-    "lint": "biome check .",
+    "dev:desktop": "pnpm --filter @morph/desktop run dev",
+    "dev:ui": "pnpm --filter @morph/browser-ui run dev",
     "format": "biome format --write .",
+    "lint": "biome check .",
+    "package:dir": "pnpm run build && pnpm --filter @morph/desktop run package:dir",
+    "setup:electron": "pnpm --filter @morph/desktop exec node node_modules/electron/install.js",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "package:dir": "pnpm run build && pnpm --filter @morph/desktop run package:dir"
+    "typecheck": "tsc -b packages/contracts packages/design-system packages/browser-core packages/capture-engine packages/page-graph packages/context-engine packages/persistence packages/ai-orchestrator packages/openui-library packages/openui-runtime packages/action-engine apps/api apps/desktop && pnpm --filter @morph/browser-ui run typecheck"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
