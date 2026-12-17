@@ -1,0 +1,15 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Exact versions only; no range prefixes when adding dependencies.
+savePrefix: ""
+
+# Install-script allowlist. Only Electron's binary download may run.
+# Denied: @openuidev/lang-core (telemetry postinstall), esbuild (optional binary check),
+# electron-winstaller (Windows-only). See docs/decisions/COMPATIBILITY.md section 2b.
+allowBuilds:
+  electron: true
+  "@openuidev/lang-core": false
+  esbuild: false
+  electron-winstaller: false

@@ -1,0 +1,36 @@
+{
+  "name": "morph",
+  "version": "0.0.0",
+  "private": true,
+  "description": "MORPH: AI-native desktop browser (monorepo root)",
+  "type": "module",
+  "packageManager": "pnpm@12.29.0",
+  "engines": { "node": "24.24.0" },
+  "devEngines": {
+    "runtime": { "name": "node", "version": "24.24.0", "onFail": "download" }
+  },
+  "scripts": {
+    "build:packages": "tsc -b packages/contracts packages/design-system",
+    "build:ui": "pnpm --filter @morph/browser-ui run build",
+    "build:api": "pnpm --filter @morph/api run build",
+    "build:desktop": "pnpm --filter @morph/desktop run build",
+    "build": "pnpm run build:packages && pnpm run build:api && pnpm run build:ui && pnpm run build:desktop",
+    "dev:ui": "pnpm --filter @morph/browser-ui run dev",
+    "dev:desktop": "pnpm --filter @morph/desktop run dev",
+    "dev": "pnpm run build:packages && pnpm run build:api && pnpm run --parallel \"/^dev:(ui|desktop)$/\"",
+    "typecheck": "tsc -b packages/contracts packages/design-system packages/browser-core packages/capture-engine packages/page-graph packages/context-engine packages/persistence packages/ai-orchestrator packages/openui-library packages/openui-runtime packages/action-engine apps/api apps/desktop && pnpm --filter @morph/browser-ui run typecheck",
+    "lint": "biome check .",
+    "format": "biome format --write .",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "package:dir": "pnpm run build && pnpm --filter @morph/desktop run package:dir"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.11",
+    "@playwright/test": "1.66.0",
+    "@types/node": "24.19.5",
+    "typescript": "6.0.3",
+    "vite": "8.4.4",
+    "vitest": "5.1.2"
+  }
+}
