@@ -1,4 +1,6 @@
-import { resolve } from "node:path";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import {
   type ElectronApplication,
   _electron as electron,
@@ -14,6 +16,7 @@ let page: Page;
 test.beforeAll(async () => {
   const env = { ...process.env };
   delete env.MORPH_DEV_SERVER_URL; // exercise the static export via the secure app protocol
+  env.MORPH_USER_DATA_DIR = mkdtempSync(join(tmpdir(), "morph-e2e-"));
   app = await electron.launch({ args: [desktopDir], env });
   page = await app.firstWindow();
 });

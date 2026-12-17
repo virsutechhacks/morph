@@ -15,6 +15,11 @@ import {
 const MIN_WIDTH = 800;
 const MIN_HEIGHT = 560;
 
+app.setName("MORPH");
+// Development/test isolation: never honoured in packaged builds.
+if (!app.isPackaged && process.env.MORPH_USER_DATA_DIR) {
+  app.setPath("userData", process.env.MORPH_USER_DATA_DIR);
+}
 registerAppScheme();
 app.enableSandbox();
 if (!app.requestSingleInstanceLock()) app.quit();
