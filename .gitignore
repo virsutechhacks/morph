@@ -1,0 +1,87 @@
+# MORPH root ignore rules (P0-02). Never commit secrets, local data or build output.
+
+# --- Environment files and secrets (examples stay tracked) ---
+.env
+.env.*
+!.env.example
+!**/.env.example
+*.env
+!*.env.example
+.envrc
+.secrets/
+secrets/
+*.secret
+*.secrets.json
+credentials.json
+service-account*.json
+
+# --- Private keys and signing material ---
+*.pem
+*.key
+*.p8
+*.p12
+*.pfx
+*.cer
+*.crt
+*.der
+*.mobileprovision
+*.provisionprofile
+*.keychain
+*.keychain-db
+*.jks
+*.keystore
+electron-builder.env
+notarization*.json
+apple-api-key*
+
+# --- Dependencies ---
+node_modules/
+.pnpm-store/
+.npm/
+.yarn/
+
+# --- Build artifacts ---
+dist/
+build/
+out/
+release/
+.next/
+.turbo/
+*.tsbuildinfo
+next-env.d.ts
+coverage/
+playwright-report/
+test-results/
+blob-report/
+
+# --- Local databases ---
+*.sqlite
+*.sqlite3
+*.sqlite-journal
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# --- Local caches and logs ---
+.cache/
+.eslintcache
+.vite/
+.parcel-cache/
+*.log
+npm-debug.log*
+pnpm-debug.log*
+logs/
+tmp/
+.tmp/
+
+# --- OS / editor ---
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# --- Local agent state (shared skills under .agents/ and .claude/skills/ stay tracked) ---
+.claude/settings.local.json
+.claude/worktrees/
