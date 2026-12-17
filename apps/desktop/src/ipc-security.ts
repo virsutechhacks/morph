@@ -9,12 +9,22 @@ export function trustedOrigins(): Set<string> {
   return origins;
 }
 
-export function isTrustedUrl(rawUrl: string): boolean {
+/**
+ * Serialized scheme://host[:port]. WHATWG `URL.origin` is "null" for custom schemes such as
+ * morph-app:, so origins are compared on protocol and host explicitly.
+ */
+export function urlOrigin(rawUrl: string): string | null {
   try {
-    return trustedOrigins().has(new URL(rawUrl).origin);
+    const url = new URL(rawUrl);
+    return url.host ? `${url.protocol}//${url.host}` : null;
   } catch {
-    return false;
+    return null;
   }
+}
+
+export function isTrustedUrl(rawUrl: string): boolean {
+  const origin = urlOrigin(rawUrl);
+  return origin !== null && trustedOrigins().has(origin);
 }
 
 /** Sender validation (AD-10): main frame of a trusted window at a trusted origin. */
