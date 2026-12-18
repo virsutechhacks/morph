@@ -15,7 +15,9 @@
   "dependencies": {
     "@morph/api": "workspace:*",
     "@morph/browser-core": "workspace:*",
+    "@morph/capture-engine": "workspace:*",
     "@morph/contracts": "workspace:*",
+    "@morph/page-graph": "workspace:*",
     "zod": "4.6.7"
   },
   "devDependencies": {
