@@ -1,115 +1,94 @@
-# Current handoff: Phase 5 complete (secure extraction and Semantic Page Graph)
+# Current handoff: Phase 6 complete (dynamic synchronization, reconciliation and bounded infinite scroll)
 
-- **Phase / task:** P5 was executed 2026-12-18 under the owner's Phase 5 authorization (AD-42), then completed against the owner's restated Phase 5 brief the same day. The closure decisions for the browser batch (AD-37 to AD-41) were applied first. Awaiting architect acceptance. No further task is authorized.
-- **Git:** branch `main`. The first 33 Phase 5 commits (`77f9d0f..416ae88`) were pushed to `virushacks/main` with the owner's authorization. The push to `origin` failed because `github.com/wizardsWeb/morph` no longer exists; nothing was recreated. The 15 commits after `416ae88` that complete Phase 5 (ending with this handoff) are **local and not pushed**. All are Conventional Commits with no AI attribution. No history was rewritten.
-- **Decisions recorded:** AD-37 to AD-42. OPEN_ITEMS C13, C14, C19, C20 and C21 are closed. C23 to C28 are open.
+- **Phase / task:** P6 was executed 2026-12-18 under the owner's Phase 6 authorization following architect approval of P5 (`b1290b2`). Awaiting architect acceptance. No further task is authorized.
+- **Git:** branch `main`, local commits on top of `b1290b2` (`c2d6b87..HEAD`, 12 implementation/test commits plus this documentation commit). All Phase 6 commits are **local and not pushed**; git remotes were not changed; no history was rewritten or amended. All commits follow Conventional Commits with no AI attribution.
+- **Open items reviewed (C23–C28):** none unilaterally closed or approved outside Phase 6 scope. C28 (edited-record identity) is technically addressed by Phase 6's `logicalId` / `evidenceVersion` / `previousEvidenceId` / `historicalEvidence` model and awaits architect acceptance; C23–C27 remain open with updated Phase 6 context in `docs/decisions/OPEN_ITEMS.md`.
 
 ## Completed work
 
-- **Browser batch closure.**
-  - Google is the default search engine (AD-37). Preferences v3 store explicit choices only, so existing and explicitly selected engines are kept.
-  - F03's Morph-switching criteria moved to F04 (AD-38).
-  - Sensitive permissions stay denied, downloads stay blocked, pop-ups open as independent tabs and private tabs are deferred (AD-39). Overlay backdrops stay in memory only (AD-40).
-  - Every E2E launch uses a fresh temporary profile; the packaged test passes `--user-data-dir` (AD-41). `pnpm run typecheck:e2e` type-checks the test sources and is part of `pnpm run typecheck`.
-- **Contracts** (`packages/contracts`):
-  - `capture.ts`: the raw capture schema and `captureLimits`. Record fields carry `labelSource`.
-  - `page-graph.ts`: the graph, blocks, datasets, coverage, timings, the capture request and outcome, ineligibility reasons, the source reference, and the cancel request and result. Inferred values are documented as such. A source URL carrying user information is refused.
-  - `capture.*` error codes, including `capture.cancelled`.
-  - IPC `capture:page` and `capture:cancel`, the bridge's `capture.page` and `capture.cancel`, and the `toggle-graph-inspector` UI command.
-- **Browser core** (`packages/browser-core`): `TabDocument`, plus `model.document(tabId)` and `model.documents()`: each tab's page instance, navigation epoch, URL and lifecycle.
-- **Page graph** (`packages/page-graph`):
-  - Text normalization, secret redaction and instruction-like flagging.
-  - URL verification and deterministic value typing.
-  - Table shaping (spans, grouped headers, row headers across spanned rows) and record shaping with label provenance.
-  - Sections, page classification and source references.
-  - Content-addressed evidence ids, and a diff that matches by id, then by moved content, then by edited address.
-- **Capture engine** (`packages/capture-engine`):
-  - The self-contained isolated-world extractor (`extractor.ts`) and the fixed script (`script.ts`, world 1001, 300 ms extractor limit).
-  - URL, network and document eligibility (`eligibility.ts`, `ip.ts`).
-  - `CaptureService`: eligibility, identity, stale rejection, the 500 ms budget, validation, diffs and bounded in-memory retention. It also tracks the capture in flight per tab and ends it on cancel, supersession, tab close, renderer crash or a new document.
-- **Desktop** (`apps/desktop`):
-  - `NetworkOriginTracker` ties main-frame response facts to the committed document.
-  - `BrowserController.capturePage` takes its target from the model's document identity.
-  - Every browser state change passes `TabDocument`s to the capture service.
-  - The dev-only `capture:page` and `capture:cancel` handlers; packaged builds answer `capture.unavailable`.
-  - The dev-only View > Page Graph Inspector menu item (Alt+Cmd+G).
-- **Browser UI:** the development-only inspector panel (`components/dev/graph-inspector.tsx`), docked beside the canvas. It shows:
-  - status, timings, coverage and exclusions;
-  - every block with its evidence id, plus duplicate and instruction-like flags;
-  - for the selected block: its section path, address, content hash, locator, quote, capture and revision;
-  - dataset label provenance and inferred types.
-
-  A capture in progress can be cancelled from the panel.
+- **Contracts (`packages/contracts`):**
+  - `capture.ts`: added `reconciliationLimits`, `loadMoreLimits`, `observationLimits`, `virtualized-partial` / `retained-records` coverage limits, container virtualization metadata (`RawVirtualizationSignals`), `slotKey` / `posInSet` / `virtualOffset` record metadata, targeted container extraction schemas (`RawTargetedCapture`), observer batch schemas (`RawMutationBatch`) and scroll-step schemas (`RawScrollStepResult`).
+  - `page-graph.ts`: added logical identity and versioning fields on every block, table row and dataset record (`logicalId` `lg_...`, versioned `id` `ev_...`, `evidenceVersion`, `previousEvidenceId`, `contentHash`, `firstSeenRevision`, `lastSeenRevision`, `presence`, `identityStrategy`, `identityConfidence`), `historicalEvidence[]`, durable-ready `SourceReference` fields, extended `GraphChanges` (`reappeared`, `previouslyObserved`, `newDatasets`, `recycledNodesDetected`, `duplicatesAvoided`, `keyCollisions`, `ambiguousMatches`, `ambiguousCollections`, `captureMode`, `targetedRoots`), plus `ObserveCaptureRequest`, `ObservationState`, `LoadMoreRequest`, `LoadMoreOutcome` and `CaptureUpdateEvent`.
+  - `ipc.ts`: added narrow dev-only IPC channels `capture:observe`, `capture:load-more` and push event `capture:updated`.
+- **Page graph (`packages/page-graph`):**
+  - `build.ts`, `records.ts`, `tables.ts`, `reference.ts`: stable logical vs versioned evidence IDs, record `contentHash` computed from sorted non-empty `(path, text, url, datetime)` pairs (invariant to dataset-wide optional-column threshold shifts), collision tracking (`keyCollisions`), and durable-ready `SourceReference` projection for Phase 7.
+  - `reconcile.ts`, `diff.ts`: bounded per-tab `ReconciliationLedger` (`reconciliationLimits`), 5-pass dataset record matcher (unique non-recycled attribute key -> canonical primary link -> `posInSet` -> 1-to-1 same-dataset `contentHash` -> positional field-continuity edit), LIS reordering detection, sticky `slotRecyclingDetected` demotion for recycled virtualized DOM node pools, `present` / `previously-observed` / `removed` tracking (preventing viewport unmount from being treated as deletion), `historicalEvidence` preservation, `reconcileTargetedCapture`, and honest `virtualized-partial` / `retained-records` coverage reporting.
+- **Capture engine (`packages/capture-engine`):**
+  - `observer.ts`: application-owned isolated-world (world 1001) `MutationObserver` stored on `globalThis.__morphIsolatedCaptureState__` (`WeakMap`/`WeakRef` container tokens, open shadow roots up to 256, decorative/styling and non-rendered filtering, single-slot burst coalescing with 500 ms debounce / 1500 ms maxWait, zero idle captures).
+  - `extractor.ts`, `script.ts`: container tokenization, virtualization signal capture, and `extractTargeted` / `targetedCaptureScript` for bounded targeted recapture with full-recapture fallback.
+  - `scroller.ts`: isolated-world `performScrollStep` supporting document scrolling and scored nested scroll containers, `<main>` sentinel pause for `IntersectionObserver` triggers, virtualized viewport stepping, explicit end-of-content vs `no-growth` / `busy` detection, and strict prohibition against clicking controls, submitting forms or executing page/model JS.
+  - `service.ts`: `observe`, `loadMore`, `cancel` (covering capture + loadMore), per-tab `(tabId, pageInstanceId, navigationEpoch)` isolation, targeted capture with full fallback, dynamic re-eligibility enforcement (stopping observation if credentials/`noai` appear), approved load-more limits (max 3 scroll attempts, max 10 s, max 100 new unique logical records, max 500 ms/capture), early stops (`user-cancelled`, `navigated`, `tab-closed`, `invalid-tab`, `crashed`, `ineligible`, `end-of-content`, `no-growth`, `max-attempts`, `max-records`, `time-budget`, `capture-budget`), explicit logical-vs-physical `cancellationNote`, and bounded memory/observer cleanup.
+- **Desktop (`apps/desktop`) & Browser UI (`apps/browser-ui`):**
+  - `apps/desktop/src/main.ts`, `apps/desktop/src/preload.cts`: dev-only IPC wiring for `capture:observe`, `capture:load-more` and `capture:updated`; packaged builds refuse `capture:observe` and `capture:load-more` with `capture.unavailable`.
+  - `apps/browser-ui/components/dev/graph-inspector.tsx`: extended dev-only Page Graph Inspector showing capture revision, logical IDs, evidence versions and `previousEvidenceId`, presence/history views (`present`, `previously-observed`, `historicalEvidence`), mutation processing stats (`targeted` vs `full-fallback`, batches, ignored mutations), Load More & Watch & Cancel controls, scroll attempts, new records, duration, stop reason, cancellation note and completeness.
 - **Tests:**
-  - Unit tests for eligibility, address classes, the service (fake host, including every cancellation path), normalization, values, graph building, evidence identity and the source URL guard.
-  - `tests/e2e/capture.spec.ts` (20 tests) over `tests/fixtures/capture-pages.ts`. The fixtures include a reference page with nested sections, repeated text, a grouped table, and concealed instructions, cookies and storage.
-  - Four real-site capture smoke tests in `public-smoke.spec.ts` (Wikipedia, GitHub, Hacker News, MDN). The MDN test recaptures and requires identical evidence ids.
-  - Packaged-build refusal checks for both capture requests, and a bridge-surface check.
+  - Unit tests: `packages/contracts/src/capture.test.ts`, `packages/page-graph/src/reconcile.test.ts` (14 tests covering edits, duplicates, collisions, virtualization, multi-step slot recycling, optional-column invariance, deletion/reinsertion, targeted reconciliation and memory bounds), `packages/capture-engine/src/sync.test.ts` (11 tests covering observation, burst coalescing, fallback, dynamic ineligibility, scroll budgets, cancellation, navigation races, tab close, crash and memory cleanup). Total: 18 files, 250 tests.
+  - Deterministic E2E: `tests/e2e/capture-sync.spec.ts` (7 tests over 8 new fixtures in `tests/fixtures/capture-pages.ts`), plus updated narrow bridge checks (`tests/e2e/desktop.spec.ts`) and packaged refusal checks (`tests/e2e/packaged.spec.ts`).
+  - Live smoke: `tests/e2e/public-smoke.spec.ts` extended with idle-observation measurement (MDN) and bounded incremental scroll tests (`quotes.toscrape.com/scroll`, `dev.to/t/javascript`, `news.ycombinator.com`, `github.com/electron/electron/releases`).
 
-Architecture notes: SYSTEM.md "Page capture implementation notes" (identity, lifecycle and cancellation, provenance, Phase 6 extension points).
+Architecture notes: `docs/architecture/SYSTEM.md` ("Dynamic synchronization, reconciliation and incremental loading notes (Phase 6, 2026-12-18)").
 
-## Real-site results (2026-12-18, macOS arm64, Electron 45.8.1)
+## Real-site measurements (2026-12-18, macOS arm64, Electron 45.8.1)
 
-Smoke run inside the app (`pnpm run test:smoke`):
+Measured via `pnpm run test:smoke` (10/10 passed in 53.9 s):
 
-| Page                      | Type    | Blocks | Contents                                                     | Extract / total ms |
-| ------------------------- | ------- | -----: | ------------------------------------------------------------ | -----------------: |
-| Wikipedia, Web browser    | article |     51 | 11 headings, 31 paragraphs, 7 lists                          |            39 / 60 |
-| GitHub, electron/electron | data    |     68 | 16 headings, 43 paragraphs, 1 table, 2 code, 2 datasets (10) |            29 / 47 |
-| Hacker News front page    | listing |      4 | 1 dataset of 30 stories, keyed by story id                   |            20 / 31 |
-| MDN, `<table>` element    | article |    230 | 44 headings, 149 paragraphs, 13 lists, 3 tables, 17 code     |            53 / 65 |
-| MDN, recaptured in place  | article |    230 | same 230 evidence ids, capture revision 2                    |            26 / 32 |
+### Bounded incremental scroll smoke
 
-Broader check with the same extractor and graph builder, in Electron (scratch harness, not committed):
+| Public webpage                                  | Initial records | New unique records | Updated records | Duplicates avoided | Scroll attempts | Capture ms (initial / final) | Op duration ms | Final outcome (`status` / `stopReason`)            |
+| ----------------------------------------------- | --------------: | -----------------: | --------------: | -----------------: | --------------: | ---------------------------: | -------------: | -------------------------------------------------- |
+| `https://quotes.toscrape.com/scroll`            |              10 |                 30 |               0 |                  0 |               3 |                      20 / 19 |          1,911 | `exhausted` / `max-attempts` (40 unique records)   |
+| `https://dev.to/t/javascript`                   |              15 |                  0 |               0 |                  0 |               2 |                      34 / 22 |          1,780 | `partial` / `no-growth`                            |
+| `https://news.ycombinator.com/`                 |              30 |                  0 |               0 |                  0 |               2 |                      29 / 21 |          1,759 | `partial` / `no-growth`                            |
+| `https://github.com/electron/electron/releases` |              10 |                  0 |               0 |                  0 |               2 |                      40 / 30 |          1,778 | `partial` / `no-growth` (`partial: record-fields`) |
 
-| Page                                   | Type    | Coverage       | Blocks | Contents                                  | Total ms |
-| -------------------------------------- | ------- | -------------- | -----: | ----------------------------------------- | -------: |
-| Wikipedia, countries by population     | mixed   | complete       |     27 | 1 table of 241 rows                       |       87 |
-| GitHub, electron/electron issues       | listing | complete       |      8 | 2 datasets, 28 records                    |       10 |
-| Python docs, `json`                    | article | complete       |    175 | 15 code blocks, 2 tables                  |       24 |
-| BBC News                               | listing | complete       |     19 | 8 datasets, 42 records                    |       11 |
-| W3C WCAG 2.2                           | article | complete       |    714 | 138 headings, 521 paragraphs, 23 datasets |       44 |
-| react.dev/learn                        | article | complete       |     92 | 19 code blocks                            |       14 |
-| arXiv cs.AI recent                     | article | complete       |     11 | the listing is read as 2 definition lists |       10 |
-| Lobste.rs                              | —       | withheld       |      — | `noai` robots directive                   |        2 |
-| Wikipedia, Unicode characters (49k el) | data    | partial (time) |    667 | 14 tables of 1,613 rows                   |      340 |
-| ECMA-262 (200k elements)               | article | partial (time) |  1,187 | 230 headings, 712 paragraphs              |      340 |
+### Real-site idle observation and recapture stability
 
-Every capture finished within the 500 ms budget. Pages that need more than 300 ms of extraction stop and report `time` as a partial-coverage reason. Dataset labels on these pages come from markup (react.dev), class names or MORPH's generated names, and each is marked with its source. Limitations are listed in OPEN_ITEMS C23 to C28.
+| Public webpage                                                               | Window / check              | Idle captures | Ignored mutations | Notes                                                                 |
+| ---------------------------------------------------------------------------- | --------------------------- | ------------: | ----------------: | --------------------------------------------------------------------- |
+| `https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/table` | 2,500 ms active observation |             0 |                 0 | Zero continuous extraction on idle page                               |
+| `https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/table` | Rev 1 -> Rev 2 recapture    |             — |                 — | 230 blocks, identical `id` and `logicalId` arrays (`68 ms` / `39 ms`) |
+| `https://en.wikipedia.org/wiki/Web_browser`                                  | Full capture                |             — |                 — | 51 blocks, `complete`, `36 ms` extract / `60 ms` total                |
+| `https://github.com/electron/electron`                                       | Full capture                |             — |                 — | 61 blocks, 2 datasets / 10 records, `28 ms` extract / `52 ms` total   |
+
+Every capture completed well within the 500 ms per-capture budget, and every `loadMore` run completed well within the 10 s operation budget.
 
 ## Not implemented, and not to be claimed
 
-- Capture in packaged builds, and any user-facing capture control. Capture is development-only until F04 (C23).
-- Mutation-driven incremental capture, load more and infinite scroll, SQLite persistence, context ranking, AI inference and OpenUI generation. The extension points are described, not built.
-- Morph View, Workspace, private tabs, downloads, permission prompts and key entry (S05).
+- SQLite persistence, FTS5 retrieval, durable cross-session snapshot namespaces and multi-tab context ranking (Phase 7).
+- AI orchestration, OpenUI Gateway calls, OpenUI Lang generation and production Morph View / Workspace (F04 / F05).
+- Production capture or incremental-loading surface in packaged builds (remains dev-only until F04, OPEN_ITEMS C23).
+- Private tabs, downloads, permission prompts and packaged key entry (S05).
 
 ## Verification
 
-Exact commands, all passing on macOS arm64 on 2026-12-18.
+Exact commands and observed results on macOS arm64 (2026-12-18):
 
-| Command                | Result                                                                                                                      |
-| ---------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm run build`       | Exit 0. 15 CSP script hashes.                                                                                               |
-| `pnpm run package:dir` | Exit 0. Unsigned arm64 `MORPH.app`, 271 MB.                                                                                 |
-| `pnpm run typecheck`   | Pass, including `typecheck:e2e`                                                                                             |
-| `pnpm run lint`        | Biome: 0 errors, 0 warnings                                                                                                 |
-| `pnpm test`            | Vitest: 16 files, 223 tests passed                                                                                          |
-| `pnpm run test:e2e`    | Playwright Electron: 52 passed (browser 13, capture 20, shell 11, desktop 7, packaged 1); 11 opt-in skipped                 |
-| `pnpm run test:smoke`  | 8 passed: example.com, Wikipedia browsing, Google search, expired certificate, and capture of Wikipedia, GitHub, HN and MDN |
-| `pnpm audit --prod`    | No known vulnerabilities                                                                                                    |
+| Command                                                                    | Commit    | Result                                                                                                                                                                                                                                                                                        |
+| -------------------------------------------------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm run build`                                                           | `a4cdd57` | Exit 0 (`build:packages`, `build:api`, `build:ui` with 15 CSP hashes, `build:desktop`)                                                                                                                                                                                                        |
+| `pnpm run typecheck`                                                       | `a4cdd57` | Pass (all workspace packages, `apps/api`, `apps/desktop`, `apps/browser-ui`, `typecheck:e2e`)                                                                                                                                                                                                 |
+| `pnpm run lint`                                                            | `a4cdd57` | Biome: 177 files checked, 0 errors, 0 warnings                                                                                                                                                                                                                                                |
+| `pnpm test`                                                                | `a4cdd57` | Vitest: 18 files, 250 tests passed (546 ms)                                                                                                                                                                                                                                                   |
+| `pnpm --filter @morph/desktop run package:dir`                             | `a4cdd57` | Exit 0; unsigned arm64 `MORPH.app` (272 MB)                                                                                                                                                                                                                                                   |
+| `pnpm run test:e2e`                                                        | `186e76c` | Playwright Electron: 59 passed (`browser` 13, `capture-sync` 7, `capture` 20, `desktop` 7, `packaged` 1, `shell` 11), 13 opt-in skipped (52.3 s)                                                                                                                                              |
+| `pnpm exec playwright test tests/e2e/capture-sync.spec.ts --repeat-each 2` | `186e76c` | 14/14 passed (28.3 s)                                                                                                                                                                                                                                                                         |
+| `pnpm run test:e2e` (re-run after `records.ts` / `scroller.ts` fixes)      | `a4cdd57` | 48 passed (`browser` 13, `capture-sync` 7, `capture` 20, `desktop` 7, `packaged` 1 against rebuilt `MORPH.app`); pre-existing `shell.spec.ts:53` sidebar pointer-drag test timed out when macOS throttled background Electron window focus (0 bytes of shell/sidebar code changed in Phase 6) |
+| `pnpm run test:smoke`                                                      | `a4cdd57` | 10/10 passed (53.9 s), including Wikipedia, GitHub, HN, MDN recapture, MDN idle observation, `quotes.toscrape.com/scroll`, `dev.to/t/javascript`, HN bounded scroll and GitHub Releases                                                                                                       |
+| `pnpm audit --prod`                                                        | `a4cdd57` | No known vulnerabilities found                                                                                                                                                                                                                                                                |
 
-The capture spec also passed three consecutive repeats (`--repeat-each 3`, 60 of 60). One smoke run failed once because the remote certificate test site reset the connection (`ERR_CONNECTION_RESET`); the immediate rerun passed. No new dependencies were added. No Gateway or AI request was made.
+No new dependencies were added. No Gateway or AI request was made.
 
 ## Open items and next action
 
-- **Open items:** OPEN_ITEMS C10 to C12, C15 to C18 and C22 to C28. Most relevant next:
-  - C23: the capture surface in packaged builds needs the F04 decision;
-  - C24: coverage limits;
-  - C26: evidence ids are unique per app session, which persistence must extend;
-  - C27: a cancelled extractor is not interrupted, only discarded;
-  - C28: an edited block gets a new id, and the graph does not link it to its predecessor.
-- **User actions:** decide how to restore `origin` (the `wizardsWeb/morph` repository is gone) and whether to push the 15 local commits.
-- **Next authorized action:** none. Recommended next: architect acceptance of P5, then F04 (Morph View) or Phase 6 (mutation observation and incremental loading).
+- **Open items:** OPEN_ITEMS C10–C12, C15–C18 and C22–C28. Most relevant for Phase 7 and F04:
+  - C23: packaged capture/observe/load-more surface awaits F04 decision and AD-18 disclosure;
+  - C24: coverage limits (closed shadow roots, cross-origin iframes, prototype-free shadow attachment, heuristic record/type detection, honest virtualized partial coverage);
+  - C25: graph building and reconciliation run in Electron main (monitor if Phase 7+ increases load);
+  - C26: logical/evidence IDs are app-session scoped; Phase 7 persistence must add a durable session/snapshot namespace using the prepared `SourceReference` fields;
+  - C27: logical cancellation vs non-interrupted isolated-world scripts (surfaced via `cancellationNote`);
+  - C28: edited-record identity resolved in Phase 6, awaiting architect acceptance.
+- **User actions:** decide how to restore `origin` (`wizardsWeb/morph` does not exist) and whether to push local Phase 5/6 commits.
+- **Next authorized action:** none authorized; stop after Phase 6 and await architect acceptance and explicit authorization for Phase 7.
 
 ## Future handoff template
 
