@@ -41,6 +41,8 @@ interface ShellState {
   renamingSpaceId: string | null;
   sidebarPeek: boolean;
   message: string | null;
+  /** Development builds only: the page graph inspector is docked beside the canvas. */
+  inspectorOpen: boolean;
 
   receiveSnapshot(snapshot: BrowserSnapshot): void;
   setPreferences(preferences: BrowserPreferences): void;
@@ -53,6 +55,7 @@ interface ShellState {
   setRenamingSpace(spaceId: string | null): void;
   setSidebarPeek(peek: boolean): void;
   showMessage(message: string | null): void;
+  toggleInspector(): void;
 }
 
 export const useShell = create<ShellState>()((set, get) => ({
@@ -68,6 +71,7 @@ export const useShell = create<ShellState>()((set, get) => ({
   renamingSpaceId: null,
   sidebarPeek: false,
   message: null,
+  inspectorOpen: false,
 
   receiveSnapshot(snapshot) {
     const current = get().snapshot;
@@ -78,6 +82,11 @@ export const useShell = create<ShellState>()((set, get) => ({
   setTheme: (theme) => set({ theme }),
   setConnection: (state) => set(state),
   openOverlay: (overlay) => set({ overlay }),
+  toggleInspector() {
+    // The inspector exists only in development builds.
+    if (get().appInfo?.packaged !== false) return set({ inspectorOpen: false });
+    set({ inspectorOpen: !get().inspectorOpen });
+  },
   closeOverlay: () => set({ overlay: null }),
   setBackdrop: (backdrop) => set({ backdrop }),
   focusAddress: () => set((s) => ({ addressFocusNonce: s.addressFocusNonce + 1 })),

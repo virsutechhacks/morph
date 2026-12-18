@@ -65,6 +65,9 @@ export function useShellSync(): void {
           case "rename-space":
             s.setRenamingSpace(spaceId ?? s.snapshot?.activeSpaceId ?? null);
             break;
+          case "toggle-graph-inspector":
+            s.toggleInspector();
+            break;
         }
       }),
     ];

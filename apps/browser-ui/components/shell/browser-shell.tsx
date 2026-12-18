@@ -6,6 +6,7 @@ import { X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { activeTab, updatePreferences, useShell } from "../../lib/store";
 import { NARROW_WINDOW, useShellSync } from "../../lib/use-shell-sync";
+import { GraphInspector } from "../dev/graph-inspector";
 import { CommandPalette } from "../palette/command-palette";
 import { SettingsDialog } from "../settings/settings-dialog";
 import { Canvas } from "./canvas";
@@ -19,6 +20,7 @@ export function BrowserShell() {
   const snapshot = useShell((s) => s.snapshot);
   const preferences = useShell((s) => s.preferences);
   const peek = useShell((s) => s.sidebarPeek);
+  const inspector = useShell((s) => s.inspectorOpen && s.appInfo?.packaged === false);
   const narrow = useNarrowWindow();
   const [dragWidth, setDragWidth] = useState<number | null>(null);
 
@@ -57,7 +59,10 @@ export function BrowserShell() {
       </div>
       <div className={cn("flex min-w-0 flex-1 flex-col", hidden && "pl-2")}>
         <Toolbar tab={tab} sidebarHidden={hidden} />
-        <Canvas tab={tab} />
+        <div className="flex min-h-0 flex-1">
+          <Canvas tab={tab} />
+          {inspector ? <GraphInspector tab={tab} /> : null}
+        </div>
       </div>
       <CommandPalette />
       <SettingsDialog />
