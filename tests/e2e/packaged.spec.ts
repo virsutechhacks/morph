@@ -39,6 +39,19 @@ test("packaged app serves the static export with no Next server and starts the m
         : null;
     });
     expect(credential).toBe("missing");
+    // Page capture and its inspector are development-only until F04 (AD-42).
+    expect(
+      await app.evaluate(
+        ({ Menu }) => !!Menu.getApplicationMenu()?.getMenuItemById("graph-inspector"),
+      ),
+    ).toBe(false);
+    const capture = await page.evaluate(() =>
+      window.morph?.capture.page({ tabId: "tab_packaged-check", pageInstanceId: 1 }),
+    );
+    expect(capture).toEqual({
+      ok: false,
+      error: expect.objectContaining({ code: "capture.unavailable" }),
+    });
   } finally {
     await app.close();
   }
