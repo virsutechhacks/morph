@@ -52,6 +52,18 @@ ADR-001 to ADR-008 and AD-01 to AD-25 in LOCK.md, plus the architect-specified b
 17. **Pop-ups:** independent tabs by AD-39, without `window.opener`. Sign-in flows that rely on an opener/postMessage handshake will not complete.
 18. **Private tabs:** deferred by AD-39. SYSTEM.md requires a separate ephemeral partition when implemented.
 19. **Overlay backdrop:** CLOSED by AD-40 (memory only, released when no longer needed).
-20. **E2E type checking:** Playwright sources are not part of `pnpm typecheck`, and there is no `window.morph` declaration for tests. This predates the batch.
-21. **Packaged E2E profile:** packaged builds ignore `MORPH_USER_DATA_DIR` by design, so the packaged smoke test runs in the real `~/Library/Application Support/MORPH` profile.
+20. **E2E type checking:** CLOSED by AD-41 (`pnpm run typecheck:e2e`, part of `pnpm run typecheck`, with a `window.morph` declaration for tests).
+21. **Packaged E2E profile:** CLOSED by AD-41 (every E2E launch uses a fresh temporary profile; the packaged test passes `--user-data-dir`).
 22. **Screenshot capture:** without screen-recording permission, screenshots are composited from the shell and website webContents. The macOS window controls are therefore absent from them.
+23. **Capture surface:** the `capture:page` IPC and the Page Graph Inspector are development-only. Exposing capture in packaged builds needs the F04 Morph View decision, including the user's explicit capture control and its disclosure (AD-18).
+24. **Capture coverage limits (Phase 5, by design or not yet handled):**
+    - Closed shadow roots and cross-origin iframes cannot be read; frames are counted as unsupported.
+    - Collapsed content (closed details, collapsed tables, tabs not shown) is treated as hidden and excluded.
+    - Text drawn in the same colour as its background is not detected as hidden.
+    - MathML formulas and canvas or SVG text are not captured as text.
+    - Sign-out controls that render only after a menu opens are not seen, so such a signed-in page can look signed out. Sign-out detection can also be over-cautious on pages that link to a sign-out path.
+    - Public pages served over plain http are refused.
+    - A document restored from the back/forward cache, or served by a service worker, can lack observed network facts and is then refused as unverified.
+    - Record detection is heuristic. Small rows of controls (for example star and fork buttons) can form a small dataset, glue text such as "by" or "|" can stay in record fields, and documentation entries with long signatures can be read as prose rather than records.
+25. **Graph building location:** graphs are built in Electron main within the 500 ms budget (SYSTEM.md "Page capture implementation notes"). Move it to a worker if later processing makes it heavier.
+26. **Evidence id scope:** evidence ids derive from the page instance, the canonical URL, the semantic address and the content. Page instance ids are unique across tabs but restart with the app, so ids are unique within one app session only. Persisting graphs (not authorized yet) must add a session or snapshot component.
