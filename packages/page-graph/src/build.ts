@@ -1,0 +1,600 @@
+import {
+  type CaptureLimit,
+  type CaptureRegion,
+  type CaptureSource,
+  type Coverage,
+  captureLimits,
+  type GraphBlock,
+  type GraphLink,
+  type GraphSection,
+  type PageGraph,
+  type PageType,
+  type RawBlock,
+  type RawCapture,
+  type RawLink,
+} from "@morph/contracts";
+import { shapeDataset } from "./records.js";
+import { shapeTable } from "./tables.js";
+import {
+  countWords,
+  hash64,
+  isInstructionLike,
+  normalizeText,
+  redactSecrets,
+  slug,
+  type TextMode,
+  truncate,
+} from "./text.js";
+import { canonicalIdentity, declaredCanonical, parseUrl, verifyLink } from "./url.js";
+
+/** A page graph before capture timings are known. */
+export type PageGraphBody = Omit<PageGraph, "timings">;
+
+export interface BuildOptions {
+  captureId: string;
+  source: Pick<
+    CaptureSource,
+    "tabId" | "pageInstanceId" | "navigationEpoch" | "captureRevision" | "capturedAt" | "httpStatus"
+  >;
+  /** Deadline on `now()`. Blocks after it are left out and coverage is marked partial. */
+  deadline?: number;
+  now?: () => number;
+}
+
+type Common = Pick<
+  GraphBlock,
+  | "id"
+  | "order"
+  | "region"
+  | "sectionId"
+  | "address"
+  | "contentHash"
+  | "anchor"
+  | "duplicateOf"
+  | "instructionLike"
+  | "redactedSecrets"
+>;
+/** Kind-specific part of a block, keyed by its kind. */
+type Body<K extends GraphBlock["kind"]> = Omit<Extract<GraphBlock, { kind: K }>, keyof Common>;
+type AnyBody = { [K in GraphBlock["kind"]]: Body<K> }[GraphBlock["kind"]];
+
+const letters = (text: string) => text.replace(/[^\p{L}\p{N}]/gu, "");
+const linkLetters = (links: GraphLink[]) => links.reduce((n, l) => n + letters(l.text).length, 0);
+
+/**
+ * Builds the Semantic Page Graph from a validated raw capture: normalizes and redacts text,
+ * verifies links, groups blocks into heading sections per region, types table and record values,
+ * and assigns deterministic semantic addresses and evidence ids. Document order is preserved.
+ */
+export function buildPageGraph(raw: RawCapture, options: BuildOptions): PageGraphBody {
+  const page = parseUrl(raw.url);
+  if (!page) throw new Error("The capture URL is not a valid URL");
+  const now = options.now ?? (() => performance.now());
+  const lang = raw.lang ? normalizeText(raw.lang).slice(0, 35) || null : null;
+  const canonicalUrl = canonicalIdentity(declaredCanonical(raw.meta.canonical, page) ?? page.href);
+  const pageKey = `${options.source.pageInstanceId}|${canonicalUrl}`;
+
+  const { elements: _elements, ...extractorExclusions } = raw.stats;
+  const excluded: Coverage["excluded"] = {
+    ...extractorExclusions,
+    unsafeLinks: 0,
+    redactedSecrets: 0,
+    affordances: 0,
+    linkClusters: 0,
+  };
+  const reasons = new Set<CaptureLimit>(raw.limits);
+
+  let redacted = 0;
+  const clean = (
+    text: string,
+    mode: TextMode = "flow",
+    max: number = captureLimits.maxBlockText,
+  ) => {
+    const result = redactSecrets(normalizeText(text, mode));
+    redacted += result.count;
+    return truncate(result.text, max);
+  };
+  const cleanLinks = (links: RawLink[]): GraphLink[] => {
+    const out: GraphLink[] = [];
+    const seen = new Set<string>();
+    for (const link of links) {
+      const verified = verifyLink(
+        link.href,
+        clean(link.text, "flow", captureLimits.maxLinkText),
+        page,
+      );
+      if (!verified) {
+        excluded.unsafeLinks += 1;
+        continue;
+      }
+      const key = `${verified.url}\n${verified.text}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(verified);
+    }
+    return out;
+  };
+
+  const ids = new Set<string>();
+  const uniqueId = (prefix: "ev" | "sec", seed: string) => {
+    let id = `${prefix}_${hash64(`${pageKey}\n${seed}`)}`;
+    for (let n = 1; ids.has(id); n++) id = `${prefix}_${hash64(`${pageKey}\n${seed}\n${n}`)}`;
+    ids.add(id);
+    return id;
+  };
+  const evidenceId = (address: string, contentHash: string) =>
+    uniqueId("ev", `${address}\n${contentHash}`);
+
+  const stacks = new Map<CaptureRegion, { id: string; level: number; slug: string }[]>();
+  const stackOf = (region: CaptureRegion) => {
+    const existing = stacks.get(region);
+    if (existing) return existing;
+    const stack: { id: string; level: number; slug: string }[] = [];
+    stacks.set(region, stack);
+    return stack;
+  };
+  const ordinals = new Map<string, number>();
+  const next = (key: string) => {
+    const n = (ordinals.get(key) ?? 0) + 1;
+    ordinals.set(key, n);
+    return n;
+  };
+  const place = (region: CaptureRegion, kind: string) => {
+    const stack = stackOf(region);
+    const path = [region, ...stack.map((s) => s.slug)].join("/");
+    return {
+      address: `${path}/${kind}[${next(`${path}|${kind}`)}]`,
+      sectionId: stack.at(-1)?.id ?? null,
+    };
+  };
+
+  const blocks: GraphBlock[] = [];
+  const sections: GraphSection[] = [];
+  const navigation: GraphLink[] = cleanLinks(raw.navigation);
+  const firstByContent = new Map<string, string>();
+  const lastKind = new Map<CaptureRegion, GraphBlock["kind"]>();
+  let instructionLike = 0;
+
+  const emit = (
+    rawBlock: RawBlock,
+    body: AnyBody,
+    content: unknown,
+    quote: string,
+    text: string,
+  ) => {
+    const { address, sectionId } = place(rawBlock.region, body.kind);
+    const contentHash = hash64(`${body.kind}\n${JSON.stringify(content)}`);
+    const id = evidenceId(address, contentHash);
+    const duplicateKey = `${body.kind}:${contentHash}`;
+    const duplicateOf = firstByContent.get(duplicateKey) ?? null;
+    if (!duplicateOf) firstByContent.set(duplicateKey, id);
+    const flagged = isInstructionLike(text);
+    if (flagged) instructionLike += 1;
+    const block = {
+      ...body,
+      id,
+      order: blocks.length,
+      region: rawBlock.region,
+      sectionId,
+      address,
+      contentHash,
+      anchor: {
+        fragment: rawBlock.anchor ? truncate(normalizeText(rawBlock.anchor), 256) || null : null,
+        quote: truncate(quote, 160),
+      },
+      duplicateOf,
+      instructionLike: flagged,
+      redactedSecrets: redacted,
+    } as GraphBlock;
+    blocks.push(block);
+    lastKind.set(rawBlock.region, block.kind);
+    return block;
+  };
+
+  for (let i = 0; i < raw.blocks.length; i++) {
+    if (options.deadline !== undefined && i % 32 === 0 && now() > options.deadline) {
+      reasons.add("build-time");
+      break;
+    }
+    const rawBlock = raw.blocks[i];
+    if (!rawBlock) continue;
+    redacted = 0;
+    switch (rawBlock.kind) {
+      case "heading": {
+        const text = clean(rawBlock.text);
+        if (!text) break;
+        const links = cleanLinks(rawBlock.links).filter(
+          (link) => !(link.relation === "same-document" && letters(link.text).length <= 2),
+        );
+        const stack = stackOf(rawBlock.region);
+        while ((stack.at(-1)?.level ?? 0) >= rawBlock.level) stack.pop();
+        const parent = stack.at(-1) ?? null;
+        const heading = emit(
+          rawBlock,
+          { kind: "heading", level: rawBlock.level, text, links },
+          [text, rawBlock.level],
+          text,
+          text,
+        );
+        const titleSlug = slug(text);
+        const pathKey = `${rawBlock.region}/${[...stack.map((s) => s.slug), titleSlug].join("/")}`;
+        const ordinal = next(`section|${pathKey}`);
+        const id = uniqueId("sec", `${pathKey}#${ordinal}`);
+        sections.push({
+          id,
+          parentId: parent?.id ?? null,
+          headingId: heading.id,
+          level: rawBlock.level,
+          title: text,
+          region: rawBlock.region,
+          order: sections.length,
+        });
+        stack.push({
+          id,
+          level: rawBlock.level,
+          slug: ordinal > 1 ? `${titleSlug}-${ordinal}` : titleSlug,
+        });
+        break;
+      }
+      case "paragraph": {
+        const text = clean(rawBlock.text);
+        if (!text) break;
+        const links = cleanLinks(rawBlock.links);
+        const textLetters = letters(text).length;
+        if (links.length >= 3 && linkLetters(links) >= textLetters * 0.8) {
+          // A cluster of links (menus, breadcrumbs, tag lists) is navigation, not prose.
+          excluded.linkClusters += 1;
+          navigation.push(...links);
+          break;
+        }
+        if (
+          lastKind.get(rawBlock.region) === "heading" &&
+          links.length > 0 &&
+          textLetters <= 24 &&
+          linkLetters(links) >= textLetters
+        ) {
+          // A short link-only control next to a heading ("[edit]", "permalink").
+          excluded.affordances += 1;
+          break;
+        }
+        emit(
+          rawBlock,
+          { kind: "paragraph", text, links },
+          [text, links.map((l) => l.url)],
+          text,
+          text,
+        );
+        break;
+      }
+      case "quote": {
+        const text = clean(rawBlock.text);
+        if (!text) break;
+        const links = cleanLinks(rawBlock.links);
+        const cite = rawBlock.cite ? (verifyLink(rawBlock.cite, "", page)?.url ?? null) : null;
+        emit(rawBlock, { kind: "quote", text, links, cite }, [text, cite], text, text);
+        break;
+      }
+      case "list": {
+        const items = rawBlock.items
+          .map((item) => ({
+            depth: item.depth,
+            term:
+              item.term !== null
+                ? clean(item.term, "flow", captureLimits.maxCellText) || null
+                : null,
+            text: clean(item.text),
+            links: cleanLinks(item.links),
+          }))
+          .filter((item) => item.text || item.term);
+        if (items.length === 0) break;
+        const text = items
+          .map((item) => (item.term ? `${item.term}: ${item.text}` : item.text))
+          .join("\n");
+        emit(
+          rawBlock,
+          { kind: "list", style: rawBlock.style, items, truncated: rawBlock.truncated },
+          items.map((item) => [item.depth, item.term, item.text]),
+          text,
+          text,
+        );
+        break;
+      }
+      case "table": {
+        const shaped = shapeTable(
+          rawBlock,
+          { text: (t) => clean(t, "flow", captureLimits.maxCellText), links: cleanLinks },
+          lang,
+        );
+        if (shaped.rows.every((row) => row.cells.every((cell) => !cell.text))) break;
+        const rowHashes = shaped.rows.map((row) =>
+          hash64(JSON.stringify(row.cells.map((c) => [c.column, c.text]))),
+        );
+        const text = shaped.rows.map((row) => row.cells.map((c) => c.text).join(" | ")).join("\n");
+        const block = emit(
+          rawBlock,
+          {
+            kind: "table",
+            caption: shaped.caption,
+            columns: shaped.columns,
+            rows: [],
+            truncated: {
+              rows: rawBlock.truncatedRows,
+              columns: rawBlock.truncatedColumns + shaped.droppedColumns,
+            },
+          },
+          [shaped.caption, rowHashes],
+          shaped.caption ?? text,
+          text,
+        );
+        if (block.kind === "table")
+          block.rows = shaped.rows.map((row, r) => {
+            const contentHash = rowHashes[r] ?? hash64("");
+            return {
+              id: evidenceId(`${block.address}/row[${r + 1}]`, contentHash),
+              header: row.header,
+              label: row.label,
+              contentHash,
+              cells: row.cells,
+            };
+          });
+        break;
+      }
+      case "code": {
+        const text = clean(rawBlock.text, "preformatted");
+        if (!text) break;
+        const language =
+          rawBlock.language && /^[a-z0-9+#.-]{1,32}$/i.test(rawBlock.language)
+            ? rawBlock.language.toLowerCase()
+            : null;
+        emit(
+          rawBlock,
+          { kind: "code", text, language, lines: text.split("\n").length },
+          [language, text],
+          text.split("\n")[0] ?? "",
+          text,
+        );
+        break;
+      }
+      case "image": {
+        const alt =
+          rawBlock.alt !== null
+            ? clean(rawBlock.alt, "flow", captureLimits.maxCellText) || null
+            : null;
+        const caption =
+          rawBlock.caption !== null
+            ? clean(rawBlock.caption, "flow", captureLimits.maxCellText) || null
+            : null;
+        let src: string | null = null;
+        if (rawBlock.src) {
+          src = verifyLink(rawBlock.src, "", page)?.url ?? null;
+          if (!src) excluded.unsafeLinks += 1;
+        }
+        if (!src && !alt && !caption) break;
+        emit(
+          rawBlock,
+          { kind: "image", src, alt, caption, width: rawBlock.width, height: rawBlock.height },
+          [src, alt, caption],
+          caption ?? alt ?? "",
+          `${alt ?? ""} ${caption ?? ""}`,
+        );
+        break;
+      }
+      case "records": {
+        const shaped = shapeDataset(
+          rawBlock,
+          {
+            text: (t) => clean(t, "flow", captureLimits.maxCellText),
+            link: (href, text) => {
+              const link = verifyLink(href, text, page);
+              if (!link) excluded.unsafeLinks += 1;
+              return link;
+            },
+          },
+          lang,
+        );
+        if (shaped.records.length === 0) break;
+        const text = shaped.records
+          .map((record) => record.values.map((v) => v?.text ?? "").join(" "))
+          .join("\n");
+        const block = emit(
+          rawBlock,
+          { kind: "dataset", fields: shaped.fields, records: [], truncated: rawBlock.truncated },
+          [shaped.fields.map((f) => f.key), shaped.records.map((r) => r.contentHash)],
+          shaped.records[0]?.title ?? "",
+          text,
+        );
+        if (block.kind === "dataset") {
+          const firstRecord = new Map<string, string>();
+          block.records = shaped.records.map((record) => {
+            const id = evidenceId(
+              `${block.address}/record[${truncate(record.key, 120)}]`,
+              record.contentHash,
+            );
+            const duplicateOf = firstRecord.get(record.contentHash) ?? null;
+            if (!duplicateOf) firstRecord.set(record.contentHash, id);
+            return { id, ...record, duplicateOf };
+          });
+        }
+        break;
+      }
+    }
+    excluded.redactedSecrets += redacted;
+  }
+
+  const counts = countBlocks(blocks, navigation.length, sections.length);
+  const status = reasons.size > 0 ? "partial" : "complete";
+  const metaText = (value: string | null) => (value ? clean(value, "flow", 2000) || null : null);
+  return {
+    schemaVersion: 1,
+    captureId: options.captureId,
+    trust: "untrusted-web-content",
+    source: {
+      ...options.source,
+      url: raw.url,
+      canonicalUrl,
+      title: clean(raw.title, "flow", 2000),
+      lang,
+      siteName: metaText(raw.meta.siteName),
+    },
+    pageType: classifyPage(blocks),
+    meta: {
+      description: metaText(raw.meta.description),
+      type: metaText(raw.meta.type),
+      author: metaText(raw.meta.author),
+      published: metaText(raw.meta.published),
+      modified: metaText(raw.meta.modified),
+    },
+    sections,
+    blocks,
+    navigation: dedupeLinks(navigation).slice(0, captureLimits.maxNavigationLinks),
+    coverage: {
+      status,
+      reasons: [...reasons],
+      counts,
+      excluded,
+      unsupported: raw.unsupported,
+      instructionLike,
+    },
+  };
+}
+
+function dedupeLinks(links: GraphLink[]): GraphLink[] {
+  const seen = new Set<string>();
+  return links.filter((link) => {
+    if (seen.has(link.url)) return false;
+    seen.add(link.url);
+    return true;
+  });
+}
+
+/** Words a block contributes, for coverage and page-type classification. */
+export function blockWords(block: GraphBlock): number {
+  switch (block.kind) {
+    case "heading":
+    case "paragraph":
+    case "quote":
+    case "code":
+      return countWords(block.text);
+    case "list":
+      return block.items.reduce((n, item) => n + countWords(`${item.term ?? ""} ${item.text}`), 0);
+    case "table":
+      return block.rows.reduce(
+        (n, row) => n + row.cells.reduce((m, c) => m + countWords(c.text), 0),
+        0,
+      );
+    case "dataset":
+      return block.records.reduce(
+        (n, record) => n + record.values.reduce((m, v) => m + (v ? countWords(v.text) : 0), 0),
+        0,
+      );
+    case "image":
+      return countWords(`${block.alt ?? ""} ${block.caption ?? ""}`);
+  }
+}
+
+function countBlocks(
+  blocks: GraphBlock[],
+  navigationLinks: number,
+  sections: number,
+): Coverage["counts"] {
+  const counts: Coverage["counts"] = {
+    blocks: blocks.length,
+    headings: 0,
+    paragraphs: 0,
+    quotes: 0,
+    lists: 0,
+    listItems: 0,
+    tables: 0,
+    tableRows: 0,
+    code: 0,
+    images: 0,
+    datasets: 0,
+    records: 0,
+    links: 0,
+    navigationLinks,
+    sections,
+    words: 0,
+  };
+  for (const block of blocks) {
+    counts.words += blockWords(block);
+    switch (block.kind) {
+      case "heading":
+        counts.headings += 1;
+        counts.links += block.links.length;
+        break;
+      case "paragraph":
+        counts.paragraphs += 1;
+        counts.links += block.links.length;
+        break;
+      case "quote":
+        counts.quotes += 1;
+        counts.links += block.links.length;
+        break;
+      case "list":
+        counts.lists += 1;
+        counts.listItems += block.items.length;
+        counts.links += block.items.reduce((n, item) => n + item.links.length, 0);
+        break;
+      case "table":
+        counts.tables += 1;
+        counts.tableRows += block.rows.length;
+        counts.links += block.rows.reduce(
+          (n, row) => n + row.cells.reduce((m, c) => m + c.links.length, 0),
+          0,
+        );
+        break;
+      case "code":
+        counts.code += 1;
+        break;
+      case "image":
+        counts.images += 1;
+        break;
+      case "dataset":
+        counts.datasets += 1;
+        counts.records += block.records.length;
+        counts.links += block.records.reduce(
+          (n, record) => n + record.values.filter((v) => v?.url).length,
+          0,
+        );
+        break;
+    }
+  }
+  return counts;
+}
+
+/**
+ * Page type from the composition of the primary content: the main landmark when the page has
+ * one, otherwise everything outside page chrome.
+ */
+export function classifyPage(blocks: GraphBlock[]): PageType {
+  const hasMain = blocks.some((block) => block.region === "main");
+  const primary = blocks.filter((block) =>
+    hasMain ? block.region === "main" : block.region === "unknown",
+  );
+  let total = 0;
+  let prose = 0;
+  let records = 0;
+  let recordWords = 0;
+  let tableWords = 0;
+  let codeWords = 0;
+  let paragraphs = 0;
+  for (const block of primary) {
+    const words = blockWords(block);
+    total += words;
+    if (block.kind === "paragraph" || block.kind === "quote") {
+      prose += words;
+      paragraphs += 1;
+    } else if (block.kind === "list") prose += words * 0.5;
+    else if (block.kind === "dataset") {
+      recordWords += words;
+      records += block.records.length;
+    } else if (block.kind === "table") tableWords += words;
+    else if (block.kind === "code") codeWords += words;
+  }
+  if (total < 20 && records === 0) return "empty";
+  if (records >= 5 && recordWords >= total * 0.4) return "listing";
+  if (codeWords >= total * 0.3) return "code";
+  if (tableWords >= total * 0.5) return "data";
+  if (prose >= total * 0.5 && paragraphs >= 3) return "article";
+  return "mixed";
+}
