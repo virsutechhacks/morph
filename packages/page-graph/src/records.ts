@@ -1,6 +1,8 @@
 import {
   captureLimits,
   type GraphLink,
+  type IdentityConfidence,
+  type IdentityStrategy,
   type RawBlock,
   type TypedValue,
   type ValueType,
@@ -27,7 +29,12 @@ export interface ShapedValue {
 
 export interface ShapedRecord {
   key: string;
-  keySource: "attribute" | "link" | "content";
+  keySource: "attribute" | "link" | "pos-in-set" | "content";
+  slotKey: string | null;
+  posInSet: number | null;
+  virtualOffset: number | null;
+  identityStrategy: IdentityStrategy;
+  identityConfidence: IdentityConfidence;
   contentHash: string;
   title: string | null;
   url: string | null;
@@ -43,6 +50,8 @@ export interface ShapedDataset {
     type: ValueType;
   }[];
   records: ShapedRecord[];
+  /** Number of records whose candidate attribute or link key collided and fell back. */
+  keyCollisions: number;
 }
 
 interface Merged {
@@ -169,32 +178,83 @@ export function shapeDataset(
             null,
           );
       const titled = heading ?? primary;
+      const rawRec = raw.records[index];
       return {
-        rawKey: raw.records[index]?.key ?? null,
-        contentHash: hash64(JSON.stringify(values.map((v) => (v ? [v.text, v.url] : null)))),
+        rawKey: rawRec?.key ?? null,
+        slotKey: rawRec?.slotKey ?? null,
+        posInSet: rawRec?.posInSet ?? null,
+        virtualOffset: rawRec?.virtualOffset ?? null,
+        contentHash: hash64(
+          JSON.stringify(values.map((v) => (v ? [v.text, v.url, v.datetime] : null))),
+        ),
         title: titled?.text || null,
         url: titled?.url ?? primary?.url ?? null,
         values,
       };
     });
 
-  const unique = (keys: (string | null)[]) => {
-    const seen = new Map<string, number>();
-    for (const key of keys) if (key) seen.set(key, (seen.get(key) ?? 0) + 1);
-    return (key: string | null): key is string => key !== null && seen.get(key) === 1;
+  const countsOf = <T extends string | number>(keys: (T | null)[]) => {
+    const seen = new Map<T, number>();
+    for (const key of keys) if (key !== null) seen.set(key, (seen.get(key) ?? 0) + 1);
+    return seen;
   };
-  const attributeUnique = unique(shaped.map((r) => r.rawKey));
+  const attributeCounts = countsOf(shaped.map((r) => r.rawKey));
   const linkKeys = shaped.map((r) => (r.url ? canonicalIdentity(r.url) : null));
-  const linkUnique = unique(linkKeys);
+  const linkCounts = countsOf(linkKeys);
+  const posKeys = shaped.map((r) => r.posInSet);
+  const posCounts = countsOf(posKeys);
   const contentSeen = new Map<string, number>();
+  let keyCollisions = 0;
+
   const records = shaped.map((record, i): ShapedRecord => {
     const { rawKey, ...rest } = record;
-    if (attributeUnique(rawKey)) return { ...rest, key: rawKey, keySource: "attribute" };
+    const attrCount = rawKey !== null ? (attributeCounts.get(rawKey) ?? 0) : 0;
+    if (rawKey !== null && attrCount === 1) {
+      return {
+        ...rest,
+        key: rawKey,
+        keySource: "attribute",
+        identityStrategy: "attribute",
+        identityConfidence: "strong",
+      };
+    }
+    const attrCollided = rawKey !== null && attrCount > 1;
     const linkKey = linkKeys[i] ?? null;
-    if (linkUnique(linkKey)) return { ...rest, key: linkKey, keySource: "link" };
+    const linkCount = linkKey !== null ? (linkCounts.get(linkKey) ?? 0) : 0;
+    if (linkKey !== null && linkCount === 1) {
+      if (attrCollided) keyCollisions += 1;
+      return {
+        ...rest,
+        key: linkKey,
+        keySource: "link",
+        identityStrategy: "link",
+        identityConfidence: attrCollided ? "structural" : "strong",
+      };
+    }
+    const linkCollided = linkKey !== null && linkCount > 1;
+    const posKey = posKeys[i] ?? null;
+    if (posKey !== null && (posCounts.get(posKey) ?? 0) === 1) {
+      if (attrCollided || linkCollided) keyCollisions += 1;
+      return {
+        ...rest,
+        key: `pos:${posKey}`,
+        keySource: "pos-in-set",
+        identityStrategy: "pos-in-set",
+        identityConfidence: attrCollided || linkCollided ? "ambiguous" : "structural",
+      };
+    }
+    if (attrCollided || linkCollided) keyCollisions += 1;
     const occurrence = (contentSeen.get(record.contentHash) ?? 0) + 1;
     contentSeen.set(record.contentHash, occurrence);
-    return { ...rest, key: `${record.contentHash}:${occurrence}`, keySource: "content" };
+    return {
+      ...rest,
+      key: `${record.contentHash}:${occurrence}`,
+      keySource: "content",
+      identityStrategy: "content-scoped",
+      // Repeated identical records or collided explicit keys are marked honestly rather than merged.
+      identityConfidence:
+        attrCollided || linkCollided || occurrence > 1 ? "ambiguous" : "structural",
+    };
   });
 
   return {
@@ -208,5 +268,6 @@ export function shapeDataset(
       ),
     })),
     records,
+    keyCollisions,
   };
 }

@@ -21,6 +21,7 @@ export interface ShapedCell {
 
 export interface ShapedRow {
   header: boolean;
+  rowKey: string | null;
   label: string | null;
   cells: ShapedCell[];
 }
@@ -88,6 +89,7 @@ export function shapeTable(raw: RawTable, clean: CellCleaner, lang: string | nul
       for (let dr = 1; dr < first.rowspan; dr++) spannedLabels[r + dr] ??= label;
     rows.push({
       header: row.section === "head" || allHeader,
+      rowKey: row.key ?? null,
       label: label ?? spannedLabels[r] ?? null,
       cells,
     });

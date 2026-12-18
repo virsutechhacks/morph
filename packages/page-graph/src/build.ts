@@ -7,11 +7,15 @@ import {
   type GraphBlock,
   type GraphLink,
   type GraphSection,
+  type IdentityConfidence,
+  type IdentityStrategy,
+  type LogicalId,
   type PageGraph,
   type PageType,
   type RawBlock,
   type RawCapture,
   type RawLink,
+  type RawVirtualizationSignals,
 } from "@morph/contracts";
 import { shapeDataset } from "./records.js";
 import { shapeTable } from "./tables.js";
@@ -41,9 +45,48 @@ export interface BuildOptions {
   now?: () => number;
 }
 
+/** Per-record capture metadata kept out of the public graph contract, used for reconciliation. */
+export interface RecordCaptureMeta {
+  slotKey: string | null;
+  posInSet: number | null;
+  virtualOffset: number | null;
+}
+
+/** Per-block capture metadata kept in memory for incremental reconciliation and targeted capture. */
+export interface BlockCaptureMeta {
+  ownId: string | null;
+  targetToken: string | null;
+  scope: string;
+  containerId: string | null;
+  containerSignature: string | null;
+  signature: string | null;
+  virtualization: RawVirtualizationSignals | null;
+  keyCollisions: number;
+  records: RecordCaptureMeta[];
+}
+
+export interface BuildMetadata {
+  /** Indexed by `block.id` (`EvidenceId`) from the fresh build. */
+  blocks: Map<string, BlockCaptureMeta>;
+  scroll: { scrollTop: number; scrollHeight: number; clientHeight: number } | null;
+}
+
+export interface BuiltPageGraph {
+  graph: PageGraphBody;
+  meta: BuildMetadata;
+}
+
 type Common = Pick<
   GraphBlock,
   | "id"
+  | "logicalId"
+  | "evidenceVersion"
+  | "previousEvidenceId"
+  | "firstSeenRevision"
+  | "lastSeenRevision"
+  | "presence"
+  | "identityStrategy"
+  | "identityConfidence"
   | "order"
   | "region"
   | "sectionId"
@@ -64,12 +107,18 @@ const linkLetters = (links: GraphLink[]) => links.reduce((n, l) => n + letters(l
 /**
  * Builds the Semantic Page Graph from a validated raw capture: normalizes and redacts text,
  * verifies links, groups blocks into heading sections per region, types table and record values,
- * and assigns deterministic semantic addresses and evidence ids. Document order is preserved.
+ * and assigns deterministic semantic addresses, logical ids and versioned evidence ids.
  */
 export function buildPageGraph(raw: RawCapture, options: BuildOptions): PageGraphBody {
+  return buildPageGraphWithMeta(raw, options).graph;
+}
+
+/** Builds the Semantic Page Graph along with ephemeral capture metadata used for reconciliation. */
+export function buildPageGraphWithMeta(raw: RawCapture, options: BuildOptions): BuiltPageGraph {
   const page = parseUrl(raw.url);
   if (!page) throw new Error("The capture URL is not a valid URL");
   const now = options.now ?? (() => performance.now());
+  const rev = options.source.captureRevision;
   const lang = raw.lang ? normalizeText(raw.lang).slice(0, 35) || null : null;
   const canonicalUrl = canonicalIdentity(declaredCanonical(raw.meta.canonical, page) ?? page.href);
   const pageKey = `${options.source.pageInstanceId}|${canonicalUrl}`;
@@ -116,7 +165,7 @@ export function buildPageGraph(raw: RawCapture, options: BuildOptions): PageGrap
   };
 
   const ids = new Set<string>();
-  const uniqueId = (prefix: "ev" | "sec", seed: string) => {
+  const uniqueId = (prefix: "ev" | "lg" | "sec", seed: string) => {
     let id = `${prefix}_${hash64(`${pageKey}\n${seed}`)}`;
     for (let n = 1; ids.has(id); n++) id = `${prefix}_${hash64(`${pageKey}\n${seed}\n${n}`)}`;
     ids.add(id);
@@ -158,6 +207,9 @@ export function buildPageGraph(raw: RawCapture, options: BuildOptions): PageGrap
     const seed = `${scope}\n${contentHash}`;
     return uniqueId("ev", `${seed}\n${next(`identity|${seed}`)}`);
   };
+  /** Stable logical identity for a block/row/record, separate from its versioned evidence id. */
+  const logicalIdentify = (seed: string): LogicalId =>
+    uniqueId("lg", `${seed}\n${next(`logical|${seed}`)}`) as LogicalId;
   /** A container's slot: what stays the same while its rows or records change. */
   const slotOf = (scope: string, signature: unknown) => {
     const seed = `${scope}\n${hash64(JSON.stringify(signature))}`;
@@ -167,6 +219,7 @@ export function buildPageGraph(raw: RawCapture, options: BuildOptions): PageGrap
   const blocks: GraphBlock[] = [];
   const sections: GraphSection[] = [];
   const navigation: GraphLink[] = cleanLinks(raw.navigation);
+  const blockMeta = new Map<string, BlockCaptureMeta>();
   const firstByContent = new Map<string, string>();
   const lastKind = new Map<CaptureRegion, GraphBlock["kind"]>();
   let instructionLike = 0;
@@ -177,10 +230,30 @@ export function buildPageGraph(raw: RawCapture, options: BuildOptions): PageGrap
     content: unknown,
     quote: string,
     text: string,
+    extra: {
+      logicalSeed?: string;
+      identityStrategy?: IdentityStrategy;
+      identityConfidence?: IdentityConfidence;
+      containerId?: string | null;
+      containerSignature?: string | null;
+      signature?: string | null;
+      virtualization?: RawVirtualizationSignals | null;
+      keyCollisions?: number;
+      records?: RecordCaptureMeta[];
+    } = {},
   ) => {
     const { address, scope, sectionId } = place(rawBlock.region, body.kind);
     const contentHash = hash64(`${body.kind}\n${JSON.stringify(content)}`);
     const id = identify(scope, contentHash);
+    const ownId = rawBlock.ownId ? truncate(normalizeText(rawBlock.ownId), 256) || null : null;
+    const identityStrategy: IdentityStrategy =
+      extra.identityStrategy ?? (ownId ? "anchor" : "content-scoped");
+    const identityConfidence: IdentityConfidence =
+      extra.identityConfidence ?? (ownId ? "strong" : "structural");
+    const logicalSeed =
+      extra.logicalSeed ??
+      (ownId ? `block-own|${body.kind}|${ownId}` : `block|${scope}|${contentHash}`);
+    const logicalId = logicalIdentify(logicalSeed);
     const duplicateKey = `${body.kind}:${contentHash}`;
     const duplicateOf = firstByContent.get(duplicateKey) ?? null;
     if (!duplicateOf) firstByContent.set(duplicateKey, id);
@@ -189,6 +262,14 @@ export function buildPageGraph(raw: RawCapture, options: BuildOptions): PageGrap
     const block = {
       ...body,
       id,
+      logicalId,
+      evidenceVersion: 1,
+      previousEvidenceId: null,
+      firstSeenRevision: rev,
+      lastSeenRevision: rev,
+      presence: "present",
+      identityStrategy,
+      identityConfidence,
       order: blocks.length,
       region: rawBlock.region,
       sectionId,
@@ -203,6 +284,17 @@ export function buildPageGraph(raw: RawCapture, options: BuildOptions): PageGrap
       redactedSecrets: redacted,
     } as GraphBlock;
     blocks.push(block);
+    blockMeta.set(id, {
+      ownId,
+      targetToken: rawBlock.targetToken ?? null,
+      scope,
+      containerId: extra.containerId ?? ownId,
+      containerSignature: extra.containerSignature ?? null,
+      signature: extra.signature ?? null,
+      virtualization: extra.virtualization ?? null,
+      keyCollisions: extra.keyCollisions ?? 0,
+      records: extra.records ?? [],
+    });
     lastKind.set(rawBlock.region, block.kind);
     return block;
   };
@@ -331,6 +423,7 @@ export function buildPageGraph(raw: RawCapture, options: BuildOptions): PageGrap
           hash64(JSON.stringify(row.cells.map((c) => [c.column, c.text]))),
         );
         const text = shaped.rows.map((row) => row.cells.map((c) => c.text).join(" | ")).join("\n");
+        const containerId = rawBlock.containerId ?? rawBlock.ownId ?? null;
         // Rows belong to the table's slot (caption and column labels), so adding, removing or
         // editing one row keeps the other rows' ids.
         const slot = slotOf(scopeOf(rawBlock.region, "table"), [
@@ -352,18 +445,60 @@ export function buildPageGraph(raw: RawCapture, options: BuildOptions): PageGrap
           [shaped.caption, rowHashes],
           shaped.caption ?? text,
           text,
+          {
+            logicalSeed: containerId ? `table-id|${containerId}` : `table-slot|${slot}`,
+            identityStrategy: containerId ? "attribute" : "structural",
+            identityConfidence: containerId ? "strong" : "structural",
+            containerId,
+          },
         );
-        if (block.kind === "table")
+        if (block.kind === "table") {
+          const rowKeyCounts = new Map<string, number>();
+          const rowLabelCounts = new Map<string, number>();
+          for (const row of shaped.rows) {
+            if (row.rowKey) rowKeyCounts.set(row.rowKey, (rowKeyCounts.get(row.rowKey) ?? 0) + 1);
+            if (!row.header && row.label)
+              rowLabelCounts.set(row.label, (rowLabelCounts.get(row.label) ?? 0) + 1);
+          }
           block.rows = shaped.rows.map((row, r) => {
             const contentHash = rowHashes[r] ?? hash64("");
+            const uniqueKey = row.rowKey && rowKeyCounts.get(row.rowKey) === 1 ? row.rowKey : null;
+            const uniqueLabel =
+              !row.header && row.label && rowLabelCounts.get(row.label) === 1 ? row.label : null;
+            const strategy: IdentityStrategy = uniqueKey
+              ? "attribute"
+              : uniqueLabel
+                ? "structural"
+                : "content-scoped";
+            const confidence: IdentityConfidence =
+              uniqueKey || uniqueLabel
+                ? "strong"
+                : row.rowKey && (rowKeyCounts.get(row.rowKey) ?? 0) > 1
+                  ? "ambiguous"
+                  : "structural";
+            const logicalSeed = uniqueKey
+              ? `${block.logicalId}/row-attr|${uniqueKey}`
+              : uniqueLabel
+                ? `${block.logicalId}/row-label|${uniqueLabel}`
+                : `${block.logicalId}/row-content|${contentHash}`;
             return {
               id: identify(`${slot}/row`, contentHash),
+              logicalId: logicalIdentify(logicalSeed),
+              evidenceVersion: 1,
+              previousEvidenceId: null,
+              firstSeenRevision: rev,
+              lastSeenRevision: rev,
+              presence: "present",
+              identityStrategy: strategy,
+              identityConfidence: confidence,
               header: row.header,
+              rowKey: row.rowKey,
               label: row.label,
               contentHash,
               cells: row.cells,
             };
           });
+        }
         break;
       }
       case "code": {
@@ -423,6 +558,17 @@ export function buildPageGraph(raw: RawCapture, options: BuildOptions): PageGrap
         const text = shaped.records
           .map((record) => record.values.map((v) => v?.text ?? "").join(" "))
           .join("\n");
+        const containerId = rawBlock.containerId ?? rawBlock.ownId ?? null;
+        const virt = rawBlock.virtualization ?? null;
+        const declaredTotalRecords = virt?.ariaSetSize ?? virt?.ariaRowCount ?? null;
+        const virtualized = Boolean(virt?.detected);
+        if (
+          virtualized &&
+          ((declaredTotalRecords !== null && shaped.records.length < declaredTotalRecords) ||
+            (virt !== null && virt.scrollHeight > virt.clientHeight + 24))
+        ) {
+          reasons.add("virtualized");
+        }
         // Records belong to the dataset's slot (its field structure) and keep their ids while
         // other records are added, removed or edited.
         const slot = slotOf(
@@ -431,18 +577,67 @@ export function buildPageGraph(raw: RawCapture, options: BuildOptions): PageGrap
         );
         const block = emit(
           rawBlock,
-          { kind: "dataset", fields: shaped.fields, records: [], truncated: rawBlock.truncated },
+          {
+            kind: "dataset",
+            fields: shaped.fields,
+            records: [],
+            virtualized,
+            collectionAmbiguous: false,
+            evictedPreviouslyObserved: 0,
+            declaredTotalRecords,
+            truncated: rawBlock.truncated,
+          },
           [shaped.fields.map((f) => f.key), shaped.records.map((r) => r.contentHash)],
           shaped.records[0]?.title ?? "",
           text,
+          {
+            logicalSeed: containerId ? `dataset-id|${containerId}` : `dataset-slot|${slot}`,
+            identityStrategy: containerId ? "attribute" : "structural",
+            identityConfidence: containerId ? "strong" : "structural",
+            containerId,
+            containerSignature: rawBlock.containerSignature ?? null,
+            signature: rawBlock.signature,
+            virtualization: virt,
+            keyCollisions: shaped.keyCollisions,
+            records: shaped.records.map((record) => ({
+              slotKey: record.slotKey,
+              posInSet: record.posInSet,
+              virtualOffset: record.virtualOffset,
+            })),
+          },
         );
         if (block.kind === "dataset") {
           const firstRecord = new Map<string, string>();
           block.records = shaped.records.map((record) => {
             const id = identify(`${slot}/record\n${record.key}`, record.contentHash);
+            const logicalSeed =
+              record.keySource === "attribute" ||
+              record.keySource === "link" ||
+              record.keySource === "pos-in-set"
+                ? `${block.logicalId}/rec-${record.keySource}|${record.key}`
+                : `${block.logicalId}/rec-content|${record.key}`;
+            const logicalId = logicalIdentify(logicalSeed);
             const duplicateOf = firstRecord.get(record.contentHash) ?? null;
             if (!duplicateOf) firstRecord.set(record.contentHash, id);
-            return { id, ...record, duplicateOf };
+            return {
+              id,
+              logicalId,
+              evidenceVersion: 1,
+              previousEvidenceId: null,
+              firstSeenRevision: rev,
+              lastSeenRevision: rev,
+              presence: "present",
+              identityStrategy: record.identityStrategy,
+              identityConfidence: record.identityConfidence,
+              key: record.key,
+              keySource: record.keySource,
+              posInSet: record.posInSet,
+              contentHash: record.contentHash,
+              duplicateOf,
+              title: record.title,
+              url: record.url,
+              values: record.values,
+            };
           });
         }
         break;
@@ -455,35 +650,43 @@ export function buildPageGraph(raw: RawCapture, options: BuildOptions): PageGrap
   const status = reasons.size > 0 ? "partial" : "complete";
   const metaText = (value: string | null) => (value ? clean(value, "flow", 2000) || null : null);
   return {
-    schemaVersion: 1,
-    captureId: options.captureId,
-    trust: "untrusted-web-content",
-    source: {
-      ...options.source,
-      url: raw.url,
-      canonicalUrl,
-      title: clean(raw.title, "flow", 2000),
-      lang,
-      siteName: metaText(raw.meta.siteName),
+    graph: {
+      schemaVersion: 1,
+      captureId: options.captureId,
+      trust: "untrusted-web-content",
+      source: {
+        ...options.source,
+        url: raw.url,
+        canonicalUrl,
+        title: clean(raw.title, "flow", 2000),
+        lang,
+        siteName: metaText(raw.meta.siteName),
+      },
+      pageType: classifyPage(blocks),
+      meta: {
+        description: metaText(raw.meta.description),
+        type: metaText(raw.meta.type),
+        author: metaText(raw.meta.author),
+        published: metaText(raw.meta.published),
+        modified: metaText(raw.meta.modified),
+      },
+      sections,
+      blocks,
+      navigation: dedupeLinks(navigation).slice(0, captureLimits.maxNavigationLinks),
+      historicalEvidence: [],
+      truncatedHistory: 0,
+      coverage: {
+        status,
+        reasons: [...reasons],
+        counts,
+        excluded,
+        unsupported: raw.unsupported,
+        instructionLike,
+      },
     },
-    pageType: classifyPage(blocks),
     meta: {
-      description: metaText(raw.meta.description),
-      type: metaText(raw.meta.type),
-      author: metaText(raw.meta.author),
-      published: metaText(raw.meta.published),
-      modified: metaText(raw.meta.modified),
-    },
-    sections,
-    blocks,
-    navigation: dedupeLinks(navigation).slice(0, captureLimits.maxNavigationLinks),
-    coverage: {
-      status,
-      reasons: [...reasons],
-      counts,
-      excluded,
-      unsupported: raw.unsupported,
-      instructionLike,
+      blocks: blockMeta,
+      scroll: raw.scroll ?? null,
     },
   };
 }
@@ -522,7 +725,7 @@ export function blockWords(block: GraphBlock): number {
   }
 }
 
-function countBlocks(
+export function countBlocks(
   blocks: GraphBlock[],
   navigationLinks: number,
   sections: number,
@@ -540,6 +743,7 @@ function countBlocks(
     images: 0,
     datasets: 0,
     records: 0,
+    previouslyObservedRecords: 0,
     links: 0,
     navigationLinks,
     sections,
@@ -582,6 +786,9 @@ function countBlocks(
       case "dataset":
         counts.datasets += 1;
         counts.records += block.records.length;
+        counts.previouslyObservedRecords += block.records.filter(
+          (record) => record.presence === "previously-observed",
+        ).length;
         counts.links += block.records.reduce(
           (n, record) => n + record.values.filter((v) => v?.url).length,
           0,
