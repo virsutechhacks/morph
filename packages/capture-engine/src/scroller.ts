@@ -246,7 +246,9 @@ export async function performScrollStep(options: ScrollStepOptions): Promise<str
   const settle = async (): Promise<void> => {
     const maxTimeout = Math.max(120, options.settleTimeoutMs);
     const quietMs = Math.max(80, Math.min(options.settleQuietMs, maxTimeout));
-    const idleCutMs = Math.min(maxTimeout, moved ? 600 : 350);
+    // Allow enough time for real network-backed feeds to append DOM nodes after scrolling, while
+    // cutting off quickly when the scroll position did not move (already at the bottom).
+    const idleCutMs = Math.min(maxTimeout, moved ? 1300 : 400);
     await new Promise<void>((resolve) => {
       let done = false;
       let quietTimer: ReturnType<typeof setTimeout> | null = null;
@@ -308,6 +310,20 @@ export async function performScrollStep(options: ScrollStepOptions): Promise<str
     const desiredTop = virtualized ? Math.min(maxScrollTop, beforeScrollTop + step) : maxScrollTop;
     if (Math.abs(desiredTop - beforeScrollTop) >= 2) {
       if (target === "document") {
+        // When a page has a footer below `<main>`, pause briefly at the bottom of `<main>` so
+        // IntersectionObserver sentinels positioned at the end of the feed intersect before
+        // advancing to the document bottom.
+        const mainEl = !virtualized ? doc.querySelector('main, [role="main"]') : null;
+        if (mainEl) {
+          const mainBottom = Math.round(mainEl.getBoundingClientRect().bottom + beforeScrollTop);
+          const sentinelTop = Math.max(0, Math.min(maxScrollTop, mainBottom - clientHeight + 80));
+          if (sentinelTop > beforeScrollTop + 40 && sentinelTop < desiredTop - 80) {
+            window.scrollTo({ top: sentinelTop, behavior: "instant" });
+            await new Promise<void>((resolve) =>
+              requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+            );
+          }
+        }
         window.scrollTo({ top: desiredTop, behavior: "instant" });
       } else {
         container.scrollTop = desiredTop;
