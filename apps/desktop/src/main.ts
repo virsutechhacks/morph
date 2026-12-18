@@ -76,8 +76,7 @@ app.on("web-contents-created", (_event, contents) => {
   contents.on("will-attach-webview", (event) => event.preventDefault());
   // Website views get their own navigation and window policy from the BrowserController.
   if (contents.session === browsingContents) {
-    const id = contents.id;
-    contents.once("destroyed", () => networkOrigins?.release(id));
+    networkOrigins?.track(contents);
     return;
   }
   // Trusted shell: never opens windows and never leaves the app origin.
