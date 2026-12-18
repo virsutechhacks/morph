@@ -122,8 +122,6 @@ export function buildPageGraph(raw: RawCapture, options: BuildOptions): PageGrap
     ids.add(id);
     return id;
   };
-  const evidenceId = (address: string, contentHash: string) =>
-    uniqueId("ev", `${address}\n${contentHash}`);
 
   const stacks = new Map<CaptureRegion, { id: string; level: number; slug: string }[]>();
   const stackOf = (region: CaptureRegion) => {
@@ -139,13 +137,31 @@ export function buildPageGraph(raw: RawCapture, options: BuildOptions): PageGrap
     ordinals.set(key, n);
     return n;
   };
+  const scopeOf = (region: CaptureRegion, kind: string) =>
+    `${[region, ...stackOf(region).map((s) => s.slug)].join("/")}/${kind}`;
   const place = (region: CaptureRegion, kind: string) => {
-    const stack = stackOf(region);
-    const path = [region, ...stack.map((s) => s.slug)].join("/");
+    const scope = scopeOf(region, kind);
     return {
-      address: `${path}/${kind}[${next(`${path}|${kind}`)}]`,
-      sectionId: stack.at(-1)?.id ?? null,
+      // Readable position, for locating and for recognizing edits between captures.
+      address: `${scope}[${next(`address|${scope}`)}]`,
+      scope,
+      sectionId: stackOf(region).at(-1)?.id ?? null,
     };
+  };
+  /**
+   * Evidence identity is content-addressed within its scope (region, section path and kind),
+   * never positional: inserting, removing or editing other units leaves an unchanged unit's id
+   * as it was. Identical content in different scopes, or repeated within one, stays distinct by
+   * its scope and occurrence; it is linked by `duplicateOf`, never merged.
+   */
+  const identify = (scope: string, contentHash: string) => {
+    const seed = `${scope}\n${contentHash}`;
+    return uniqueId("ev", `${seed}\n${next(`identity|${seed}`)}`);
+  };
+  /** A container's slot: what stays the same while its rows or records change. */
+  const slotOf = (scope: string, signature: unknown) => {
+    const seed = `${scope}\n${hash64(JSON.stringify(signature))}`;
+    return `${seed}#${next(`slot|${seed}`)}`;
   };
 
   const blocks: GraphBlock[] = [];
@@ -162,9 +178,9 @@ export function buildPageGraph(raw: RawCapture, options: BuildOptions): PageGrap
     quote: string,
     text: string,
   ) => {
-    const { address, sectionId } = place(rawBlock.region, body.kind);
+    const { address, scope, sectionId } = place(rawBlock.region, body.kind);
     const contentHash = hash64(`${body.kind}\n${JSON.stringify(content)}`);
-    const id = evidenceId(address, contentHash);
+    const id = identify(scope, contentHash);
     const duplicateKey = `${body.kind}:${contentHash}`;
     const duplicateOf = firstByContent.get(duplicateKey) ?? null;
     if (!duplicateOf) firstByContent.set(duplicateKey, id);
@@ -315,6 +331,12 @@ export function buildPageGraph(raw: RawCapture, options: BuildOptions): PageGrap
           hash64(JSON.stringify(row.cells.map((c) => [c.column, c.text]))),
         );
         const text = shaped.rows.map((row) => row.cells.map((c) => c.text).join(" | ")).join("\n");
+        // Rows belong to the table's slot (caption and column labels), so adding, removing or
+        // editing one row keeps the other rows' ids.
+        const slot = slotOf(scopeOf(rawBlock.region, "table"), [
+          shaped.caption,
+          shaped.columns.map((column) => column.label),
+        ]);
         const block = emit(
           rawBlock,
           {
@@ -335,7 +357,7 @@ export function buildPageGraph(raw: RawCapture, options: BuildOptions): PageGrap
           block.rows = shaped.rows.map((row, r) => {
             const contentHash = rowHashes[r] ?? hash64("");
             return {
-              id: evidenceId(`${block.address}/row[${r + 1}]`, contentHash),
+              id: identify(`${slot}/row`, contentHash),
               header: row.header,
               label: row.label,
               contentHash,
@@ -401,6 +423,12 @@ export function buildPageGraph(raw: RawCapture, options: BuildOptions): PageGrap
         const text = shaped.records
           .map((record) => record.values.map((v) => v?.text ?? "").join(" "))
           .join("\n");
+        // Records belong to the dataset's slot (its field structure) and keep their ids while
+        // other records are added, removed or edited.
+        const slot = slotOf(
+          scopeOf(rawBlock.region, "dataset"),
+          shaped.fields.map((field) => field.key),
+        );
         const block = emit(
           rawBlock,
           { kind: "dataset", fields: shaped.fields, records: [], truncated: rawBlock.truncated },
@@ -411,10 +439,7 @@ export function buildPageGraph(raw: RawCapture, options: BuildOptions): PageGrap
         if (block.kind === "dataset") {
           const firstRecord = new Map<string, string>();
           block.records = shaped.records.map((record) => {
-            const id = evidenceId(
-              `${block.address}/record[${truncate(record.key, 120)}]`,
-              record.contentHash,
-            );
+            const id = identify(`${slot}/record\n${record.key}`, record.contentHash);
             const duplicateOf = firstRecord.get(record.contentHash) ?? null;
             if (!duplicateOf) firstRecord.set(record.contentHash, id);
             return { id, ...record, duplicateOf };

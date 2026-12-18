@@ -150,6 +150,52 @@ describe("structure and identity", () => {
     });
   });
 
+  test("inserting a block keeps every unchanged unit's evidence id", () => {
+    const first = build(article());
+    const inserted = article();
+    // A new paragraph at the start of "Install", before that section's existing paragraph.
+    inserted.blocks.splice(3, 0, p("A note added at the top of the install section."));
+    const next = build(inserted);
+    const ids = new Set(next.blocks.map((b) => b.id));
+    for (const block of first.blocks) expect(ids.has(block.id), block.address).toBe(true);
+    // Positions moved, identities did not.
+    expect(next.blocks[4]?.address).toBe("main/getting-started/install/paragraph[2]");
+    expect(next.blocks[4]?.id).toBe(first.blocks[3]?.id);
+    expect(diffGraphs(first, next)).toMatchObject({
+      added: 1,
+      removed: 0,
+      changed: 0,
+      unchanged: 9,
+    });
+  });
+
+  test("identical text in different places stays distinct and is linked, never merged", () => {
+    const repeated = "See the release notes for every detail of this change.";
+    const graph = validate(
+      build(
+        raw([
+          h(2, "Overview"),
+          h(3, "Details"),
+          p(repeated),
+          p(repeated),
+          h(2, "Reference"),
+          h(3, "Details"),
+          p(repeated),
+        ]),
+      ),
+    );
+    const copies = graph.blocks.filter((b) => b.kind === "paragraph");
+    expect(new Set(copies.map((b) => b.id)).size).toBe(3);
+    expect(copies.map((b) => b.duplicateOf)).toEqual([null, copies[0]?.id, copies[0]?.id]);
+    const [, details, , referenceDetails] = graph.sections;
+    expect(copies.map((b) => b.sectionId)).toEqual([
+      details?.id,
+      details?.id,
+      referenceDetails?.id,
+    ]);
+    expect(details?.id).not.toBe(referenceDetails?.id);
+  });
+
   test("the same content in another page instance gets different evidence ids", () => {
     const other = buildPageGraph(article(), {
       captureId: `cap_${"b".repeat(32)}`,
@@ -291,6 +337,51 @@ describe("tables", () => {
     expect(pro?.cells[1]?.value).toMatchObject({ type: "currency", number: 25, currency: "$" });
     expect(new Set(block.rows.map((r) => r.id)).size).toBe(4);
     expect(block.anchor.fragment).toBe("prices");
+  });
+
+  test("table rows keep their ids when another row is added or edited", () => {
+    const rows = (body: string[][]) =>
+      raw([
+        {
+          kind: "table",
+          region: "main",
+          anchor: null,
+          caption: "Releases",
+          rows: table([
+            { section: "head", cells: [cell("Version", true), cell("Date", true)] },
+            ...body.map((r) => ({ section: "body" as const, cells: r.map((c) => cell(c)) })),
+          ]),
+          truncatedRows: 0,
+          truncatedColumns: 0,
+        },
+      ]);
+    const tableOf = (graph: PageGraphBody) =>
+      graph.blocks[0] as Extract<GraphBlock, { kind: "table" }>;
+    const first = build(
+      rows([
+        ["1.0", "2026-01-10"],
+        ["1.1", "2026-03-02"],
+      ]),
+    );
+    const grown = build(
+      rows([
+        ["0.9", "2025-12-01"],
+        ["1.0", "2026-01-10"],
+        ["1.1", "2026-03-02"],
+      ]),
+    );
+    const ids = tableOf(grown).rows.map((r) => r.id);
+    for (const row of tableOf(first).rows) expect(ids).toContain(row.id);
+    expect(diffGraphs(first, grown)).toMatchObject({ added: 1, removed: 0, changed: 0 });
+    const edited = build(
+      rows([
+        ["1.0", "2026-01-10"],
+        ["1.1", "2026-03-09"],
+      ]),
+    );
+    expect(tableOf(edited).rows[1]?.id).toBe(tableOf(first).rows[1]?.id);
+    expect(tableOf(edited).rows[2]?.id).not.toBe(tableOf(first).rows[2]?.id);
+    expect(diffGraphs(first, edited)).toMatchObject({ changed: 1, unchanged: 2, added: 0 });
   });
 });
 
