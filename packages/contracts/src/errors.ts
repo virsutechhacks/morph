@@ -24,6 +24,7 @@ export const morphErrorCodeSchema = z.enum([
   "capture.not_ready",
   "capture.stale",
   "capture.timeout",
+  "capture.cancelled",
   "capture.invalid_result",
   "capture.failed",
   "internal.unexpected",

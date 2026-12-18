@@ -416,6 +416,11 @@ export const captureRequestSchema = z.object({
 });
 export type CaptureRequest = z.infer<typeof captureRequestSchema>;
 
+/** Cancels the tab's capture in flight, if any; that capture then fails with capture.cancelled. */
+export const captureCancelRequestSchema = z.object({ tabId: tabIdSchema });
+export type CaptureCancelRequest = z.infer<typeof captureCancelRequestSchema>;
+export const captureCancelResultSchema = z.object({ cancelled: z.boolean() });
+
 export const captureOutcomeSchema = z.discriminatedUnion("status", [
   z.object({
     status: z.literal("captured"),
