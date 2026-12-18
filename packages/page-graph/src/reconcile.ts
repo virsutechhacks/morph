@@ -72,6 +72,8 @@ export interface DatasetMemory {
   containerId: string | null;
   containerSignature: string | null;
   signature: string | null;
+  /** True once DOM slot recycling has been observed in this dataset; demotes slot-derived keys. */
+  slotRecyclingDetected: boolean;
   recordOffsets: Map<LogicalId, number | null>;
   recordSlotKeys: Map<LogicalId, string | null>;
 }
@@ -202,6 +204,7 @@ function seedLedgerFromGraph(
         containerId: bMeta?.containerId ?? null,
         containerSignature: bMeta?.containerSignature ?? null,
         signature: bMeta?.signature ?? null,
+        slotRecyclingDetected: false,
         recordOffsets: new Map(),
         recordSlotKeys: new Map(),
       };
@@ -279,7 +282,11 @@ function ensureUniqueLogicalId(
   candidate: LogicalId,
   activeLogicalIds: Set<string>,
 ): LogicalId {
-  if (!activeLogicalIds.has(candidate) && !ledger.tombstones.has(candidate)) {
+  if (
+    !activeLogicalIds.has(candidate) &&
+    !ledger.usedLogicalIds.has(candidate) &&
+    !ledger.tombstones.has(candidate)
+  ) {
     activeLogicalIds.add(candidate);
     ledger.usedLogicalIds.add(candidate);
     return candidate;
@@ -299,7 +306,7 @@ function ensureUniqueEvidenceId(
   candidate: EvidenceId,
   activeEvidenceIds: Set<string>,
 ): EvidenceId {
-  if (!activeEvidenceIds.has(candidate)) {
+  if (!activeEvidenceIds.has(candidate) && !ledger.usedEvidenceIds.has(candidate)) {
     activeEvidenceIds.add(candidate);
     ledger.usedEvidenceIds.add(candidate);
     return candidate;
@@ -826,6 +833,7 @@ function updateLedgerAfterReconcile(
         containerId: fMeta?.containerId ?? existing?.containerId ?? null,
         containerSignature: fMeta?.containerSignature ?? existing?.containerSignature ?? null,
         signature: fMeta?.signature ?? existing?.signature ?? null,
+        slotRecyclingDetected: existing?.slotRecyclingDetected ?? false,
         recordOffsets,
         recordSlotKeys,
       });
@@ -1110,6 +1118,33 @@ function reconcileDataset(
   }
   if (recycledAttrIndices.size > 0) {
     counters.recycledNodesDetected += recycledAttrIndices.size;
+  }
+
+  // Once slot recycling has been observed in this dataset, treat all DOM-id-derived slot keys
+  // across the dataset as pool slots rather than logical record identities so later scroll steps
+  // and scroll-back never overwrite records that previously occupied the same DOM slot.
+  const slotRecyclingActive = Boolean(dsMem?.slotRecyclingDetected) || recycledAttrIndices.size > 0;
+  if (slotRecyclingActive) {
+    if (dsMem) dsMem.slotRecyclingDetected = true;
+    else {
+      ledger.datasets.set(dsLogicalId, {
+        scroll: null,
+        containerId: nextMeta?.containerId ?? null,
+        containerSignature: nextMeta?.containerSignature ?? null,
+        signature: nextMeta?.signature ?? null,
+        slotRecyclingDetected: true,
+        recordOffsets: new Map(),
+        recordSlotKeys: new Map(),
+      });
+    }
+    nextDs.records.forEach((rec, i) => {
+      if (rec.keySource !== "attribute") return;
+      const rSlot = nextMeta?.records[i]?.slotKey;
+      // Demote keys that came from DOM id slots (or all attribute keys when no separate slotKey metadata exists).
+      if (rSlot === undefined || rSlot === null || rSlot === rec.key) {
+        recycledAttrIndices.add(i);
+      }
+    });
   }
 
   // Re-key recycled incoming records so they don't carry misleading slot keys.
@@ -2522,6 +2557,7 @@ export function reconcileTargetedCapture(
         containerId: fMeta?.containerId ?? existingMem?.containerId ?? null,
         containerSignature: fMeta?.containerSignature ?? existingMem?.containerSignature ?? null,
         signature: fMeta?.signature ?? existingMem?.signature ?? null,
+        slotRecyclingDetected: existingMem?.slotRecyclingDetected ?? false,
         recordOffsets,
         recordSlotKeys,
       });

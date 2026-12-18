@@ -490,6 +490,57 @@ describe("virtualization, recycled DOM nodes and reinsertion", () => {
     expect(ds3.records[1]?.logicalId).toBe(ds1.records[1]?.logicalId);
   });
 
+  test("multi-step recycled virtualized scrolling never collides logicalIds across windows", () => {
+    const virt = (scrollTop: number) => ({
+      detected: true,
+      ariaSetSize: 30,
+      ariaRowCount: null,
+      positionedItems: true,
+      hasSpacers: true,
+      scrollTop,
+      scrollHeight: 2400,
+      clientHeight: 320,
+    });
+    const windowItems = (start: number) =>
+      Array.from({ length: 8 }, (_, s) => {
+        const idx = start + s + 1;
+        return item(`slot-${s}`, `Virtual Item ${idx}`, `$${9 + idx}.00`, {
+          href: `https://shop.example.com/vitem/${idx}`,
+          slotKey: `slot-${s}`,
+          posInSet: idx,
+          virtualOffset: (idx - 1) * 80,
+        });
+      });
+
+    const b1 = buildRev(1, [datasetBlock(windowItems(0), { virtualization: virt(0) })]);
+    let ledger = createLedger(b1.graph, b1.meta);
+    let graph = b1.graph;
+    for (const [rev, start, scrollTop] of [
+      [2, 3, 270],
+      [3, 6, 540],
+      [4, 10, 810],
+    ] as const) {
+      const next = buildRev(rev, [
+        datasetBlock(windowItems(start), { virtualization: virt(scrollTop) }),
+      ]);
+      const res = reconcileGraphs(graph, next.graph, { ledger, nextMeta: next.meta });
+      graph = res.graph;
+      ledger = res.ledger;
+    }
+    const downDs = validate(graph).blocks[0] as DatasetBlock;
+    expect(downDs.records).toHaveLength(18);
+    expect(new Set(downDs.records.map((r) => r.logicalId)).size).toBe(18);
+
+    // Scroll all the way back to top: all 18 records stay intact, items 1..8 become present, 0 added.
+    const back = buildRev(5, [datasetBlock(windowItems(0), { virtualization: virt(0) })]);
+    const backRes = reconcileGraphs(graph, back.graph, { ledger, nextMeta: back.meta });
+    const backDs = validate(backRes.graph).blocks[0] as DatasetBlock;
+    expect(backDs.records).toHaveLength(18);
+    expect(new Set(backDs.records.map((r) => r.logicalId)).size).toBe(18);
+    expect(backRes.changes.added).toBe(0);
+    expect(backRes.changes.reappeared).toBe(8);
+  });
+
   test("distinguishes explicit interior deletion from virtualization and handles reinsertion", () => {
     const b1 = buildRev(1, [
       datasetBlock([
