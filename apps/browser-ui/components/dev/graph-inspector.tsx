@@ -195,7 +195,14 @@ function GraphView({
         ) : null}
         <Facts testId="graph-counts" facts={Object.entries(counts).filter(([, n]) => n > 0)} />
         <h4 className="mt-2 text-text-secondary-chrome">Excluded</h4>
-        <Facts testId="graph-excluded" facts={Object.entries(excluded).filter(([, n]) => n > 0)} />
+        {Object.values(excluded).some((n) => n > 0) ? (
+          <Facts
+            testId="graph-excluded"
+            facts={Object.entries(excluded).filter(([, n]) => n > 0)}
+          />
+        ) : (
+          <p className="text-text-secondary-chrome">Nothing</p>
+        )}
         {Object.values(unsupported).some((n) => n > 0) ? (
           <>
             <h4 className="mt-2 text-text-secondary-chrome">Unsupported</h4>
