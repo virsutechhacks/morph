@@ -16,15 +16,26 @@ export interface Launched {
   userData: string;
 }
 
-/** Launches the built desktop app against the static export with an isolated profile. */
-export async function launch(
-  userData = mkdtempSync(join(tmpdir(), "morph-e2e-")),
-): Promise<Launched> {
-  // Always the built static export: never a dev server, even if one is configured in the shell.
-  const env: Record<string, string> = { MORPH_USER_DATA_DIR: userData };
+/** A fresh, isolated profile directory. Tests never use the real MORPH profile (AD-41). */
+export const tempProfile = (): string => mkdtempSync(join(tmpdir(), "morph-e2e-"));
+
+/**
+ * Environment for a development build: an isolated profile and always the built static export,
+ * never a dev server, even if one is configured in the shell.
+ */
+export function testEnv(userData: string, extra: Record<string, string> = {}) {
+  const env: Record<string, string> = { ...extra, MORPH_USER_DATA_DIR: userData };
   for (const [key, value] of Object.entries(process.env))
     if (value !== undefined && key !== "MORPH_DEV_SERVER_URL") env[key] ??= value;
-  const app = await electron.launch({ args: [desktopDir], env });
+  return env;
+}
+
+/** Launches the built desktop app against the static export with an isolated profile. */
+export async function launch(
+  userData = tempProfile(),
+  extraEnv: Record<string, string> = {},
+): Promise<Launched> {
+  const app = await electron.launch({ args: [desktopDir], env: testEnv(userData, extraEnv) });
   const page = await app.firstWindow();
   await expect(page.getByTestId("canvas")).toBeVisible();
   return { app, page, userData };

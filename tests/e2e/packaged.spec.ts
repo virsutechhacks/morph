@@ -1,6 +1,8 @@
-import { existsSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
+import { homedir } from "node:os";
 import { resolve } from "node:path";
 import { _electron as electron, expect, test } from "@playwright/test";
+import { tempProfile } from "./helpers";
 
 // Packaged smoke test: runs only after `pnpm package:dir` (unsigned macOS arm64 build).
 const executablePath = resolve(
@@ -11,8 +13,14 @@ const executablePath = resolve(
 test.skip(!existsSync(executablePath), "packaged build not present; run pnpm package:dir");
 
 test("packaged app serves the static export with no Next server and starts the managed API", async () => {
-  const app = await electron.launch({ executablePath });
+  // Packaged builds ignore MORPH_USER_DATA_DIR by design; Chromium's standard switch isolates
+  // the profile instead, so the test never touches the real MORPH profile (AD-41).
+  const profile = realpathSync(tempProfile());
+  const app = await electron.launch({ executablePath, args: [`--user-data-dir=${profile}`] });
   try {
+    const userData = await app.evaluate(({ app }) => app.getPath("userData"));
+    expect(realpathSync(userData)).toBe(profile);
+    expect(userData.startsWith(resolve(homedir(), "Library/Application Support"))).toBe(false);
     const page = await app.firstWindow();
     expect(page.url()).toBe("morph-app://ui/");
     expect(await app.evaluate(({ app }) => app.isPackaged)).toBe(true);
