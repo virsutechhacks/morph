@@ -155,6 +155,24 @@ const withoutFragment = (value: string) => {
   return hash === -1 ? value : value.slice(0, hash);
 };
 
+const collectUniqueRecordIds = (graph: PageGraph): Set<string> => {
+  const ids = new Set<string>();
+  let hasStructured = false;
+  for (const block of graph.blocks) {
+    if (block.kind === "dataset") {
+      hasStructured = true;
+      for (const r of block.records) ids.add(r.logicalId);
+    } else if (block.kind === "table") {
+      hasStructured = true;
+      for (const row of block.rows) if (!row.header) ids.add(row.logicalId);
+    }
+  }
+  if (!hasStructured) {
+    for (const block of graph.blocks) ids.add(block.logicalId);
+  }
+  return ids;
+};
+
 const countUniqueRecords = (graph: PageGraph): { total: number; previouslyObserved: number } => {
   let total = 0;
   let previouslyObserved = 0;
@@ -1250,7 +1268,8 @@ export class CaptureService {
         }
       }
 
-      initialRecords = countUniqueRecords(latestGraph).total;
+      const seenRecordIds = collectUniqueRecordIds(latestGraph);
+      initialRecords = seenRecordIds.size;
 
       // Perform up to `maxAttempts` bounded scroll attempts.
       while (scrollAttempts < maxAttempts) {
@@ -1457,7 +1476,6 @@ export class CaptureService {
           });
         }
 
-        const beforeCount = latestGraph ? countUniqueRecords(latestGraph).total : initialRecords;
         let stepOutcome: CaptureOutcome;
         try {
           stepOutcome = await this.#captureInternal(
@@ -1511,8 +1529,13 @@ export class CaptureService {
 
         latestGraph = stepOutcome.graph;
         latestChanges = stepOutcome.changes;
-        const afterCount = countUniqueRecords(latestGraph).total;
-        const stepNetNew = Math.max(afterCount - beforeCount, stepOutcome.changes?.added ?? 0);
+        let stepNetNew = 0;
+        for (const id of collectUniqueRecordIds(latestGraph)) {
+          if (!seenRecordIds.has(id)) {
+            seenRecordIds.add(id);
+            stepNetNew += 1;
+          }
+        }
         newRecords += stepNetNew;
         updatedRecords += stepOutcome.changes?.changed ?? 0;
         duplicatesAvoided += stepOutcome.changes?.duplicatesAvoided ?? 0;
