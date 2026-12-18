@@ -20,6 +20,12 @@ export const morphErrorCodeSchema = z.enum([
   "browser.invalid_navigation",
   "browser.invalid_operation",
   "browser.window_unavailable",
+  "capture.unavailable",
+  "capture.not_ready",
+  "capture.stale",
+  "capture.timeout",
+  "capture.invalid_result",
+  "capture.failed",
   "internal.unexpected",
 ]);
 export type MorphErrorCode = z.infer<typeof morphErrorCodeSchema>;
