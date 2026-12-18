@@ -162,6 +162,18 @@ export function installApplicationMenu(deps: MenuDeps): void {
         },
         { type: "separator" },
         { role: "togglefullscreen" },
+        // Development builds only (AD-42): inspect the active tab's Semantic Page Graph.
+        ...(app.isPackaged
+          ? []
+          : ([
+              { type: "separator" },
+              {
+                id: "graph-inspector",
+                label: "Page Graph Inspector",
+                accelerator: "Alt+CmdOrCtrl+G",
+                click: () => sendUi({ command: "toggle-graph-inspector" }),
+              },
+            ] satisfies MenuItemConstructorOptions[])),
       ],
     },
     {

@@ -201,6 +201,8 @@ export const uiCommandSchema = z.enum([
   "toggle-sidebar",
   "open-settings",
   "rename-space",
+  /** Development builds only: the Semantic Page Graph inspector (AD-42). */
+  "toggle-graph-inspector",
 ]);
 export type UiCommand = z.infer<typeof uiCommandSchema>;
 export const uiCommandEventSchema = z.object({
