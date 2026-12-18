@@ -29,6 +29,36 @@ export const captureLimits = {
   maxPayloadChars: 6_000_000,
 } as const;
 
+/** In-memory bounds for incremental graph reconciliation and version history (Phase 6). */
+export const reconciliationLimits = {
+  maxRecordsPerDataset: 1000,
+  maxRowsPerTable: 1000,
+  maxHistoricalEvidence: 500,
+  maxLedgerEntriesPerTab: 2000,
+  maxRetainedGraphs: 8,
+} as const;
+
+/** Approved bounds for user-initiated incremental infinite-scroll loading (Phase 6). */
+export const loadMoreLimits = {
+  maxScrollAttempts: 3,
+  maxOperationMs: 10_000,
+  maxNewRecords: 100,
+  captureBudgetMs: CAPTURE_BUDGET_MS,
+  maxNoGrowthAttempts: 2,
+  settleTimeoutMs: 1500,
+  settleQuietMs: 250,
+} as const;
+
+/** Bounds for isolated-world DOM mutation observation and coalescing (Phase 6). */
+export const observationLimits = {
+  debounceMs: 500,
+  maxWaitMs: 1500,
+  maxDirtyRoots: 16,
+  maxTargetedRoots: 4,
+  maxObservedShadowRoots: 256,
+  maxPendingMutations: 1000,
+} as const;
+
 /** Page region a block was rendered in, from landmarks and rendering. */
 export const captureRegionSchema = z.enum([
   "main",
@@ -57,6 +87,8 @@ export const captureLimitSchema = z.enum([
   "depth",
   "payload",
   "build-time",
+  "retained-records",
+  "history-bound",
 ]);
 export type CaptureLimit = z.infer<typeof captureLimitSchema>;
 
@@ -71,7 +103,14 @@ export const rawLinkSchema = z.object({
 export type RawLink = z.infer<typeof rawLinkSchema>;
 const links = z.array(rawLinkSchema).max(captureLimits.maxInlineLinks);
 
-const rawBase = { region: captureRegionSchema, anchor };
+const rawBase = {
+  region: captureRegionSchema,
+  anchor,
+  /** Explicit non-generated DOM id on the block element itself (not inherited from a heading). */
+  ownId: z.string().max(256).nullable().optional(),
+  /** Isolated-world opaque token for targeted recapture; never written to the DOM. */
+  targetToken: z.string().max(64).nullable().optional(),
+};
 
 export const rawHeadingSchema = z.object({
   kind: z.literal("heading"),
@@ -126,10 +165,13 @@ export const rawTableSchema = z.object({
   kind: z.literal("table"),
   ...rawBase,
   caption: z.string().max(captureLimits.maxCellText).nullable(),
+  containerId: z.string().max(256).nullable().optional(),
   rows: z
     .array(
       z.object({
         section: z.enum(["head", "body", "foot"]),
+        /** Explicit row identity attribute (`id`, `itemid`, `data-*-id`, `data-*-key`) when present. */
+        key: z.string().max(512).nullable().optional(),
         cells: z.array(rawTableCellSchema).max(captureLimits.maxTableColumns),
       }),
     )
@@ -167,17 +209,40 @@ export const rawRecordFieldSchema = z.object({
   datetime: z.string().max(64).nullable(),
 });
 
+export const rawVirtualizationSignalsSchema = z.object({
+  detected: z.boolean(),
+  ariaSetSize: count.nullable(),
+  ariaRowCount: count.nullable(),
+  positionedItems: z.boolean(),
+  hasSpacers: z.boolean(),
+  scrollTop: z.number().nonnegative(),
+  scrollHeight: z.number().nonnegative(),
+  clientHeight: z.number().nonnegative(),
+});
+export type RawVirtualizationSignals = z.infer<typeof rawVirtualizationSignalsSchema>;
+
 export const rawRecordsSchema = z.object({
   kind: z.literal("records"),
   ...rawBase,
   /** Number of consecutive sibling elements forming one record. */
   period: z.number().int().min(1).max(3),
   signature: z.string().max(512),
+  /** Explicit non-generated container id, when present. */
+  containerId: z.string().max(256).nullable().optional(),
+  /** Stable tag/role/class signature of the container element. */
+  containerSignature: z.string().max(512).nullable().optional(),
+  virtualization: rawVirtualizationSignalsSchema.optional(),
   records: z
     .array(
       z.object({
         /** Stable identity candidate from the record's own attributes, when present. */
         key: z.string().max(512).nullable(),
+        /** Element's DOM id when separate from `key` (helps detect recycled DOM slots). */
+        slotKey: z.string().max(256).nullable().optional(),
+        /** Logical 1-based position from `aria-posinset`, `aria-rowindex` or `data-index`. */
+        posInSet: z.number().int().positive().nullable().optional(),
+        /** Rounded vertical offset (`translateY` or `top` px) for virtualized positioned items. */
+        virtualOffset: z.number().finite().nullable().optional(),
         fields: z.array(rawRecordFieldSchema).max(captureLimits.maxRecordFields),
       }),
     )
@@ -248,6 +313,95 @@ export const rawCaptureSchema = z.object({
     graphics: count,
   }),
   limits: z.array(captureLimitSchema).max(16),
+  scroll: z
+    .object({
+      scrollTop: z.number().nonnegative(),
+      scrollHeight: z.number().nonnegative(),
+      clientHeight: z.number().nonnegative(),
+    })
+    .optional(),
   timing: z.object({ extractMs: z.number().nonnegative() }),
 });
 export type RawCapture = z.infer<typeof rawCaptureSchema>;
+
+export const rawTargetedEntrySchema = z.object({
+  token: z.string().max(64),
+  connected: z.boolean(),
+  /** False when structural changes require falling back to a bounded full recapture. */
+  compatible: z.boolean(),
+  blocks: z.array(rawBlockSchema).max(64),
+});
+export type RawTargetedEntry = z.infer<typeof rawTargetedEntrySchema>;
+
+/** Targeted isolated-world recapture of mutated containers, with mandatory eligibility signals. */
+export const rawTargetedCaptureSchema = z.object({
+  version: z.literal(1),
+  mode: z.literal("targeted"),
+  url: z.string().max(8192),
+  title: z.string().max(2000),
+  contentType: z.string().max(128),
+  signals: captureSignalsSchema,
+  withheld: z.boolean(),
+  targets: z.array(rawTargetedEntrySchema).max(observationLimits.maxTargetedRoots),
+  fallbackRequired: z.boolean(),
+  fallbackReason: z.string().max(128).nullable(),
+  limits: z.array(captureLimitSchema).max(16),
+  scroll: z
+    .object({
+      scrollTop: z.number().nonnegative(),
+      scrollHeight: z.number().nonnegative(),
+      clientHeight: z.number().nonnegative(),
+    })
+    .optional(),
+  timing: z.object({ extractMs: z.number().nonnegative() }),
+});
+export type RawTargetedCapture = z.infer<typeof rawTargetedCaptureSchema>;
+
+/** Coalesced mutation batch reported by the isolated-world MutationObserver. */
+export const rawMutationBatchSchema = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("batch"),
+    token: z.string().max(64),
+    seq: count,
+    rawMutations: count,
+    meaningfulMutations: count,
+    ignoredMutations: count,
+    categories: z.object({
+      added: count,
+      removed: count,
+      text: count,
+      attributes: count,
+      shadow: count,
+      lazy: count,
+    }),
+    targetTokens: z.array(z.string().max(64)).max(observationLimits.maxTargetedRoots),
+    targetedEligible: z.boolean(),
+    fallbackReason: z.string().max(128).nullable(),
+    coalescedMs: z.number().nonnegative(),
+    observedShadowRoots: count,
+  }),
+  z.object({
+    kind: z.literal("stopped"),
+    token: z.string().max(64),
+  }),
+]);
+export type RawMutationBatch = z.infer<typeof rawMutationBatchSchema>;
+
+/** Result of one bounded isolated-world scroll step on the document or a nested container. */
+export const rawScrollStepResultSchema = z.object({
+  target: z.enum(["document", "nested-container", "none"]),
+  virtualized: z.boolean(),
+  moved: z.boolean(),
+  beforeScrollTop: z.number().nonnegative(),
+  afterScrollTop: z.number().nonnegative(),
+  beforeScrollHeight: z.number().nonnegative(),
+  afterScrollHeight: z.number().nonnegative(),
+  clientHeight: z.number().nonnegative(),
+  atBottom: z.boolean(),
+  endOfContent: z.boolean(),
+  endOfContentSignal: z.string().max(160).nullable(),
+  busy: z.boolean(),
+  domGrew: z.boolean(),
+  settleMs: z.number().nonnegative(),
+});
+export type RawScrollStepResult = z.infer<typeof rawScrollStepResultSchema>;

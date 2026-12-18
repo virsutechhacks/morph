@@ -1,10 +1,20 @@
 import { describe, expect, test } from "vitest";
-import { captureLimits, rawCaptureSchema } from "./capture.js";
+import {
+  captureLimits,
+  loadMoreLimits,
+  rawCaptureSchema,
+  rawMutationBatchSchema,
+  rawScrollStepResultSchema,
+  rawTargetedCaptureSchema,
+} from "./capture.js";
 import {
   captureOutcomeSchema,
   captureSourceSchema,
   evidenceIdSchema,
   graphLinkSchema,
+  loadMoreRequestSchema,
+  logicalIdSchema,
+  observeRequestSchema,
 } from "./page-graph.js";
 
 const raw = () => ({
@@ -106,5 +116,98 @@ describe("page graph contract", () => {
     expect(captureOutcomeSchema.safeParse({ ...outcome, reasons: ["signed-in"] }).success).toBe(
       true,
     );
+  });
+
+  test("logical ids, observation requests, and load-more budgets enforce Phase 6 bounds", () => {
+    expect(logicalIdSchema.safeParse("lg_0123456789abcdef").success).toBe(true);
+    expect(logicalIdSchema.safeParse("ev_0123456789abcdef").success).toBe(false);
+    expect(
+      observeRequestSchema.safeParse({ tabId: "tab_abcdef12", pageInstanceId: 1, enabled: true })
+        .success,
+    ).toBe(true);
+    // Approved limits cannot be exceeded through IPC requests.
+    expect(
+      loadMoreRequestSchema.safeParse({
+        tabId: "tab_abcdef12",
+        pageInstanceId: 1,
+        maxAttempts: loadMoreLimits.maxScrollAttempts,
+        maxNewRecords: loadMoreLimits.maxNewRecords,
+        maxDurationMs: loadMoreLimits.maxOperationMs,
+      }).success,
+    ).toBe(true);
+    expect(
+      loadMoreRequestSchema.safeParse({
+        tabId: "tab_abcdef12",
+        pageInstanceId: 1,
+        maxAttempts: loadMoreLimits.maxScrollAttempts + 1,
+      }).success,
+    ).toBe(false);
+    expect(
+      loadMoreRequestSchema.safeParse({
+        tabId: "tab_abcdef12",
+        pageInstanceId: 1,
+        maxNewRecords: loadMoreLimits.maxNewRecords + 1,
+      }).success,
+    ).toBe(false);
+    expect(
+      loadMoreRequestSchema.safeParse({
+        tabId: "tab_abcdef12",
+        pageInstanceId: 1,
+        maxDurationMs: loadMoreLimits.maxOperationMs + 1,
+      }).success,
+    ).toBe(false);
+  });
+
+  test("validates targeted capture, mutation batch, and scroll step payloads", () => {
+    expect(
+      rawTargetedCaptureSchema.safeParse({
+        version: 1,
+        mode: "targeted",
+        url: "https://example.com/a",
+        title: "A",
+        contentType: "text/html",
+        signals: raw().signals,
+        withheld: false,
+        targets: [{ token: "tgt_1", connected: true, compatible: true, blocks: raw().blocks }],
+        fallbackRequired: false,
+        fallbackReason: null,
+        limits: [],
+        timing: { extractMs: 1.2 },
+      }).success,
+    ).toBe(true);
+    expect(
+      rawMutationBatchSchema.safeParse({
+        kind: "batch",
+        token: "obs_1",
+        seq: 1,
+        rawMutations: 12,
+        meaningfulMutations: 3,
+        ignoredMutations: 9,
+        categories: { added: 2, removed: 0, text: 1, attributes: 0, shadow: 0, lazy: 0 },
+        targetTokens: ["tgt_1"],
+        targetedEligible: true,
+        fallbackReason: null,
+        coalescedMs: 500,
+        observedShadowRoots: 1,
+      }).success,
+    ).toBe(true);
+    expect(
+      rawScrollStepResultSchema.safeParse({
+        target: "nested-container",
+        virtualized: true,
+        moved: true,
+        beforeScrollTop: 0,
+        afterScrollTop: 400,
+        beforeScrollHeight: 2000,
+        afterScrollHeight: 2400,
+        clientHeight: 500,
+        atBottom: false,
+        endOfContent: false,
+        endOfContentSignal: null,
+        busy: false,
+        domGrew: true,
+        settleMs: 120,
+      }).success,
+    ).toBe(true);
   });
 });

@@ -18,6 +18,11 @@ import {
   captureCancelResultSchema,
   captureOutcomeSchema,
   captureRequestSchema,
+  captureUpdateEventSchema,
+  loadMoreOutcomeSchema,
+  loadMoreRequestSchema,
+  observationStateSchema,
+  observeRequestSchema,
 } from "./page-graph.js";
 import {
   browserPreferencesPatchSchema,
@@ -76,6 +81,16 @@ export const ipcContract = {
     request: captureCancelRequestSchema,
     response: resultSchema(captureCancelResultSchema),
   },
+  /** Authorizes or stops isolated-world mutation observation (Phase 6). Development-only until F04. */
+  "capture:observe": {
+    request: observeRequestSchema,
+    response: resultSchema(observationStateSchema),
+  },
+  /** User-initiated bounded infinite-scroll loading (Phase 6). Development-only until F04. */
+  "capture:load-more": {
+    request: loadMoreRequestSchema,
+    response: resultSchema(loadMoreOutcomeSchema),
+  },
 } as const;
 
 export type IpcChannel = keyof typeof ipcContract;
@@ -92,6 +107,7 @@ export const ipcEventContract = {
   "browser:state-changed": browserSnapshotSchema,
   "preferences:changed": browserPreferencesSchema,
   "ui:command": uiCommandEventSchema,
+  "capture:updated": captureUpdateEventSchema,
 } as const;
 export type IpcEventChannel = keyof typeof ipcEventContract;
 export type IpcEventPayload<C extends IpcEventChannel> = z.infer<(typeof ipcEventContract)[C]>;
@@ -138,5 +154,8 @@ export interface MorphBridge {
   capture: {
     page(request: IpcRequest<"capture:page">): Promise<IpcResponse<"capture:page">>;
     cancel(request: IpcRequest<"capture:cancel">): Promise<IpcResponse<"capture:cancel">>;
+    observe(request: IpcRequest<"capture:observe">): Promise<IpcResponse<"capture:observe">>;
+    loadMore(request: IpcRequest<"capture:load-more">): Promise<IpcResponse<"capture:load-more">>;
+    onUpdated(listener: (event: IpcEventPayload<"capture:updated">) => void): () => void;
   };
 }
