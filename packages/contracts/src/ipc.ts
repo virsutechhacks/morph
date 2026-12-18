@@ -13,7 +13,12 @@ import {
   viewBackdropSchema,
 } from "./browser.js";
 import { resultSchema } from "./errors.js";
-import { captureOutcomeSchema, captureRequestSchema } from "./page-graph.js";
+import {
+  captureCancelRequestSchema,
+  captureCancelResultSchema,
+  captureOutcomeSchema,
+  captureRequestSchema,
+} from "./page-graph.js";
 import {
   browserPreferencesPatchSchema,
   browserPreferencesSchema,
@@ -67,6 +72,10 @@ export const ipcContract = {
   },
   /** Captures a tab's page into a Semantic Page Graph (AD-42). Development builds only for now. */
   "capture:page": { request: captureRequestSchema, response: resultSchema(captureOutcomeSchema) },
+  "capture:cancel": {
+    request: captureCancelRequestSchema,
+    response: resultSchema(captureCancelResultSchema),
+  },
 } as const;
 
 export type IpcChannel = keyof typeof ipcContract;
@@ -128,5 +137,6 @@ export interface MorphBridge {
   };
   capture: {
     page(request: IpcRequest<"capture:page">): Promise<IpcResponse<"capture:page">>;
+    cancel(request: IpcRequest<"capture:cancel">): Promise<IpcResponse<"capture:cancel">>;
   };
 }

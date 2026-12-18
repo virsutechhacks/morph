@@ -36,8 +36,8 @@ test("renderer is isolated: no Node globals, only the narrow bridge", async () =
     require: "undefined",
     process: "undefined",
     bridgeKeys: ["api", "app", "browser", "capture", "menu", "preferences", "theme", "ui", "view"],
-    // One typed request; no generic invocation (AD-42).
-    captureKeys: ["page"],
+    // Two typed requests; no generic invocation (AD-42).
+    captureKeys: ["page", "cancel"],
     frozen: true,
   });
 });

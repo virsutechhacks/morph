@@ -52,6 +52,7 @@ const bridge: MorphBridge = {
   },
   capture: {
     page: (request) => invoke("capture:page", request),
+    cancel: (request) => invoke("capture:cancel", request),
   },
 };
 

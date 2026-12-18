@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { join } from "node:path";
+import { tabDocument } from "@morph/browser-core";
 import { CAPTURE_WORLD_ID, CaptureService } from "@morph/capture-engine";
 import {
   type AppInfo,
@@ -219,7 +220,7 @@ function registerIpc(): void {
   handle("menu:favorite", ({ favoriteId }) => done(() => showFavoriteMenu(menuDeps, favoriteId)));
   handle("preferences:get", () => ({ ok: true, value: preferences.browser }));
   handle("preferences:set", (patch) => ({ ok: true, value: preferences.patchBrowser(patch) }));
-  handle("capture:page", async (request) => {
+  const captureAvailable = () => {
     if (app.isPackaged)
       throw new MorphError({
         code: "capture.unavailable",
@@ -227,7 +228,14 @@ function registerIpc(): void {
         source: "desktop",
         retryable: false,
       });
+  };
+  handle("capture:page", async (request) => {
+    captureAvailable();
     return { ok: true as const, value: await capture.capture(request) };
+  });
+  handle("capture:cancel", ({ tabId }) => {
+    captureAvailable();
+    return { ok: true as const, value: { cancelled: capture.cancel(tabId) } };
   });
   nativeTheme.on("updated", () => broadcast("theme:changed", preferences.themeState));
   preferences.onBrowserChanged((prefs) => broadcast("preferences:changed", prefs));
@@ -252,7 +260,8 @@ void app.whenReady().then(() => {
     repository: new JsonBrowserSessionRepository(join(userData, "browser-session.json")),
     preferences: () => preferences.browser,
     onSnapshot: (snapshot) => {
-      capture.prune(new Map(snapshot.tabs.map((tab) => [tab.id, tab.pageInstanceId])));
+      // Closed tabs, crashed renderers and changed documents end their captures in flight.
+      capture.prune(snapshot.tabs.map(tabDocument));
       broadcast("browser:state-changed", snapshot);
     },
   });

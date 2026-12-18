@@ -130,16 +130,9 @@ export class BrowserController {
 
   /** The document a tab shows now, for capture; null for an unknown tab. */
   capturePage(tabId: TabId): CapturePage | null {
-    if (!this.model.hasTab(tabId)) return null;
-    const tab = this.model.tab(tabId);
-    return {
-      tabId,
-      pageInstanceId: tab.pageInstanceId,
-      navigationEpoch: tab.navigationEpoch,
-      url: tab.url ?? "",
-      lifecycle: tab.lifecycle,
-      contents: this.liveContents(tabId),
-    };
+    const document = this.model.document(tabId);
+    if (!document) return null;
+    return { ...document, url: document.url ?? "", contents: this.liveContents(tabId) };
   }
 
   spaces() {
