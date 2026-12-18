@@ -1,61 +1,100 @@
-# Current handoff: browser experience batch complete (F01–F03, F06 partial)
+# Current handoff: Phase 5 complete (secure extraction and Semantic Page Graph)
 
-- **Phase / task:** F01 (design system and shell), F02 (tabs, sidebar, command UI) and F03 (navigation and native canvas) were executed 2026-12-18 under the owner's browser experience implementation batch. The browser-scope parts of F06 were also done. Awaiting architect acceptance. No further task is authorized.
-- **Git:** branch `main`. There are 29 local commits after `824ba3c` (Conventional Commits, no AI attribution). They are **not pushed**, because the batch forbids remote pushes without explicit owner authorization. History has not been rewritten.
-  - Known wart: `d43eaed` deleted `theme-store.ts` one commit before `main.ts` stopped importing it, so that single commit does not build on its own. It was left as is because amending is not authorized.
-- **Decisions recorded:** AD-32 to AD-36 (approved versions, accessible tokens, interim JSON persistence, root AGENTS.md authoritative, no new dependencies / no Gateway credentials). OPEN_ITEMS C4, C7, C8 and C9 are closed.
+- **Phase / task:** P5 was executed 2026-12-18 under the owner's Phase 5 authorization (AD-42). The closure decisions for the browser batch (AD-37 to AD-41) were applied first. Awaiting architect acceptance. No further task is authorized.
+- **Git:** branch `main`. There are 33 local commits after `77f9d0f` (`origin/main` and `virushacks/main`), all Conventional Commits with no AI attribution. They are **not pushed**, because Phase 5 forbids pushing without authorization. History has not been rewritten.
+- **Decisions recorded:** AD-37 to AD-42. OPEN_ITEMS C13, C14, C19, C20 and C21 are closed. C23 to C26 were added.
 
 ## Completed work
 
-- **Browser core.** `packages/browser-core` holds the pure model for spaces, tabs, favorites, recents, the closed-tab stack, navigation-input resolution and lifecycle guards. `apps/desktop` `BrowserController` provides:
-  - WebContentsView per tab in the separate `persist:morph-browsing` session;
-  - only the active view attached;
-  - navigation lifecycle, title, favicon (including ICO), history, failures and crashes;
-  - safe-scheme blocking, popups as tabs (rate-limited), denied permissions and blocked downloads;
-  - native app and context menus, plus a confirm sheet for deleting a space.
-- **Shell UI.** `apps/browser-ui` provides:
-  - sidebar with spaces, favorites, pinned and ordinary tabs, drag and keyboard reorder, rename, and a resizable, collapsible layout that auto-hides when narrow;
-  - toolbar with history controls, reload/stop and the address field. HTTP shows "Not secure"; HTTPS makes no security claim;
-  - canvas with new-tab, failure, certificate-error, crash and restoring states, and a still-frame backdrop under overlays;
-  - command palette, with future Morph features listed as unavailable;
-  - settings (General, Appearance, Search, Sidebar, Privacy, Shortcuts, About).
-- **Persistence (AD-34).** `preferences.json` v2 (migrates from v1) and `browser-session.json` v1 hold metadata only. Restore is lazy: only the active tab loads. Startup can restore all tabs or pinned tabs only.
-- **Tests.**
-  - Deterministic loopback fixtures (`tests/fixtures/server.ts`).
-  - Browser and shell E2E suites.
-  - Opt-in public-site smoke (`pnpm test:smoke`) and screenshot capture (`MORPH_CAPTURE_SCREENSHOTS=1`).
-  - Unit tests for the model, navigation input, persistence and the ICO decoder.
-- **Screenshots:** `docs/design/screenshots/{light,dark}-{browsing,palette,settings,new-tab,certificate-error,sidebar-hidden}.png`.
+- **Browser batch closure.**
+  - Google is the default search engine (AD-37). Preferences v3 store explicit choices only, so existing and explicitly selected engines are kept.
+  - Every E2E launch uses a fresh temporary profile; the packaged test passes `--user-data-dir` (AD-41).
+  - `pnpm run typecheck:e2e` type-checks the test sources and is part of `pnpm run typecheck`.
+- **Contracts** (`packages/contracts`):
+  - `capture.ts`: the raw capture schema and `captureLimits`.
+  - `page-graph.ts`: the graph, blocks, datasets, coverage, timings, the capture request and outcome, ineligibility reasons and the source reference.
+  - `capture.*` error codes.
+  - IPC `capture:page`, the bridge's `capture.page`, and the `toggle-graph-inspector` UI command.
+- **Page graph** (`packages/page-graph`):
+  - Text normalization, secret redaction and instruction-like flagging.
+  - URL verification and deterministic value typing.
+  - Table and record shaping, sections, page classification, evidence ids, diffs between captures and source references.
+- **Capture engine** (`packages/capture-engine`):
+  - The self-contained isolated-world extractor (`extractor.ts`) and the fixed script (`script.ts`, world 1001, 300 ms extractor limit).
+  - URL, network and document eligibility (`eligibility.ts`, `ip.ts`).
+  - `CaptureService`: eligibility, identity, stale rejection, the 500 ms budget, validation, diffs and bounded in-memory retention.
+- **Desktop** (`apps/desktop`):
+  - `NetworkOriginTracker` ties main-frame response facts to the committed document.
+  - `BrowserController.capturePage` exposes tab identity to the service.
+  - The dev-only `capture:page` handler (packaged builds answer `capture.unavailable`) and the dev-only View > Page Graph Inspector menu item (Alt+Cmd+G).
+- **Browser UI:** the development-only inspector panel (`components/dev/graph-inspector.tsx`), docked beside the canvas.
+- **Tests:**
+  - Unit tests for eligibility, address classes, the service (fake host), normalization, values and graph building.
+  - `tests/e2e/capture.spec.ts` (13 tests) over `tests/fixtures/capture-pages.ts`.
+  - Three real-site capture smoke tests in `public-smoke.spec.ts`.
+  - A packaged-build refusal check and a bridge-surface check.
+
+Architecture notes: SYSTEM.md "Page capture implementation notes".
+
+## Real-site results (2026-12-18, macOS arm64, Electron 45.8.1)
+
+Smoke run inside the app (`pnpm run test:smoke`):
+
+| Page                      | Type    | Blocks | Contents                                                     | Extract / total ms |
+| ------------------------- | ------- | -----: | ------------------------------------------------------------ | -----------------: |
+| Wikipedia, Web browser    | article |     51 | 11 headings, 31 paragraphs, 7 lists                          |            37 / 57 |
+| GitHub, electron/electron | data    |     61 | 15 headings, 37 paragraphs, 1 table, 2 code, 2 datasets (10) |            28 / 45 |
+| Hacker News front page    | listing |      4 | 1 dataset of 30 stories, keyed by story id                   |            20 / 32 |
+
+Broader check with the same extractor and service path, in Electron (scratch harness, not committed):
+
+| Page                                   | Type    | Coverage       | Blocks | Contents                                   | Total ms |
+| -------------------------------------- | ------- | -------------- | -----: | ------------------------------------------ | -------: |
+| Wikipedia, countries by population     | mixed   | complete       |     27 | 1 table of 241 rows                        |       86 |
+| GitHub, electron/electron issues       | listing | complete       |      8 | 2 datasets, 28 records                     |        9 |
+| MDN, `<table>` element                 | article | complete       |    230 | 44 headings, 3 tables, 17 code blocks      |       34 |
+| Python docs, `json`                    | article | complete       |    175 | 15 code blocks, 2 tables                   |       24 |
+| BBC News                               | listing | complete       |     20 | 8 datasets, 42 records                     |       13 |
+| W3C WCAG 2.2                           | article | complete       |    714 | 138 headings, 521 paragraphs, 23 datasets  |       45 |
+| react.dev/learn                        | article | complete       |     92 | 19 code blocks                             |       15 |
+| arXiv cs.AI recent                     | article | complete       |     11 | the listing is read as 2 definition lists  |        9 |
+| Lobste.rs                              | —       | withheld       |      — | `noai` robots directive                    |        — |
+| Wikipedia, Unicode characters (49k el) | data    | partial (time) |    667 | 14 tables of 1,613 rows                    |      345 |
+| ECMA-262 (200k elements)               | article | partial (time) |  1,140 | 221 headings, 689 paragraphs               |      347 |
+
+Every capture finished within the 500 ms budget. Pages that need more than 300 ms of extraction stop and report `time` as a partial-coverage reason. Limitations are listed in OPEN_ITEMS C23 to C26.
 
 ## Not implemented, and not to be claimed
 
-- Morph View, Workspace, capture, page graph, context engine, AI orchestration, OpenUI.
-- Private tabs, downloads, permission prompts, find-in-page, printing.
-- Key entry (S05), SQLite persistence, signing.
+- Capture in packaged builds, and any user-facing capture control. Capture is development-only until F04 (C23).
+- Mutation-driven incremental capture, load more and infinite scroll, SQLite persistence, context ranking, AI inference and OpenUI generation.
+- Morph View, Workspace, private tabs, downloads, permission prompts and key entry (S05).
 
 ## Verification
 
 Exact commands, all passing on macOS arm64 on 2026-12-18.
 
-| Command                | Result                                                                                                |
-| ---------------------- | ----------------------------------------------------------------------------------------------------- |
-| `pnpm run package:dir` | Runs `pnpm run build` and packages. Exit 0. 15 CSP script hashes. Unsigned arm64 `MORPH.app`, 270 MB. |
-| `pnpm run typecheck`   | Pass                                                                                                  |
-| `pnpm run lint`        | Biome: 143 files, 0 errors                                                                            |
-| `pnpm test`            | Vitest: 9 files, 106 tests passed                                                                     |
-| `pnpm run test:e2e`    | Playwright Electron: 32 passed (browser 13, shell 11, desktop 7, packaged 1); 7 opt-in skipped        |
-| `pnpm run test:smoke`  | 4 passed (example.com, Wikipedia, DuckDuckGo search, expired.badssl.com certificate failure)          |
-| `pnpm audit --prod`    | No known vulnerabilities                                                                              |
+| Command                | Result                                                                                                                       |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm run build`       | Exit 0. 15 CSP script hashes.                                                                                                |
+| `pnpm run package:dir` | Exit 0. Unsigned arm64 `MORPH.app`, 271 MB.                                                                                  |
+| `pnpm run typecheck`   | Pass, including `typecheck:e2e`                                                                                              |
+| `pnpm run lint`        | Biome: 171 files, 0 errors, 0 warnings                                                                                       |
+| `pnpm test`            | Vitest: 16 files, 209 tests passed                                                                                           |
+| `pnpm run test:e2e`    | Playwright Electron: 45 passed (browser 13, capture 13, shell 11, desktop 7, packaged 1); 10 opt-in skipped                  |
+| `pnpm run test:smoke`  | 7 passed: example.com, Wikipedia browsing, Google search, expired certificate, and capture of Wikipedia, GitHub, Hacker News |
+| `pnpm audit --prod`    | No known vulnerabilities                                                                                                     |
+
+No new dependencies were added. No Gateway or AI request was made.
 
 ## Open items and next action
 
-- **Known issues and open decisions:** OPEN_ITEMS C10–C22. Most important:
-  - C13: default search engine;
-  - C14: the F03 Morph-switch criteria move to F04;
-  - C15–C18: permission prompts, downloads, popups without an opener, private tabs;
-  - C19: still-frame backdrop held in memory.
-- **User actions:** decide whether to push the local commits. `THESYS_API_KEY` remains optional until AI tasks.
-- **Next authorized action:** none. Recommended next batch: extraction (capture engine and Semantic Page Graph) once the architect accepts F01–F03 and decides C14.
+- **Open items:** OPEN_ITEMS C10 to C12, C15 to C18 and C22 to C26. Most relevant next:
+  - C23: the capture surface in packaged builds needs the F04 decision;
+  - C24: coverage limits;
+  - C26: evidence ids are unique per app session, which persistence must extend.
+- **User actions:** decide whether to push the 33 local commits.
+- **Next authorized action:** none. Recommended next: architect acceptance of P5, then F04 (Morph View) or the context and persistence tasks.
 
 ## Future handoff template
 
