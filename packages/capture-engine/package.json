@@ -15,5 +15,10 @@
   ],
   "scripts": {
     "build": "tsc -b"
+  },
+  "dependencies": {
+    "@morph/contracts": "workspace:*",
+    "@morph/page-graph": "workspace:*",
+    "zod": "4.6.7"
   }
 }
