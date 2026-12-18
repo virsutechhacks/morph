@@ -316,7 +316,9 @@ export class CaptureService {
   /** The document must be the one the capture started on, and no newer capture may exist. */
   #assertCurrent(request: CaptureRequest, before: CaptureTarget, revision: number): void {
     const now = this.#ports.target(request.tabId);
-    if (!now) throw fail("browser.unknown_tab", "The tab closed during capture.", false);
+    // However the closing is noticed first (the script failing, or the model's update), a tab that
+    // closes during capture reports one outcome.
+    if (!now) throw fail("capture.cancelled", "The tab closed during capture.", false);
     if (
       now.pageInstanceId !== before.pageInstanceId ||
       now.navigationEpoch !== before.navigationEpoch ||

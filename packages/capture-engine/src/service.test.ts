@@ -350,6 +350,15 @@ describe("CaptureService", () => {
       expect(await work).toBe("capture.cancelled");
     });
 
+    test("a tab closing is cancelled even when its script fails before the model says so", async () => {
+      host.manual = true;
+      const work = code(service.capture({ tabId: TAB_A, pageInstanceId: 7 }));
+      await Promise.resolve();
+      host.targets.delete(TAB_A);
+      host.pending[0]?.reject(new Error("Render frame was disposed"));
+      expect(await work).toBe("capture.cancelled");
+    });
+
     test("a renderer crash ends the capture as failed", async () => {
       host.manual = true;
       const work = code(service.capture({ tabId: TAB_A, pageInstanceId: 7 }));
