@@ -65,5 +65,6 @@ ADR-001 to ADR-008 and AD-01 to AD-25 in LOCK.md, plus the architect-specified b
     - Public pages served over plain http are refused.
     - A document restored from the back/forward cache, or served by a service worker, can lack observed network facts and is then refused as unverified.
     - Record detection is heuristic. Small rows of controls (for example star and fork buttons) can form a small dataset, glue text such as "by" or "|" can stay in record fields, and documentation entries with long signatures can be read as prose rather than records.
+    - Listings marked up as definition lists (term and description pairs) are read as definition lists, not as datasets.
 25. **Graph building location:** graphs are built in Electron main within the 500 ms budget (SYSTEM.md "Page capture implementation notes"). Move it to a worker if later processing makes it heavier.
 26. **Evidence id scope:** evidence ids derive from the page instance, the canonical URL, the semantic address and the content. Page instance ids are unique across tabs but restart with the app, so ids are unique within one app session only. Persisting graphs (not authorized yet) must add a session or snapshot component.
