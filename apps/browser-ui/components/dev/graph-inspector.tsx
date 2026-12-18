@@ -15,7 +15,7 @@ import { useShell } from "../../lib/store";
 
 type CaptureState =
   | { status: "idle" }
-  | { status: "capturing" }
+  | { status: "capturing"; tabId: string }
   | { status: "done"; outcome: CaptureOutcome }
   | { status: "error"; error: MorphErrorPayload };
 
@@ -23,7 +23,8 @@ const KINDS = ["all", "heading", "paragraph", "list", "table", "dataset", "code"
 
 /**
  * Development-only Semantic Page Graph inspector (AD-42). It captures the active tab on request
- * and shows what the graph holds: eligibility, coverage, timings and every block. Graph content is
+ * and shows what the graph holds: eligibility, coverage, timings and every block with its evidence
+ * id, section and source anchor. Values MORPH inferred are labelled as such. Graph content is
  * untrusted website data and is only ever rendered as text.
  */
 export function GraphInspector({ tab }: { tab: TabSnapshot | null }) {
@@ -36,7 +37,7 @@ export function GraphInspector({ tab }: { tab: TabSnapshot | null }) {
   const capture = async () => {
     const bridge = getBridge();
     if (!bridge || !tab) return;
-    setState({ status: "capturing" });
+    setState({ status: "capturing", tabId: tab.id });
     setSelected(null);
     const result = await bridge.capture.page({ tabId: tab.id, pageInstanceId: tab.pageInstanceId });
     setState(
@@ -49,7 +50,12 @@ export function GraphInspector({ tab }: { tab: TabSnapshot | null }) {
   const graph =
     state.status === "done" && state.outcome.status === "captured" ? state.outcome.graph : null;
   const stale =
-    graph !== null && tab !== null && graph.source.pageInstanceId !== tab.pageInstanceId;
+    graph !== null &&
+    tab !== null &&
+    (graph.source.tabId !== tab.id || graph.source.pageInstanceId !== tab.pageInstanceId);
+  const cancel = () => {
+    if (state.status === "capturing") void getBridge()?.capture.cancel({ tabId: state.tabId });
+  };
 
   return (
     <aside
@@ -71,6 +77,11 @@ export function GraphInspector({ tab }: { tab: TabSnapshot | null }) {
         >
           {state.status === "capturing" ? "Capturing…" : "Capture page"}
         </Button>
+        {state.status === "capturing" ? (
+          <Button data-testid="graph-cancel" size="sm" variant="ghost" onClick={cancel}>
+            Cancel
+          </Button>
+        ) : null}
         <span data-testid="graph-status" className="truncate text-text-secondary-chrome">
           {statusLine(state, tab, stale)}
         </span>
@@ -121,8 +132,8 @@ function statusLine(state: CaptureState, tab: TabSnapshot | null, stale: boolean
   if (state.status === "done" && state.outcome.status === "captured") {
     const { graph } = state.outcome;
     return stale
-      ? "Stale: the tab shows another page"
-      : `${graph.pageType} · ${graph.coverage.status} · ${Math.round(graph.timings.totalMs)} ms`;
+      ? "Stale: the active tab shows another page"
+      : `${graph.pageType} (inferred) · ${graph.coverage.status} · ${Math.round(graph.timings.totalMs)} ms`;
   }
   return tab.lifecycle === "ready" ? "Ready" : `Page is ${tab.lifecycle}`;
 }
@@ -255,7 +266,12 @@ function GraphView({
                 )}
               >
                 <span className="mr-1 font-mono text-text-secondary-chrome">{b.kind}</span>
+                {b.duplicateOf ? <Flag>duplicate</Flag> : null}
+                {b.instructionLike ? <Flag>instruction-like</Flag> : null}
                 <span className="break-words">{preview(b).slice(0, 120)}</span>
+                <span className="block font-mono text-[10px] text-text-secondary-chrome">
+                  {b.id}
+                </span>
               </button>
             </li>
           ))}
@@ -263,6 +279,7 @@ function GraphView({
       </Section>
       {block ? (
         <Section title="Block">
+          <Provenance graph={graph} block={block} onSelect={onSelect} />
           {block.kind === "dataset" ? <DatasetPreview block={block} /> : null}
           <pre
             data-testid="graph-block-detail"
@@ -288,7 +305,13 @@ function DatasetPreview({ block }: { block: Extract<GraphBlock, { kind: "dataset
                 key={field.key}
                 className="border-border border-b px-1 text-left font-normal text-text-secondary-chrome"
               >
-                {field.label} <span className="opacity-60">{field.type}</span>
+                {field.label}
+                {field.labelSource !== "markup" ? (
+                  <span className="opacity-60"> ({field.labelSource})</span>
+                ) : null}{" "}
+                <span className="opacity-60" title="Inferred from the values">
+                  {field.type}
+                </span>
               </th>
             ))}
           </tr>
@@ -307,6 +330,58 @@ function DatasetPreview({ block }: { block: Extract<GraphBlock, { kind: "dataset
       </table>
     </div>
   );
+}
+
+/** Where a block sits and how to find it again on the page. */
+function Provenance({
+  graph,
+  block,
+  onSelect,
+}: {
+  graph: PageGraph;
+  block: GraphBlock;
+  onSelect: (id: string) => void;
+}) {
+  const sections = new Map(graph.sections.map((section) => [section.id, section]));
+  const chain: string[] = [];
+  for (let id = block.sectionId; id; id = sections.get(id)?.parentId ?? null)
+    chain.unshift(sections.get(id)?.title ?? id);
+  const locator = block.anchor.fragment
+    ? `${graph.source.url.split("#")[0]}#${block.anchor.fragment}`
+    : graph.source.url;
+  return (
+    <div data-testid="graph-provenance" className="mb-2">
+      <Facts
+        facts={[
+          ["Evidence id", block.id],
+          ["Kind", block.kind],
+          ["Order", block.order],
+          ["Region", block.region],
+          ["Section", chain.length > 0 ? chain.join(" › ") : "(none)"],
+          ["Address", block.address],
+          ["Content hash", block.contentHash],
+          ["Locator", locator],
+          ["Quote", block.anchor.quote],
+          ["Capture", `${graph.captureId} · revision ${graph.source.captureRevision}`],
+          ["Instruction-like", block.instructionLike ? "yes (inferred)" : "no"],
+          ["Redacted secrets", block.redactedSecrets],
+        ]}
+      />
+      {block.duplicateOf ? (
+        <button
+          type="button"
+          className="morph-focusable mt-1 text-left underline"
+          onClick={() => block.duplicateOf && onSelect(block.duplicateOf)}
+        >
+          Duplicate of {block.duplicateOf} (inferred)
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+function Flag({ children }: { children: React.ReactNode }) {
+  return <span className="mr-1 rounded-control bg-hover px-1 text-[10px]">{children}</span>;
 }
 
 function preview(block: GraphBlock): string {
