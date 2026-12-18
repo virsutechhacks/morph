@@ -35,13 +35,20 @@ export interface ShapedRecord {
 }
 
 export interface ShapedDataset {
-  fields: { key: string; label: string; role: Role; type: ValueType }[];
+  fields: {
+    key: string;
+    label: string;
+    labelSource: "markup" | "class-name" | "generated";
+    role: Role;
+    type: ValueType;
+  }[];
   records: ShapedRecord[];
 }
 
 interface Merged {
   role: Role;
   label: string | null;
+  labelSource: RawField["labelSource"];
   text: string;
   url: string | null;
   datetime: string | null;
@@ -90,6 +97,7 @@ export function shapeDataset(
       fields.set(field.path, {
         role: field.role,
         label: field.label,
+        labelSource: field.labelSource,
         text,
         url: link?.url ?? null,
         datetime: field.datetime,
@@ -121,10 +129,16 @@ export function shapeDataset(
   const fields = kept.map((path) => {
     const sample = merged.find((fields) => fields.has(path))?.get(path);
     const role = sample?.role ?? "text";
-    const base = humanLabel(sample?.label ?? "") || ROLE_NAMES[role];
+    const named = humanLabel(sample?.label ?? "");
+    const base = named || ROLE_NAMES[role];
+    const labelSource = !named
+      ? ("generated" as const)
+      : sample?.labelSource === "class"
+        ? ("class-name" as const)
+        : ("markup" as const);
     const n = (used.get(base) ?? 0) + 1;
     used.set(base, n);
-    return { key: path, label: n === 1 ? base : `${base} ${n}`, role };
+    return { key: path, label: n === 1 ? base : `${base} ${n}`, labelSource, role };
   });
 
   const shaped = merged

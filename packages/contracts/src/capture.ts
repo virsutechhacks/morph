@@ -160,6 +160,8 @@ export const rawRecordFieldSchema = z.object({
   path: z.string().max(256),
   role: z.enum(["text", "link", "heading", "time", "image"]),
   label: z.string().max(80).nullable(),
+  /** Where the label came from: semantic markup the page declares, or a class name. */
+  labelSource: z.enum(["itemprop", "aria-label", "class"]).nullable(),
   text: z.string().max(captureLimits.maxCellText),
   href: z.string().max(captureLimits.maxUrl).nullable(),
   datetime: z.string().max(64).nullable(),

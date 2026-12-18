@@ -392,10 +392,12 @@ describe("datasets", () => {
     text: string,
     href: string | null = null,
     label: string | null = null,
+    labelSource: "itemprop" | "aria-label" | "class" = "class",
   ) => ({
     path,
     role,
     label,
+    labelSource: label ? labelSource : null,
     text,
     href,
     datetime: role === "time" ? "2026-12-01T00:00:00Z" : null,
@@ -424,6 +426,39 @@ describe("datasets", () => {
       ...(points ? [field("1:span.score", "text", points, null, "score")] : []),
       field("1:span.age/a", "time", "3 hours ago", "https://news.example/item?id=1"),
     ],
+  });
+
+  test("labels say whether the page declared them, a class implied them or MORPH named them", () => {
+    const product = (key: string, name: string, price: string) => ({
+      key,
+      fields: [
+        field("0:h3", "heading", name, null, "name", "itemprop"),
+        field("1:span.price", "text", price, null, "price"),
+        field("2:span", "text", "In stock"),
+      ],
+    });
+    const graph = validate(
+      build(
+        raw([
+          records([
+            product("p1", "Notebook", "$12.50"),
+            product("p2", "Pen", "$34.00"),
+            product("p3", "Folder", "$18.25"),
+          ]),
+        ]),
+      ),
+    );
+    const dataset = graph.blocks[0] as Extract<GraphBlock, { kind: "dataset" }>;
+    expect(dataset.fields.map((f) => [f.label, f.labelSource, f.type])).toEqual([
+      ["Name", "markup", "text"],
+      ["Price", "class-name", "currency"],
+      ["Text", "generated", "text"],
+    ]);
+    // The displayed text is the page's; the typed value beside it is inferred.
+    expect(dataset.records[1]?.values[1]).toMatchObject({
+      text: "$34.00",
+      value: { type: "currency", number: 34 },
+    });
   });
 
   test("fields align across records with absent values, labels and types", () => {
@@ -607,6 +642,7 @@ describe("source references", () => {
                 path: "a",
                 role: "link",
                 label: null,
+                labelSource: null,
                 text: "First",
                 href: "https://t.example/1",
                 datetime: null,
@@ -620,6 +656,7 @@ describe("source references", () => {
                 path: "a",
                 role: "link",
                 label: null,
+                labelSource: null,
                 text: "Second",
                 href: "https://t.example/2",
                 datetime: null,

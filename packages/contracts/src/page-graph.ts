@@ -6,6 +6,12 @@ import { captureLimitSchema, captureLimits, captureRegionSchema } from "./captur
  * Semantic Page Graph contract (SYSTEM.md "Semantic Page Graph algorithm", BOUNDARIES.md
  * "Content block & dataset" and "Source reference"). All text is untrusted website data: it is
  * never interpreted as instructions, markup or code.
+ *
+ * Provenance: text, links, image references, captions, table headers and page metadata are what
+ * the page provides, normalized but never invented. MORPH's own inferences are kept apart and
+ * named as such: the page type, value typing (beside the displayed text), column and field types,
+ * generated field labels (`labelSource`), duplicate links and instruction-like flags. Missing
+ * information stays missing (null), never filled in.
  */
 
 /** Evidence unit (block, table row or record) of one page instance. Stable while content is. */
@@ -19,6 +25,8 @@ export type CaptureId = z.infer<typeof captureIdSchema>;
 export const contentHashSchema = z.string().regex(/^[0-9a-f]{16}$/);
 
 const count = z.number().int().nonnegative();
+/** An http(s) URL whose authority has no user information (`user:password@`). */
+const withoutCredentials = (value: string) => /^https?:\/\/[^/?#@\\]+(?:[/?#]|$)/i.test(value);
 const blockText = z.string().max(captureLimits.maxBlockText);
 const cellText = z.string().max(captureLimits.maxCellText);
 const webUrl = z
@@ -46,7 +54,10 @@ export const valueTypeSchema = z.enum([
 ]);
 export type ValueType = z.infer<typeof valueTypeSchema>;
 
-/** Deterministic typing of a displayed value. The displayed text is always kept beside it. */
+/**
+ * MORPH's deterministic typing of a displayed value: an inference, so the page's displayed text
+ * is always kept beside it.
+ */
 export const typedValueSchema = z.object({
   type: valueTypeSchema,
   number: z.number().finite().nullable(),
@@ -91,7 +102,7 @@ const blockBase = {
   address: z.string().max(1024),
   contentHash: contentHashSchema,
   anchor: sourceAnchorSchema,
-  /** An earlier block with identical kind and content (repeated boilerplate). */
+  /** Inferred: an earlier block with identical kind and content (repeated boilerplate). */
   duplicateOf: evidenceIdSchema.nullable(),
   /** Text that reads like instructions to an AI. Kept as data and flagged, never followed. */
   instructionLike: z.boolean(),
@@ -157,7 +168,9 @@ export const tableBlockSchema = z.object({
     .array(
       z.object({
         index: count,
+        /** The page's header text for the column, if any. */
         label: cellText.nullable(),
+        /** Inferred from the column's displayed values. */
         type: valueTypeSchema,
       }),
     )
@@ -211,7 +224,14 @@ export const datasetBlockSchema = z.object({
       z.object({
         key: z.string().max(256),
         label: z.string().max(80),
+        /**
+         * Provenance of the label: `markup` is declared by the page (itemprop, aria-label);
+         * `class-name` is inferred from a class name the page uses; `generated` is MORPH's own
+         * name from the field's role and position, and is not page data.
+         */
+        labelSource: z.enum(["markup", "class-name", "generated"]),
         role: z.enum(["text", "link", "heading", "time", "image"]),
+        /** Inferred from the displayed values; each value keeps the page's text beside it. */
         type: valueTypeSchema,
       }),
     )
@@ -266,8 +286,11 @@ export const captureSourceSchema = z.object({
   navigationEpoch: count,
   captureRevision: z.number().int().positive(),
   capturedAt: z.iso.datetime(),
-  /** The actual document URL, unchanged. */
-  url: z.string().max(8192),
+  /**
+   * The actual document URL. Capture admits only URLs without credentials or sensitive parameters
+   * (eligibility), and the schema refuses any URL carrying credentials as a second guard.
+   */
+  url: z.string().max(8192).refine(withoutCredentials, "A source URL never carries credentials"),
   /** Normalized identity for deduplication only; never used for navigation. */
   canonicalUrl: z.string().max(8192),
   title: z.string().max(2000),
@@ -342,7 +365,9 @@ export const pageGraphSchema = z.object({
   captureId: captureIdSchema,
   trust: z.literal("untrusted-web-content"),
   source: captureSourceSchema,
+  /** Inferred from the composition of the blocks; MORPH's classification, not page data. */
   pageType: pageTypeSchema,
+  /** As the page declares them in its metadata, or null. */
   meta: z.object({
     description: z.string().max(2000).nullable(),
     type: z.string().max(2000).nullable(),

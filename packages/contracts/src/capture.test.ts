@@ -1,6 +1,11 @@
 import { describe, expect, test } from "vitest";
 import { captureLimits, rawCaptureSchema } from "./capture.js";
-import { captureOutcomeSchema, evidenceIdSchema, graphLinkSchema } from "./page-graph.js";
+import {
+  captureOutcomeSchema,
+  captureSourceSchema,
+  evidenceIdSchema,
+  graphLinkSchema,
+} from "./page-graph.js";
 
 const raw = () => ({
   version: 1,
@@ -74,6 +79,25 @@ describe("page graph contract", () => {
       graphLinkSchema.safeParse({ text: "x", url: "javascript:alert(1)", relation: "external" })
         .success,
     ).toBe(false);
+  });
+
+  test("a graph's source URL can never carry credentials", () => {
+    const source = {
+      tabId: "tab_abcdef12",
+      pageInstanceId: 3,
+      navigationEpoch: 1,
+      captureRevision: 1,
+      capturedAt: "2026-12-18T10:00:00.000Z",
+      url: "https://example.com/page",
+      canonicalUrl: "https://example.com/page",
+      title: "Page",
+      lang: null,
+      siteName: null,
+      httpStatus: 200,
+    };
+    expect(captureSourceSchema.safeParse(source).success).toBe(true);
+    for (const url of ["https://user:secret@example.com/page", "https://user@example.com/", "x"])
+      expect(captureSourceSchema.safeParse({ ...source, url }).success, url).toBe(false);
   });
 
   test("an ineligible outcome must name at least one reason", () => {

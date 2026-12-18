@@ -837,7 +837,12 @@ export function extractPage(options: ExtractorOptions): string {
     let rootText = 0;
     let total = 0;
     let structured = 0;
-    const field = (path: string, kind: Field["role"], label: string | null) => {
+    const field = (
+      path: string,
+      kind: Field["role"],
+      label: string | null,
+      labelSource: Field["labelSource"],
+    ) => {
       const existing = fields.get(path);
       if (existing) return existing;
       // Candidates include empty containers, pruned below; past this bound, text joins the
@@ -847,6 +852,7 @@ export function extractPage(options: ExtractorOptions): string {
         path: clip(path, 256),
         role: kind,
         label: label ? clip(label, 80) : null,
+        labelSource: label ? labelSource : null,
         text: "",
         href: null,
         datetime: null,
@@ -922,16 +928,22 @@ export function extractPage(options: ExtractorOptions): string {
           return `${path}/${base}${n ? `:${n}` : ""}`;
         };
         const named = meaningfulClass(el);
+        const itemprop = el.getAttribute("itemprop");
         const ariaLabel = el.getAttribute("aria-label");
-        const label =
-          el.getAttribute("itemprop") ??
-          (ariaLabel && ariaLabel.length <= 40 ? ariaLabel : null) ??
-          labelClass(el);
+        const shortAria = ariaLabel && ariaLabel.length <= 40 ? ariaLabel : null;
+        const label = itemprop ?? shortAria ?? labelClass(el);
+        const labelSource: Field["labelSource"] =
+          itemprop !== null ? "itemprop" : shortAria !== null ? "aria-label" : "class";
         if (tag === "img") {
           const alt = el.getAttribute("alt");
           const rect = el.getBoundingClientRect();
           if (!alt?.trim() || rect.width < 32 || rect.height < 32 || state.quiet) continue;
-          const entry = field(segmentOf(`img${named ? `.${named}` : ""}`), "image", label);
+          const entry = field(
+            segmentOf(`img${named ? `.${named}` : ""}`),
+            "image",
+            label,
+            labelSource,
+          );
           structured += 1;
           if (entry) {
             append(entry, alt, false);
@@ -960,7 +972,12 @@ export function extractPage(options: ExtractorOptions): string {
             : heading
               ? "heading"
               : "text";
-        const entry = field(segmentOf(`${tag}${named ? `.${named}` : ""}`), kind, label);
+        const entry = field(
+          segmentOf(`${tag}${named ? `.${named}` : ""}`),
+          kind,
+          label,
+          labelSource,
+        );
         const target = href ?? (heading ? link : null);
         // A heading inside a link that wraps the record is that record's link.
         if (entry && target && target.length <= L.maxUrl) entry.href ??= target;
@@ -981,7 +998,7 @@ export function extractPage(options: ExtractorOptions): string {
       if (state.hidden) return;
       const prefix = String(index);
       const href = hrefOf(unit);
-      const root = field(prefix, href ? "link" : "text", null);
+      const root = field(prefix, href ? "link" : "text", null, null);
       if (root && href && href.length <= L.maxUrl) root.href = href;
       walk(unit, prefix, root, true, ctx.quiet || state.quiet, 0, href, "open");
     });
