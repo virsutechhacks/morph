@@ -19,4 +19,5 @@ export {
   CaptureService,
   type CaptureServiceOptions,
   type CaptureTarget,
+  type LiveDocument,
 } from "./service.js";

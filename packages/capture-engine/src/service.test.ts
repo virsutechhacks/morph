@@ -323,6 +323,82 @@ describe("CaptureService", () => {
     expect(first.graph.blocks[1]?.id).not.toBe(second.graph.blocks[1]?.id);
   });
 
+  describe("cancellation and lifecycle", () => {
+    const documents = () =>
+      [...host.targets.values()].map(({ url: _url, ...document }) => document);
+
+    test("an explicit cancel ends the capture at once and discards its late result", async () => {
+      host.manual = true;
+      const work = code(service.capture({ tabId: TAB_A, pageInstanceId: 7 }));
+      await Promise.resolve();
+      expect(service.cancel(TAB_A)).toBe(true);
+      expect(await work).toBe("capture.cancelled");
+      host.pending[0]?.resolve(JSON.stringify(raw()));
+      await Promise.resolve();
+      expect(service.latest(TAB_A, 7)).toBeNull();
+      expect(service.cancel(TAB_A)).toBe(false);
+    });
+
+    test("closing the tab cancels its capture", async () => {
+      host.manual = true;
+      const work = code(service.capture({ tabId: TAB_A, pageInstanceId: 7 }));
+      await Promise.resolve();
+      host.targets.delete(TAB_A);
+      service.prune(documents());
+      // The script's promise failing as the page goes away does not change the reason.
+      host.pending[0]?.reject(new Error("Render frame was disposed"));
+      expect(await work).toBe("capture.cancelled");
+    });
+
+    test("a renderer crash ends the capture as failed", async () => {
+      host.manual = true;
+      const work = code(service.capture({ tabId: TAB_A, pageInstanceId: 7 }));
+      await Promise.resolve();
+      host.targets.set(TAB_A, { ...(host.target(TAB_A) as CaptureTarget), lifecycle: "crashed" });
+      service.prune(documents());
+      expect(await work).toBe("capture.failed");
+    });
+
+    test("a committed navigation or route change ends the capture as stale", async () => {
+      host.manual = true;
+      const work = code(service.capture({ tabId: TAB_A, pageInstanceId: 7 }));
+      await Promise.resolve();
+      service.prune(documents());
+      host.targets.set(TAB_A, {
+        ...(host.target(TAB_A) as CaptureTarget),
+        navigationEpoch: 2,
+        url: "https://example.com/articles/engines",
+      });
+      service.prune(documents());
+      expect(await work).toBe("capture.stale");
+    });
+
+    test("a newer capture rejects the older one without waiting for its script", async () => {
+      host.manual = true;
+      const first = code(service.capture({ tabId: TAB_A, pageInstanceId: 7 }));
+      const second = code(service.capture({ tabId: TAB_A, pageInstanceId: 7 }));
+      // The first script has not answered, yet the first capture is already over.
+      expect(await first).toBe("capture.stale");
+      host.pending[1]?.resolve(JSON.stringify(raw()));
+      expect(await second).toBe("resolved");
+    });
+
+    test("cancelling one tab never touches another tab's capture", async () => {
+      host.open(TAB_B, 9, "https://example.com/other");
+      host.result = (tab) =>
+        JSON.stringify(raw({ url: tab === TAB_B ? "https://example.com/other" : URL_ }));
+      host.manual = true;
+      const a = code(service.capture({ tabId: TAB_A, pageInstanceId: 7 }));
+      const b = service.capture({ tabId: TAB_B, pageInstanceId: 9 });
+      await Promise.resolve();
+      service.cancel(TAB_A);
+      host.pending[1]?.resolve(host.result(TAB_B));
+      expect(await a).toBe("capture.cancelled");
+      const outcome = await b;
+      expect(outcome.status === "captured" && outcome.graph.source.tabId).toBe(TAB_B);
+    });
+  });
+
   test("graphs are released with their tab and bounded in number", async () => {
     await service.capture({ tabId: TAB_A, pageInstanceId: 7 });
     service.release(TAB_A);

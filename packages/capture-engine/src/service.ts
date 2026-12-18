@@ -34,6 +34,20 @@ export interface CaptureTarget {
   lifecycle: TabLifecycle;
 }
 
+/** A tab's current document as the browser model reports it, for cancelling captures. */
+export type LiveDocument = Pick<
+  CaptureTarget,
+  "tabId" | "pageInstanceId" | "navigationEpoch" | "lifecycle"
+>;
+
+interface InFlight {
+  revision: number;
+  target: CaptureTarget;
+  /** Why the capture was stopped, once it was. */
+  reason: MorphError | null;
+  abort(reason: MorphError): void;
+}
+
 /** What the capture service needs from the browser host. Electron implements it in main. */
 export interface CapturePorts {
   target(tabId: TabId): CaptureTarget | null;
@@ -70,12 +84,18 @@ const withoutFragment = (value: string) => {
  * (AD-42). Every capture is attributed to the tab, page instance, navigation epoch and a per-tab
  * revision; a result whose document changed while it ran, or that a newer capture of the same tab
  * superseded, is rejected as stale. Graphs live in memory only.
+ *
+ * A capture in flight ends as soon as it can no longer succeed: when it is cancelled, superseded,
+ * its tab closes or crashes, or its document changes. The extractor already running in the page
+ * cannot be interrupted (it is synchronous and stops itself within its own time limit); its late
+ * result is discarded.
  */
 export class CaptureService {
   readonly #ports: CapturePorts;
   readonly #options: Required<CaptureServiceOptions>;
   readonly #revisions = new Map<TabId, number>();
   readonly #graphs = new Map<TabId, PageGraph>();
+  readonly #inFlight = new Map<TabId, InFlight>();
 
   constructor(ports: CapturePorts, options: CaptureServiceOptions) {
     this.#ports = ports;
@@ -97,20 +117,42 @@ export class CaptureService {
     this.#graphs.delete(tabId);
   }
 
-  /** Releases a tab entirely when it closes. */
+  /** Releases a tab entirely when it closes, ending its capture in flight. */
   release(tabId: TabId): void {
+    this.#abort(tabId, fail("capture.cancelled", "The tab closed during capture.", false));
     this.#graphs.delete(tabId);
     this.#revisions.delete(tabId);
   }
 
+  /** Cancels the tab's capture in flight. Returns whether there was one. */
+  cancel(tabId: TabId): boolean {
+    return this.#abort(tabId, fail("capture.cancelled", "The capture was cancelled.", false));
+  }
+
   /**
-   * Keeps only what belongs to open tabs' current documents: graphs of closed tabs or of
-   * documents a tab has since left are released.
+   * Follows the browser model's documents. Closed tabs are released; a capture in flight ends
+   * when its tab's renderer crashed or its document changed; graphs of documents a tab has
+   * since left are dropped.
    */
-  prune(live: ReadonlyMap<TabId, number>): void {
-    for (const tabId of [...this.#revisions.keys()]) if (!live.has(tabId)) this.release(tabId);
+  prune(documents: Iterable<LiveDocument>): void {
+    const live = new Map<TabId, LiveDocument>();
+    for (const document of documents) live.set(document.tabId, document);
+    for (const tabId of new Set([...this.#revisions.keys(), ...this.#inFlight.keys()]))
+      if (!live.has(tabId)) this.release(tabId);
+    for (const [tabId, flight] of [...this.#inFlight]) {
+      const now = live.get(tabId);
+      if (!now) continue;
+      if (now.lifecycle === "crashed")
+        this.#abort(tabId, fail("capture.failed", "The page stopped responding during capture."));
+      else if (
+        now.pageInstanceId !== flight.target.pageInstanceId ||
+        now.navigationEpoch !== flight.target.navigationEpoch
+      )
+        this.#abort(tabId, fail("capture.stale", "The page changed while it was being read."));
+    }
     for (const [tabId, graph] of [...this.#graphs])
-      if (live.get(tabId) !== graph.source.pageInstanceId) this.#graphs.delete(tabId);
+      if (live.get(tabId)?.pageInstanceId !== graph.source.pageInstanceId)
+        this.#graphs.delete(tabId);
   }
 
   async capture(input: CaptureRequest): Promise<CaptureOutcome> {
@@ -136,19 +178,69 @@ export class CaptureService {
 
     const revision = (this.#revisions.get(request.tabId) ?? 0) + 1;
     this.#revisions.set(request.tabId, revision);
+    // A newer capture of the same tab supersedes the one in flight.
+    this.#abort(
+      request.tabId,
+      fail("capture.stale", "A newer capture of this tab superseded this one."),
+    );
+    let stop!: (reason: MorphError) => void;
+    const stopped = new Promise<never>((_resolve, reject) => {
+      stop = reject;
+    });
+    stopped.catch(() => {});
+    const flight: InFlight = {
+      revision,
+      target,
+      reason: null,
+      abort: (reason) => {
+        flight.reason ??= reason;
+        stop(reason);
+      },
+    };
+    this.#inFlight.set(request.tabId, flight);
+    try {
+      return await this.#run(
+        request,
+        target,
+        network,
+        revision,
+        flight,
+        stopped,
+        started,
+        deadline,
+      );
+    } finally {
+      if (this.#inFlight.get(request.tabId) === flight) this.#inFlight.delete(request.tabId);
+    }
+  }
 
+  async #run(
+    request: CaptureRequest,
+    target: CaptureTarget,
+    network: NetworkFacts | null,
+    revision: number,
+    flight: InFlight,
+    stopped: Promise<never>,
+    started: number,
+    deadline: number,
+  ): Promise<CaptureOutcome> {
+    const ports = this.#ports;
+    const budget = this.#options.budgetMs;
     let result: unknown;
     const runStarted = ports.now();
     try {
       result = await this.#withDeadline(
-        ports.run(request.tabId, captureScript()),
+        Promise.race([ports.run(request.tabId, captureScript()), stopped]),
         deadline - VALIDATION_RESERVE_MS,
       );
     } catch (error) {
+      // Why the capture was stopped outranks how the script's promise happened to end.
+      if (flight.reason) throw flight.reason;
       if (error instanceof MorphError) throw error;
       this.#assertCurrent(request, target, revision);
       throw fail("capture.failed", "The page could not be read.", true);
     }
+    if (flight.reason) throw flight.reason;
     const scriptMs = ports.now() - runStarted;
     const capturedAt = ports.clock().toISOString();
     this.#assertCurrent(request, target, revision);
@@ -201,6 +293,14 @@ export class CaptureService {
     const changes: GraphChanges | null = previous ? diffGraphs(previous, graph) : null;
     this.#retain(request.tabId, graph);
     return { status: "captured", graph, changes };
+  }
+
+  #abort(tabId: TabId, reason: MorphError): boolean {
+    const flight = this.#inFlight.get(tabId);
+    if (!flight) return false;
+    this.#inFlight.delete(tabId);
+    flight.abort(reason);
+    return true;
   }
 
   #ineligible(request: CaptureRequest, reasons: IneligibleReason[]): CaptureOutcome {
