@@ -27,6 +27,7 @@ import {
   dialog,
   type Rectangle,
   type Session,
+  type WebContents,
   WebContentsView,
 } from "electron";
 import { loadFavicon } from "./favicon.js";
@@ -41,6 +42,17 @@ const ERR_ABORTED = -3;
 const fail = (code: MorphErrorCode, message: string): never => {
   throw new MorphError({ code, message, source: "desktop", retryable: false });
 };
+
+/** A tab's current document as capture sees it (AD-42). */
+export interface CapturePage {
+  tabId: TabId;
+  pageInstanceId: number;
+  navigationEpoch: number;
+  url: string;
+  lifecycle: TabSnapshot["lifecycle"];
+  /** The tab's live web contents; null when the tab is unloaded or its renderer is gone. */
+  contents: WebContents | null;
+}
 
 export interface ControllerDeps {
   session: Session;
@@ -114,6 +126,20 @@ export class BrowserController {
     const snapshot = this.model.snapshot().tabs.find((tab) => tab.id === tabId);
     if (!snapshot) return fail("browser.unknown_tab", "Unknown tab");
     return snapshot;
+  }
+
+  /** The document a tab shows now, for capture; null for an unknown tab. */
+  capturePage(tabId: TabId): CapturePage | null {
+    if (!this.model.hasTab(tabId)) return null;
+    const tab = this.model.tab(tabId);
+    return {
+      tabId,
+      pageInstanceId: tab.pageInstanceId,
+      navigationEpoch: tab.navigationEpoch,
+      url: tab.url ?? "",
+      lifecycle: tab.lifecycle,
+      contents: this.liveContents(tabId),
+    };
   }
 
   spaces() {

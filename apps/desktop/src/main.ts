@@ -1,5 +1,13 @@
+import { randomBytes } from "node:crypto";
 import { join } from "node:path";
-import { type AppInfo, appInfoSchema, type UiCommandEvent } from "@morph/contracts";
+import { CAPTURE_WORLD_ID, CaptureService } from "@morph/capture-engine";
+import {
+  type AppInfo,
+  appInfoSchema,
+  MorphError,
+  type TabId,
+  type UiCommandEvent,
+} from "@morph/contracts";
 import { app, BrowserWindow, nativeTheme, session } from "electron";
 import { ApiSupervisor } from "./api-supervisor.js";
 import { configureBrowsingSession } from "./browser/browsing-session.js";
@@ -12,6 +20,7 @@ import {
   showTabMenu,
 } from "./browser/menus.js";
 import { JsonBrowserSessionRepository } from "./browser/session-store.js";
+import { NetworkOriginTracker } from "./capture/network-origin.js";
 import { broadcast, handle, trustWebContents, untrustWebContents } from "./ipc.js";
 import { isTrustedUrl } from "./ipc-security.js";
 import { APP_ORIGIN, devServerUrl, preloadPath, uiRoot } from "./paths.js";
@@ -35,6 +44,8 @@ let mainWindow: BrowserWindow | null = null;
 let controller: BrowserController;
 let preferences: PreferencesService;
 let browsingContents: Electron.Session;
+let networkOrigins: NetworkOriginTracker | null = null;
+let capture: CaptureService;
 
 function hardenTrustedSession(): void {
   // The trusted UI needs no web permissions.
@@ -64,7 +75,11 @@ function hardenTrustedSession(): void {
 app.on("web-contents-created", (_event, contents) => {
   contents.on("will-attach-webview", (event) => event.preventDefault());
   // Website views get their own navigation and window policy from the BrowserController.
-  if (contents.session === browsingContents) return;
+  if (contents.session === browsingContents) {
+    const id = contents.id;
+    contents.once("destroyed", () => networkOrigins?.release(id));
+    return;
+  }
   // Trusted shell: never opens windows and never leaves the app origin.
   contents.setWindowOpenHandler(() => ({ action: "deny" }));
   contents.on("will-navigate", (event, url) => {
@@ -138,6 +153,42 @@ const done = async (task: () => unknown) => {
   return { ok: true as const, value: null };
 };
 
+/**
+ * Page capture (AD-42). The capture IPC is enabled in development builds only until the Morph
+ * surfaces that consume graphs are authorized (F04). Loopback fixtures are capturable only when a
+ * development or test run opts in, never in a packaged build.
+ */
+function createCaptureService(): CaptureService {
+  const page = (tabId: TabId) => controller.capturePage(tabId);
+  return new CaptureService(
+    {
+      target: (tabId) => {
+        const current = page(tabId);
+        if (!current) return null;
+        const { contents, ...target } = current;
+        return contents ? target : { ...target, lifecycle: "unloaded" };
+      },
+      network: (tabId, url) => {
+        const contents = page(tabId)?.contents;
+        return contents && networkOrigins ? networkOrigins.facts(contents.id, url) : null;
+      },
+      run: (tabId, script) => {
+        const contents = page(tabId)?.contents;
+        if (!contents) return Promise.reject(new Error("The tab has no live page"));
+        return contents.executeJavaScriptInIsolatedWorld(
+          CAPTURE_WORLD_ID,
+          [{ code: script }],
+          false,
+        );
+      },
+      now: () => performance.now(),
+      clock: () => new Date(),
+      randomId: () => randomBytes(16).toString("hex"),
+    },
+    { allowLoopback: !app.isPackaged && process.env.MORPH_CAPTURE_ALLOW_LOOPBACK === "1" },
+  );
+}
+
 function registerIpc(): void {
   handle("app:get-info", () => {
     const info: AppInfo = appInfoSchema.parse({
@@ -169,6 +220,16 @@ function registerIpc(): void {
   handle("menu:favorite", ({ favoriteId }) => done(() => showFavoriteMenu(menuDeps, favoriteId)));
   handle("preferences:get", () => ({ ok: true, value: preferences.browser }));
   handle("preferences:set", (patch) => ({ ok: true, value: preferences.patchBrowser(patch) }));
+  handle("capture:page", async (request) => {
+    if (app.isPackaged)
+      throw new MorphError({
+        code: "capture.unavailable",
+        message: "Page capture is not available in this build yet.",
+        source: "desktop",
+        retryable: false,
+      });
+    return { ok: true as const, value: await capture.capture(request) };
+  });
   nativeTheme.on("updated", () => broadcast("theme:changed", preferences.themeState));
   preferences.onBrowserChanged((prefs) => broadcast("preferences:changed", prefs));
   api.onChange((state) => broadcast("api:state-changed", state));
@@ -185,11 +246,16 @@ void app.whenReady().then(() => {
   browsingContents = configureBrowsingSession((webContentsId) =>
     controller.notifyBlockedDownload(webContentsId),
   );
+  networkOrigins = new NetworkOriginTracker(browsingContents);
+  capture = createCaptureService();
   controller = new BrowserController({
     session: browsingContents,
     repository: new JsonBrowserSessionRepository(join(userData, "browser-session.json")),
     preferences: () => preferences.browser,
-    onSnapshot: (snapshot) => broadcast("browser:state-changed", snapshot),
+    onSnapshot: (snapshot) => {
+      capture.prune(new Map(snapshot.tabs.map((tab) => [tab.id, tab.pageInstanceId])));
+      broadcast("browser:state-changed", snapshot);
+    },
   });
   registerIpc();
   installApplicationMenu(menuDeps);
