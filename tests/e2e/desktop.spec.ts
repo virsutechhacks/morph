@@ -29,12 +29,15 @@ test("renderer is isolated: no Node globals, only the narrow bridge", async () =
     require: typeof (globalThis as { require?: unknown }).require,
     process: typeof (globalThis as { process?: unknown }).process,
     bridgeKeys: Object.keys((window as unknown as { morph: object }).morph).sort(),
+    captureKeys: Object.keys((window as unknown as { morph: { capture: object } }).morph.capture),
     frozen: Object.isFrozen((window as unknown as { morph: object }).morph),
   }));
   expect(globals).toEqual({
     require: "undefined",
     process: "undefined",
-    bridgeKeys: ["api", "app", "browser", "menu", "preferences", "theme", "ui", "view"],
+    bridgeKeys: ["api", "app", "browser", "capture", "menu", "preferences", "theme", "ui", "view"],
+    // One typed request; no generic invocation (AD-42).
+    captureKeys: ["page"],
     frozen: true,
   });
 });
