@@ -179,14 +179,18 @@ export function shapeDataset(
           );
       const titled = heading ?? primary;
       const rawRec = raw.records[index];
+      // Hash the record's own non-empty `(path, text, url, datetime)` fields sorted by path rather
+      // than the positional `values` array so dataset-wide optional column fluctuations during
+      // infinite-scroll growth never invalidate unchanged records' content hashes.
+      const canonicalFields = [...record.entries()]
+        .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+        .map(([path, field]) => [path, field.text, field.url, field.datetime]);
       return {
         rawKey: rawRec?.key ?? null,
         slotKey: rawRec?.slotKey ?? null,
         posInSet: rawRec?.posInSet ?? null,
         virtualOffset: rawRec?.virtualOffset ?? null,
-        contentHash: hash64(
-          JSON.stringify(values.map((v) => (v ? [v.text, v.url, v.datetime] : null))),
-        ),
+        contentHash: hash64(JSON.stringify(canonicalFields)),
         title: titled?.text || null,
         url: titled?.url ?? primary?.url ?? null,
         values,

@@ -610,6 +610,45 @@ describe("virtualization, recycled DOM nodes and reinsertion", () => {
     expect(g2.blocks.filter((b) => b.kind === "dataset")).toHaveLength(2);
   });
 
+  test("optional column threshold changes during infinite scroll do not spuriously update unchanged records", () => {
+    // 5 initial records where 1 carries an optional badge (1/5 = 20% -> column included in kept).
+    const initial = [
+      item(null, "Quote 1", "Author 1", { badge: "Featured" }),
+      item(null, "Quote 2", "Author 2"),
+      item(null, "Quote 3", "Author 3"),
+      item(null, "Quote 4", "Author 4"),
+      item(null, "Quote 5", "Author 5"),
+    ];
+    const b1 = buildRev(1, [datasetBlock(initial)]);
+    const ledger = createLedger(b1.graph, b1.meta);
+
+    // Append 5 more keyless records without badges -> badge drops below 20% (1/10 < 2 -> dropped).
+    const grown = [
+      ...initial,
+      item(null, "Quote 6", "Author 6"),
+      item(null, "Quote 7", "Author 7"),
+      item(null, "Quote 8", "Author 8"),
+      item(null, "Quote 9", "Author 9"),
+      item(null, "Quote 10", "Author 10"),
+    ];
+    const b2 = buildRev(2, [datasetBlock(grown)]);
+    const r2 = reconcileGraphs(b1.graph, b2.graph, {
+      ledger,
+      prevMeta: b1.meta,
+      nextMeta: b2.meta,
+    });
+    const g1 = validate(b1.graph);
+    const g2 = validate(r2.graph);
+    const ds1 = g1.blocks[0] as DatasetBlock;
+    const ds2 = g2.blocks[0] as DatasetBlock;
+    expect(r2.changes.added).toBe(5);
+    expect(r2.changes.changed).toBe(0);
+    expect(ds2.records.slice(0, 5).map((r) => r.logicalId)).toEqual(
+      ds1.records.map((r) => r.logicalId),
+    );
+    expect(ds2.records.slice(0, 5).map((r) => r.evidenceVersion)).toEqual([1, 1, 1, 1, 1]);
+  });
+
   test("enforces memory bounds on retained virtualized records and reports partial coverage", () => {
     const virt = (scrollTop: number) => ({
       detected: true,
