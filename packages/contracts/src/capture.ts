@@ -89,6 +89,7 @@ export const captureLimitSchema = z.enum([
   "build-time",
   "retained-records",
   "history-bound",
+  "virtualized",
 ]);
 export type CaptureLimit = z.infer<typeof captureLimitSchema>;
 
