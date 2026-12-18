@@ -1,4 +1,10 @@
-import type { CaptureOutcome, PageGraph } from "@morph/contracts";
+import type {
+  CaptureOutcome,
+  CaptureUpdateEvent,
+  LoadMoreOutcome,
+  ObservationState,
+  PageGraph,
+} from "@morph/contracts";
 import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
 import { inView, launch, snapshot, views } from "./helpers";
 
@@ -173,4 +179,132 @@ test("captures a documentation page with tables, code and stable evidence", asyn
   const again = await captureCurrent();
   expect(again.source.captureRevision).toBe(graph.source.captureRevision + 1);
   expect(again.blocks.map((b) => b.id)).toEqual(graph.blocks.map((b) => b.id));
+  expect(again.blocks.map((b) => b.logicalId)).toEqual(graph.blocks.map((b) => b.logicalId));
+});
+
+/**
+ * Phase 6 dynamic public-site smoke tests: bounded incremental scroll loading and idle mutation
+ * observation on real eligible public webpages.
+ */
+const loadMoreCurrent = async (): Promise<LoadMoreOutcome> => {
+  const tab = await activeTab();
+  const result = (await page.evaluate((request) => window.morph?.capture.loadMore(request), {
+    tabId: tab?.id ?? "",
+    pageInstanceId: tab?.pageInstanceId ?? 0,
+  })) as { ok: true; value: LoadMoreOutcome } | { ok: false; error: { code: string } };
+  if (!result.ok) throw new Error(`loadMore failed: ${result.error.code}`);
+  const o = result.value;
+  const summary = {
+    url: o.graph?.source.url ?? tab?.url ?? "",
+    status: o.status,
+    stopReason: o.stopReason,
+    scrollTarget: o.scrollTarget,
+    scrollAttempts: o.scrollAttempts,
+    initialRecords: o.initialRecords,
+    newRecords: o.newRecords,
+    updatedRecords: o.updatedRecords,
+    duplicatesAvoided: o.duplicatesAvoided,
+    previouslyObservedRecords: o.previouslyObservedRecords,
+    totalRecords: o.totalRecords,
+    durationMs: Math.round(o.durationMs),
+    captureMs: o.graph ? Math.round(o.graph.timings.totalMs) : null,
+  };
+  test.info().annotations.push({ type: "load-more", description: JSON.stringify(summary) });
+  console.log(`load-more ${JSON.stringify(summary)}`);
+  return o;
+};
+
+test("idle observation on a real page produces zero continuous captures", async () => {
+  await capturePage(
+    "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/table",
+    /table/i,
+  );
+  const tab = await activeTab();
+  await page.evaluate(() => {
+    const w = window as unknown as {
+      __smokeEvents?: CaptureUpdateEvent[];
+      __smokeUnsub?: (() => void) | undefined;
+    };
+    w.__smokeEvents = [];
+    w.__smokeUnsub?.();
+    w.__smokeUnsub = window.morph?.capture.onUpdated((e) => w.__smokeEvents?.push(e));
+  });
+  const obs = (await page.evaluate((req) => window.morph?.capture.observe(req), {
+    tabId: tab?.id ?? "",
+    pageInstanceId: tab?.pageInstanceId ?? 0,
+    enabled: true,
+  })) as { ok: true; value: ObservationState } | { ok: false; error: { code: string } };
+  expect(obs.ok && obs.value.active).toBe(true);
+  await page.waitForTimeout(2500);
+  const stopped = (await page.evaluate((req) => window.morph?.capture.observe(req), {
+    tabId: tab?.id ?? "",
+    pageInstanceId: tab?.pageInstanceId ?? 0,
+    enabled: false,
+  })) as { ok: true; value: ObservationState } | { ok: false; error: { code: string } };
+  const events = await page.evaluate(() => {
+    const w = window as unknown as {
+      __smokeEvents?: CaptureUpdateEvent[];
+      __smokeUnsub?: (() => void) | undefined;
+    };
+    w.__smokeUnsub?.();
+    return w.__smokeEvents ?? [];
+  });
+  const idleCaptures = events.filter((e) => e.kind === "mutation-captured").length;
+  console.log(
+    `idle-observation ${JSON.stringify({
+      url: tab?.url,
+      windowMs: 2500,
+      idleCaptures,
+      ignoredMutations: stopped.ok ? stopped.value.ignoredMutations : 0,
+    })}`,
+  );
+  expect(idleCaptures).toBe(0);
+});
+
+test("bounded incremental scroll smoke on real public dynamic pages", async () => {
+  // 1. Live infinite-scroll public feed (quotes.toscrape.com/scroll appends 10 quotes per scroll)
+  await capturePage("https://quotes.toscrape.com/scroll", /Quotes to Scrape/i);
+  const quotesOutcome = await loadMoreCurrent();
+  expect(quotesOutcome.scrollAttempts).toBe(3);
+  expect(quotesOutcome.initialRecords).toBeGreaterThanOrEqual(8);
+  expect(quotesOutcome.newRecords).toBeGreaterThanOrEqual(10);
+  expect(quotesOutcome.updatedRecords).toBe(0);
+  expect(quotesOutcome.totalRecords).toBe(quotesOutcome.initialRecords + quotesOutcome.newRecords);
+  expect(quotesOutcome.durationMs).toBeLessThanOrEqual(10_500);
+  expect(["exhausted", "complete"]).toContain(quotesOutcome.status);
+  if (quotesOutcome.graph) {
+    expect(quotesOutcome.graph.timings.totalMs).toBeLessThanOrEqual(500);
+    const ds = quotesOutcome.graph.blocks.find((b) => b.kind === "dataset");
+    if (ds?.kind === "dataset") {
+      expect(new Set(ds.records.map((r) => r.logicalId)).size).toBe(ds.records.length);
+    }
+  }
+
+  // 2. Dynamic infinite-scroll developer feed (dev.to JavaScript tag listing)
+  await capturePage("https://dev.to/t/javascript", /JavaScript|DEV/i);
+  const devOutcome = await loadMoreCurrent();
+  expect(devOutcome.scrollAttempts).toBeLessThanOrEqual(3);
+  expect(devOutcome.durationMs).toBeLessThanOrEqual(10_500);
+  expect(["complete", "partial", "exhausted"]).toContain(devOutcome.status);
+  if (devOutcome.graph) {
+    expect(devOutcome.graph.timings.totalMs).toBeLessThanOrEqual(500);
+  }
+
+  // 3. Finite public listing (Hacker News): stops cleanly without duplicating stories
+  await capturePage("https://news.ycombinator.com/", /Hacker News/);
+  const hnOutcome = await loadMoreCurrent();
+  expect(hnOutcome.scrollAttempts).toBeLessThanOrEqual(3);
+  expect(hnOutcome.initialRecords).toBeGreaterThanOrEqual(20);
+  expect(hnOutcome.newRecords).toBe(0);
+  expect(hnOutcome.totalRecords).toBe(hnOutcome.initialRecords);
+  expect(["partial", "complete"]).toContain(hnOutcome.status);
+
+  // 4. GitHub releases page: bounded scroll without spurious duplicates
+  await capturePage("https://github.com/electron/electron/releases", /Releases.*electron/i);
+  const ghOutcome = await loadMoreCurrent();
+  expect(ghOutcome.scrollAttempts).toBeLessThanOrEqual(3);
+  expect(["complete", "partial", "exhausted"]).toContain(ghOutcome.status);
+  if (ghOutcome.graph) {
+    expect(ghOutcome.graph.timings.totalMs).toBeLessThanOrEqual(500);
+  }
 });
