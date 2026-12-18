@@ -59,6 +59,24 @@ test("packaged app serves the static export with no Next server and starts the m
       ok: false,
       error: expect.objectContaining({ code: "capture.unavailable" }),
     });
+    const observe = await page.evaluate(() =>
+      window.morph?.capture.observe({
+        tabId: "tab_packaged-check",
+        pageInstanceId: 1,
+        enabled: true,
+      }),
+    );
+    expect(observe).toEqual({
+      ok: false,
+      error: expect.objectContaining({ code: "capture.unavailable" }),
+    });
+    const loadMore = await page.evaluate(() =>
+      window.morph?.capture.loadMore({ tabId: "tab_packaged-check", pageInstanceId: 1 }),
+    );
+    expect(loadMore).toEqual({
+      ok: false,
+      error: expect.objectContaining({ code: "capture.unavailable" }),
+    });
   } finally {
     await app.close();
   }

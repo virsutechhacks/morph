@@ -233,6 +233,263 @@ const busy = doc(
   `<main><h1>Busy page</h1><p>This page can block its own main thread on request.</p></main>`,
 );
 
+/** Phase 6 dynamic page: mutations, decorative animations, open shadow root, lazy reveal, SPA. */
+const dynamic = doc(
+  "Capture Dynamic",
+  `<main>
+<h1>Dynamic Catalog</h1>
+<div id="anim-spinner" class="spin-a" style="width:24px;height:24px;background:#3B6EA8;transform:rotate(0deg)"></div>
+<div id="dynamic-feed" class="grid">
+  <div class="card" id="dyn-1"><h3><a href="/capture/item/dyn-1">Solar Lamp</a></h3><span class="price">$24.00</span><p class="summary">Compact solar lamp.</p></div>
+  <div class="card" id="dyn-2"><h3><a href="/capture/item/dyn-2">Trail Bottle</a></h3><span class="price">$18.00</span><p class="summary">Insulated steel bottle.</p></div>
+  <div class="card" id="dyn-3"><h3><a href="/capture/item/dyn-3">Canvas Pack</a></h3><span class="price">$62.00</span><p class="summary">Waxed cotton daypack.</p></div>
+</div>
+<div id="lazy-panel" style="display:none"><p>Lazy-loaded release notes revealed on demand.</p></div>
+<div id="dynamic-shadow"></div>
+<script>
+const shadow = document.getElementById("dynamic-shadow").attachShadow({ mode: "open" });
+shadow.innerHTML = "<section><h3>Live shadow</h3><p id='shadow-status'>Initial shadow state.</p></section>";
+let deg = 0;
+setInterval(() => {
+  deg = (deg + 15) % 360;
+  const s = document.getElementById("anim-spinner");
+  if (s) {
+    s.style.transform = "rotate(" + deg + "deg)";
+    s.className = deg % 30 === 0 ? "spin-a" : "spin-b";
+  }
+}, 30);
+</script>
+</main>`,
+);
+
+/** Observable virtualized list with fixed pool of 8 recycled DOM slots inside a nested scroller. */
+const virtualized = doc(
+  "Capture Virtualized",
+  `<style>
+html,body{height:100%;overflow:hidden}
+#v-scroller{height:320px;overflow-y:auto;border:1px solid #ccc;position:relative}
+#v-track{position:relative;height:2400px}
+.v-slot{position:absolute;left:0;right:0;height:76px;box-sizing:border-box;padding:8px;border-bottom:1px solid #eee}
+</style>
+<main>
+<h1>Virtualized Feed</h1>
+<div id="v-scroller" role="list" aria-setsize="30">
+  <div id="v-track"></div>
+</div>
+<div id="v-end" role="status" style="display:none" data-end-of-content="false">No more items</div>
+<script>
+const TOTAL = 30;
+const ROW_H = 80;
+const POOL = 8;
+const scroller = document.getElementById("v-scroller");
+const track = document.getElementById("v-track");
+const endEl = document.getElementById("v-end");
+track.style.height = (TOTAL * ROW_H) + "px";
+const slots = [];
+for (let s = 0; s < POOL; s++) {
+  const el = document.createElement("div");
+  el.className = "v-slot";
+  el.id = "slot-" + s;
+  el.setAttribute("role", "listitem");
+  el.setAttribute("aria-setsize", String(TOTAL));
+  track.appendChild(el);
+  slots.push(el);
+}
+function render() {
+  const start = Math.max(0, Math.min(TOTAL - POOL, Math.floor(scroller.scrollTop / ROW_H)));
+  for (let i = 0; i < POOL; i++) {
+    const idx = start + i;
+    const el = slots[i];
+    el.style.transform = "translateY(" + (idx * ROW_H) + "px)";
+    el.setAttribute("aria-posinset", String(idx + 1));
+    el.innerHTML = '<h3><a href="/capture/vitem/' + (idx + 1) + '">Virtual Item ' + (idx + 1) + '</a></h3><span class="price">$' + (10 + idx) + '.00</span>';
+  }
+  const atEnd = start + POOL >= TOTAL;
+  endEl.style.display = atEnd ? "block" : "none";
+  endEl.setAttribute("data-end-of-content", atEnd ? "true" : "false");
+}
+scroller.addEventListener("scroll", render);
+render();
+</script>
+</main>`,
+);
+
+/** Finite document-scroll infinite feed: 6 initial items + 2 batches of 4 -> end-of-content at 14. */
+const infinite = doc(
+  "Capture Infinite",
+  `<style>.feed-item{height:140px;border:1px solid #ddd;margin:10px 0;padding:12px;box-sizing:border-box}</style>
+<main>
+<h1>Infinite Stories</h1>
+<div id="inf-list"></div>
+<div id="inf-status" role="status"></div>
+<script>
+const list = document.getElementById("inf-list");
+const status = document.getElementById("inf-status");
+let count = 0;
+let loading = false;
+function appendBatch(n) {
+  for (let i = 0; i < n; i++) {
+    count += 1;
+    const el = document.createElement("div");
+    el.className = "feed-item";
+    el.setAttribute("data-item-id", "inf-" + count);
+    el.innerHTML = '<h3><a href="/capture/inf/' + count + '">Story #' + count + '</a></h3><span class="score">' + (count * 10) + ' points</span>';
+    list.appendChild(el);
+  }
+}
+appendBatch(6);
+window.addEventListener("scroll", () => {
+  if (loading || count >= 14) return;
+  if (window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 40) {
+    loading = true;
+    status.textContent = "Loading...";
+    status.setAttribute("aria-busy", "true");
+    setTimeout(() => {
+      appendBatch(4);
+      loading = false;
+      status.removeAttribute("aria-busy");
+      if (count >= 14) {
+        status.textContent = "No more items";
+        status.setAttribute("data-end-of-content", "true");
+      } else {
+        status.textContent = "";
+      }
+    }, 60);
+  }
+});
+</script>
+</main>`,
+);
+
+/** Nested scroll container (document body does not scroll) loading batches to end-of-content. */
+const nestedScroll = doc(
+  "Capture Nested Scroll",
+  `<style>
+html,body{height:100%;overflow:hidden}
+#nested-box{height:320px;overflow-y:auto;border:1px solid #ccc;padding:8px}
+.n-card{height:90px;border:1px solid #ddd;margin-bottom:8px;padding:8px;box-sizing:border-box}
+</style>
+<main>
+<h1>Nested Feed</h1>
+<div id="nested-box" role="feed">
+  <div id="nested-list"></div>
+  <div id="nested-status" role="status"></div>
+</div>
+<script>
+const box = document.getElementById("nested-box");
+const list = document.getElementById("nested-list");
+const status = document.getElementById("nested-status");
+let count = 0;
+let loading = false;
+function add(n) {
+  for (let i = 0; i < n; i++) {
+    count += 1;
+    const el = document.createElement("div");
+    el.className = "n-card";
+    el.setAttribute("data-item-id", "nest-" + count);
+    el.innerHTML = '<h3><a href="/capture/nest/' + count + '">Nested Entry ' + count + '</a></h3><span class="meta">Batch item ' + count + '</span>';
+    list.appendChild(el);
+  }
+}
+add(5);
+box.addEventListener("scroll", () => {
+  if (loading || count >= 13) return;
+  if (box.scrollTop + box.clientHeight >= box.scrollHeight - 30) {
+    loading = true;
+    setTimeout(() => {
+      add(4);
+      loading = false;
+      if (count >= 13) {
+        status.textContent = "End of list";
+        status.setAttribute("data-end-of-content", "true");
+      }
+    }, 50);
+  }
+});
+</script>
+</main>`,
+);
+
+/** Simulated endless feed: appends `batchSize` records on every scroll forever. */
+const makeEndless = (title: string, batchSize: number) =>
+  doc(
+    title,
+    `<style>.e-item{height:180px;border:1px solid #ddd;margin:10px 0;padding:10px;box-sizing:border-box}</style>
+<main>
+<h1>${title}</h1>
+<div id="endless-list"></div>
+<script>
+const list = document.getElementById("endless-list");
+let count = 0;
+let loading = false;
+function add(n) {
+  const frag = document.createDocumentFragment();
+  for (let i = 0; i < n; i++) {
+    count += 1;
+    const el = document.createElement("div");
+    el.className = "e-item";
+    el.setAttribute("data-item-id", "end-" + count);
+    el.innerHTML = '<h3><a href="/capture/end/' + count + '">Endless Record ' + count + '</a></h3><span class="price">$' + count + '</span>';
+    frag.appendChild(el);
+  }
+  list.appendChild(frag);
+}
+add(5);
+window.addEventListener("scroll", () => {
+  if (loading) return;
+  if (window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 60) {
+    loading = true;
+    setTimeout(() => {
+      add(${batchSize});
+      loading = false;
+    }, 40);
+  }
+});
+</script>
+</main>`,
+  );
+
+/** Scrollable feed that never adds items and never displays end-of-content (temporary no-growth). */
+const stalledFeed = doc(
+  "Capture Stalled",
+  `<style>.s-item{height:180px;border:1px solid #ddd;margin:10px 0;padding:10px;box-sizing:border-box}</style>
+<main>
+<h1>Stalled Feed</h1>
+<div id="stalled-list">
+  <div class="s-item" data-item-id="st-1"><h3><a href="/capture/st/1">Stalled 1</a></h3><span class="meta">Item 1</span></div>
+  <div class="s-item" data-item-id="st-2"><h3><a href="/capture/st/2">Stalled 2</a></h3><span class="meta">Item 2</span></div>
+  <div class="s-item" data-item-id="st-3"><h3><a href="/capture/st/3">Stalled 3</a></h3><span class="meta">Item 3</span></div>
+  <div class="s-item" data-item-id="st-4"><h3><a href="/capture/st/4">Stalled 4</a></h3><span class="meta">Item 4</span></div>
+  <div class="s-item" data-item-id="st-5"><h3><a href="/capture/st/5">Stalled 5</a></h3><span class="meta">Item 5</span></div>
+</div>
+</main>`,
+);
+
+/** Slow feed that shows aria-busy on scroll for testing cancellation, navigation & tab-close races. */
+const slowScroll = doc(
+  "Capture Slow Scroll",
+  `<style>.sl-item{height:180px;border:1px solid #ddd;margin:10px 0;padding:10px;box-sizing:border-box}</style>
+<main>
+<h1>Slow Scroll Feed</h1>
+<div id="slow-list">
+  <div class="sl-item" data-item-id="sl-1"><h3><a href="/capture/sl/1">Slow 1</a></h3><span class="meta">Initial</span></div>
+  <div class="sl-item" data-item-id="sl-2"><h3><a href="/capture/sl/2">Slow 2</a></h3><span class="meta">Initial</span></div>
+  <div class="sl-item" data-item-id="sl-3"><h3><a href="/capture/sl/3">Slow 3</a></h3><span class="meta">Initial</span></div>
+  <div class="sl-item" data-item-id="sl-4"><h3><a href="/capture/sl/4">Slow 4</a></h3><span class="meta">Initial</span></div>
+</div>
+<div id="slow-status" role="status"></div>
+<script>
+window.addEventListener("scroll", () => {
+  const s = document.getElementById("slow-status");
+  if (s) {
+    s.setAttribute("aria-busy", "true");
+    s.textContent = "Loading...";
+  }
+});
+</script>
+</main>`,
+);
+
 export const capturePages: Record<string, FixtureDocument> = {
   "/capture/article": article,
   "/capture/records": records,
@@ -244,6 +501,14 @@ export const capturePages: Record<string, FixtureDocument> = {
   "/capture/csp": csp,
   "/capture/busy": busy,
   "/capture/reference": reference,
+  "/capture/dynamic": dynamic,
+  "/capture/virtualized": virtualized,
+  "/capture/infinite": infinite,
+  "/capture/nested-scroll": nestedScroll,
+  "/capture/endless": makeEndless("Capture Endless", 5),
+  "/capture/endless-heavy": makeEndless("Capture Heavy Endless", 60),
+  "/capture/stalled": stalledFeed,
+  "/capture/slow-scroll": slowScroll,
   "/capture/chart.svg": { type: "image/svg+xml", body: chart },
   "/capture/data.json": { type: "application/json", body: JSON.stringify({ items: [1, 2, 3] }) },
 };
