@@ -1,7 +1,7 @@
 "use client";
 
 import { resolveNavigationInput, searchEngineLabels } from "@morph/browser-core";
-import type { TabSnapshot } from "@morph/contracts";
+import { defaultBrowserPreferences, type TabSnapshot } from "@morph/contracts";
 import { Icon } from "@morph/design-system";
 import { Search } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -12,7 +12,9 @@ import { Favicon } from "./favicon";
 /** New-tab page: wordmark, search/URL entry, real favorites and real recent sites only. */
 export function NewTabPage({ tab }: { tab: TabSnapshot | null }) {
   const snapshot = useShell((s) => s.snapshot);
-  const engine = useShell((s) => s.preferences?.search.engine ?? "duckduckgo");
+  const engine = useShell(
+    (s) => s.preferences?.search.engine ?? defaultBrowserPreferences.search.engine,
+  );
   const overlay = useShell((s) => s.overlay);
   const inputRef = useRef<HTMLInputElement>(null);
   const [value, setValue] = useState("");

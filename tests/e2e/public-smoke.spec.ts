@@ -65,11 +65,13 @@ test("browses Wikipedia with favicons, links and history", async () => {
     .toContain("Web browser");
 });
 
-test("searches with the default engine from the address field", async () => {
+test("searches with the default engine (Google, AD-37) from the address field", async () => {
   await go("morph browser electron");
+  // Google may answer with a consent or traffic-check page; either way it carries the query.
   await expect
-    .poll(async () => (await activeTab())?.url, { timeout: 20_000 })
-    .toMatch(/^https:\/\/duckduckgo\.com\/\?q=morph\+browser\+electron/);
+    .poll(async () => (await activeTab())?.url ?? "", { timeout: 20_000 })
+    .toMatch(/^https:\/\/(?:www|consent)\.google\.com\//);
+  expect(decodeURIComponent((await activeTab())?.url ?? "")).toContain("q=morph+browser+electron");
 });
 
 test("certificate errors are shown and never bypassed", async () => {

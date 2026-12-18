@@ -31,9 +31,13 @@ export const browserPreferencesSchema = z.object({
 });
 export type BrowserPreferences = z.infer<typeof browserPreferencesSchema>;
 
+/**
+ * Defaults for every setting the user has not explicitly chosen. Stored preferences hold explicit
+ * choices only, so changing a default here reaches everyone who never chose (AD-37).
+ */
 export const defaultBrowserPreferences: BrowserPreferences = {
   sidebar: { width: SIDEBAR_DEFAULT_WIDTH, collapsed: false },
-  search: { engine: "duckduckgo" },
+  search: { engine: "google" },
   startup: { restore: "all" },
 };
 

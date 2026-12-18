@@ -1,7 +1,12 @@
 "use client";
 
 import { describeRejection, resolveNavigationInput, searchEngineLabels } from "@morph/browser-core";
-import type { BrowserCommand, BrowserSnapshot, ThemePreference } from "@morph/contracts";
+import {
+  type BrowserCommand,
+  type BrowserSnapshot,
+  defaultBrowserPreferences,
+  type ThemePreference,
+} from "@morph/contracts";
 import { cn, Dialog, Icon, Kbd } from "@morph/design-system";
 import {
   ArrowLeft,
@@ -76,7 +81,9 @@ export function CommandPalette() {
 
 function PaletteBody({ mode, onDone }: { mode: PaletteMode; onDone: () => void }) {
   const snapshot = useShell((s) => s.snapshot) as BrowserSnapshot;
-  const engine = useShell((s) => s.preferences?.search.engine ?? "duckduckgo");
+  const engine = useShell(
+    (s) => s.preferences?.search.engine ?? defaultBrowserPreferences.search.engine,
+  );
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState(0);
   const listRef = useRef<HTMLDivElement>(null);
