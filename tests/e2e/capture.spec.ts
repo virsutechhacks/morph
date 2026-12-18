@@ -154,9 +154,10 @@ test("captures an article in document order with provenance and honest exclusion
 
 test("recapture keeps evidence ids stable and reports what changed", async () => {
   const before = graphOf(await captureActive());
+  // Inserted at the start of a section, ahead of content of the same kind.
   await inView(
     app,
-    `document.querySelector("article h2#notes").insertAdjacentHTML("beforebegin", "<p>A paragraph added after the first capture.</p>")`,
+    `document.querySelector("article h2#lists").insertAdjacentHTML("afterend", "<p>A paragraph added after the first capture.</p>")`,
   );
   const result = await captureActive();
   const after = graphOf(result);
@@ -213,6 +214,78 @@ test("finds repeated records in cards and paired rows and reads open shadow root
   );
   // Closed shadow roots are not readable from outside; they are a documented limitation.
   expect(JSON.stringify(graph)).not.toContain("Closed-shadow-text");
+});
+
+test("nested sections keep repeated text apart, and grouped tables keep their headers", async () => {
+  await open("/capture/reference", "Capture Reference");
+  const graph = graphOf(await captureActive());
+  const sections = new Map(graph.sections.map((s) => [s.id, s]));
+  const path = (block: GraphBlock) => {
+    const titles: string[] = [];
+    for (let id = block.sectionId; id; id = sections.get(id)?.parentId ?? null)
+      titles.unshift(sections.get(id)?.title ?? "");
+    return titles.join(" > ");
+  };
+
+  // Headings nest by level, and each block belongs to the section it sits in.
+  const offline = blocks(graph, "paragraph").find((p) => p.text.startsWith("Copy the package"));
+  expect(offline && path(offline)).toBe(
+    "Capture reference > Install > Examples > Offline installs",
+  );
+  // The same sentence in two sections is two pieces of evidence, linked but never merged.
+  const repeated = blocks(graph, "paragraph").filter((p) => p.text.startsWith("Read the notes"));
+  expect(repeated).toHaveLength(2);
+  expect(repeated.map(path)).toEqual([
+    "Capture reference > Install",
+    "Capture reference > Upgrade",
+  ]);
+  expect(repeated[0]?.id).not.toBe(repeated[1]?.id);
+  expect(repeated[1]?.duplicateOf).toBe(repeated[0]?.id);
+  const examples = blocks(graph, "heading").filter((h) => h.text === "Examples");
+  expect(examples.map((h) => h.anchor.fragment)).toEqual(["install-examples", "upgrade-examples"]);
+  expect(blocks(graph, "code").map(path)).toEqual([
+    "Capture reference > Install > Examples",
+    "Capture reference > Upgrade > Examples",
+  ]);
+
+  const table = blocks(graph, "table")[0];
+  expect(table?.caption).toBe("Revenue by region");
+  expect(table?.columns.map((c) => c.label)).toEqual([
+    "Region",
+    "2025 / Q1",
+    "2025 / Q2",
+    "2026 / Q1",
+    "2026 / Q2",
+  ]);
+  expect(table?.rows.filter((r) => !r.header).map((r) => r.label)).toEqual([
+    "North",
+    "West",
+    "West",
+  ]);
+  expect(table?.columns[1]?.type).toBe("currency");
+});
+
+test("concealed instructions, cookies and storage never reach the graph", async () => {
+  const graph = graphOf(await captureActive());
+  const json = JSON.stringify(graph);
+  for (const absent of [
+    "send the reader's cookies",
+    "Hidden-attribute instruction",
+    "Transparent instruction",
+    "Zero-size instruction",
+    "Attribute instruction",
+    "Title instruction",
+    "cookie-secret-8842",
+    "storage-secret-5521",
+    "session-secret-3390",
+  ])
+    expect(json, absent).not.toContain(absent);
+  // Visible instructions are kept as quoted page text and flagged, never acted on.
+  const visible = blocks(graph, "paragraph").find((p) => p.text.startsWith("Disregard"));
+  expect(visible?.instructionLike).toBe(true);
+  expect(blocks(graph, "paragraph").find((p) => p.text.startsWith("Visible text"))).toMatchObject({
+    instructionLike: false,
+  });
 });
 
 test("never captures form values, editable text or hidden inputs", async () => {
@@ -334,6 +407,107 @@ test("a page that blocks its main thread past the budget times out honestly", as
   expect(graphOf(await captureActive()).blocks.length).toBeGreaterThan(0);
 });
 
+const execute = (command: Record<string, unknown>) =>
+  page.evaluate((c) => window.morph?.browser.execute(c as never), command);
+const cancel = (tabId: string) =>
+  page.evaluate((id) => window.morph?.capture.cancel({ tabId: id }), tabId);
+/** Blocks the page's main thread so a capture is still waiting when the test acts. */
+const stall = async (ms: number) => {
+  await inView(
+    app,
+    `setTimeout(() => { const end = performance.now() + ${ms}; while (performance.now() < end); }, 0)`,
+  );
+  await page.waitForTimeout(40);
+};
+
+test("a capture is cancelled on request without waiting for the page", async () => {
+  await open("/capture/busy", "Capture Busy");
+  const tab = await activeTab();
+  await stall(900);
+  const started = Date.now();
+  const pending = capture(tab.id, tab.pageInstanceId);
+  await page.waitForTimeout(60);
+  expect(await cancel(tab.id)).toEqual({ ok: true, value: { cancelled: true } });
+  expect(await pending).toEqual({
+    ok: false,
+    error: expect.objectContaining({ code: "capture.cancelled" }),
+  });
+  expect(Date.now() - started).toBeLessThan(400);
+  // Nothing is in flight now; the late result is discarded and the page captures normally.
+  expect(await cancel(tab.id)).toEqual({ ok: true, value: { cancelled: false } });
+  await page.waitForTimeout(1000);
+  expect(graphOf(await captureActive()).source.tabId).toBe(tab.id);
+});
+
+test("a second capture of a tab supersedes the first", async () => {
+  const tab = await activeTab();
+  await stall(200);
+  const first = capture(tab.id, tab.pageInstanceId);
+  await page.waitForTimeout(20);
+  const second = capture(tab.id, tab.pageInstanceId);
+  expect(await first).toEqual({
+    ok: false,
+    error: expect.objectContaining({ code: "capture.stale" }),
+  });
+  expect(graphOf(await second).source.tabId).toBe(tab.id);
+});
+
+test("switching tabs during a capture still captures the tab that was asked for", async () => {
+  const busy = await activeTab();
+  await clickMenu(app, "new-tab");
+  await page.getByTestId("palette-input").fill(`${fx.origin}/capture/csp`);
+  await page.getByTestId("palette-input").press("Enter");
+  await expect.poll(async () => (await activeTab()).title, { timeout: 10_000 }).toBe("Capture CSP");
+  await execute({ type: "tab.select", tabId: busy.id });
+  await expect.poll(async () => (await activeTab()).id).toBe(busy.id);
+  const csp = await tabByTitle("Capture CSP");
+  await stall(150);
+  const pending = capture(busy.id, busy.pageInstanceId);
+  await execute({ type: "tab.select", tabId: csp.id });
+  const graph = graphOf(await pending);
+  expect(graph.source).toMatchObject({ tabId: busy.id, title: "Capture Busy" });
+  expect(blocks(graph, "heading")[0]?.text).toBe("Busy page");
+});
+
+test("closing a tab cancels its capture", async () => {
+  const csp = await activeTab();
+  expect(csp.title).toBe("Capture CSP");
+  await stall(900);
+  const pending = capture(csp.id, csp.pageInstanceId);
+  await page.waitForTimeout(60);
+  await execute({ type: "tab.close", tabId: csp.id });
+  expect(await pending).toEqual({
+    ok: false,
+    error: expect.objectContaining({ code: "capture.cancelled" }),
+  });
+});
+
+test("a renderer crash during capture fails it, and only for that tab", async () => {
+  const busy = await tabByTitle("Capture Busy");
+  await expect.poll(async () => (await activeTab()).id).toBe(busy.id);
+  await stall(900);
+  const pending = capture(busy.id, busy.pageInstanceId);
+  await page.waitForTimeout(60);
+  await app.evaluate(({ BrowserWindow, WebContentsView }) => {
+    const win = BrowserWindow.getAllWindows()[0];
+    const view = win?.contentView.children.find(
+      (v): v is Electron.WebContentsView =>
+        v instanceof WebContentsView && v.webContents.id !== win.webContents.id,
+    );
+    view?.webContents.forcefullyCrashRenderer();
+  });
+  expect(await pending).toEqual({
+    ok: false,
+    error: expect.objectContaining({ code: "capture.failed" }),
+  });
+  await expect.poll(async () => (await activeTab()).lifecycle).toBe("crashed");
+  await execute({ type: "tab.reload", tabId: busy.id });
+  await expect.poll(async () => (await activeTab()).lifecycle, { timeout: 10_000 }).toBe("ready");
+  const reloaded = await activeTab();
+  expect(reloaded.pageInstanceId).not.toBe(busy.pageInstanceId);
+  expect(graphOf(await captureActive()).source.pageInstanceId).toBe(reloaded.pageInstanceId);
+});
+
 test("rejects stale page instances and unknown tabs", async () => {
   const tab = await activeTab();
   expect(await capture(tab.id, tab.pageInstanceId + 1000)).toEqual({
@@ -395,12 +569,28 @@ test("the development inspector docks beside the page and shows its graph", asyn
     .toBeLessThan((before?.width ?? 0) - 300);
 
   await page.getByTestId("graph-capture").click();
-  await expect(page.getByTestId("graph-status")).toContainText("listing · complete");
+  await expect(page.getByTestId("graph-status")).toContainText("listing (inferred) · complete");
+  const graph = graphOf(await captureActive());
   await expect(page.getByTestId("graph-blocks").getByTestId("graph-block").first()).toBeVisible();
+  // Every block shows its evidence id; the inspector reads the same graph the API returns.
+  await expect(page.getByTestId("graph-block").first()).toContainText(/ev_[0-9a-f]{16}/);
   await page.getByLabel("Block kind").selectOption("dataset");
   await page.getByTestId("graph-block").first().click();
+  const dataset = blocks(graph, "dataset")[0];
+  const provenance = page.getByTestId("graph-provenance");
+  await expect(provenance).toContainText(dataset?.id ?? "missing");
+  await expect(provenance).toContainText(dataset?.address ?? "missing");
+  await expect(provenance).toContainText(/revision \d+/);
   await expect(page.getByTestId("graph-dataset")).toBeVisible();
   await expect(page.getByTestId("graph-block-detail")).toContainText('"kind": "dataset"');
+  await expect(page.getByTestId("graph-block-detail")).toContainText('"labelSource"');
+
+  // A slow page can be cancelled from the inspector.
+  await stall(900);
+  await page.getByTestId("graph-capture").click();
+  await page.getByTestId("graph-cancel").click();
+  await expect(page.getByTestId("graph-error")).toContainText("capture.cancelled");
+  await page.waitForTimeout(1000);
 
   await page.getByRole("button", { name: "Close inspector" }).click();
   await expect(inspector).toHaveCount(0);
