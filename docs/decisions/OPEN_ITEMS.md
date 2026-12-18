@@ -42,16 +42,16 @@ ADR-001 to ADR-008 and AD-01 to AD-25 in LOCK.md, plus the architect-specified b
 10. **Dev-only audit advisories:** 26 dev-only advisories through electron-builder (tar/glob/minimatch/semver). Production `pnpm audit --prod` is clean. Monitor upstream.
 11. **Packaged key entry:** Settings (S05) must provide the safeStorage write path. The foundation only reads, and fails safe.
 12. **Signing and notarization:** deferred (AD-23). Packaged builds are unsigned and local only.
-13. **Default search engine (needs owner decision):** the browser batch defaults to DuckDuckGo. Google, Bing and Brave are selectable in Settings. This was not specified by any decision.
-14. **F03 Morph-switching criteria (needs architect decision):** F03's "Original-to-Morph switching keeps the same source" and "same source after mode switch" criteria need Morph View (F04). Proposal: they move to F04's acceptance. The browser-side precondition is met: views stay alive while detached.
-15. **Website permission prompts:** there is no prompt UI.
+13. **Default search engine:** CLOSED by AD-37 (Google default; existing and explicit choices retained).
+14. **F03 Morph-switching criteria:** CLOSED by AD-38 (transferred to F04).
+15. **Website permission prompts:** kept denied by AD-39; there is no prompt UI.
     - Granted: fullscreen, sanitized clipboard writes and pointer lock.
     - Denied: camera, microphone, geolocation, notifications, device access and display capture.
       A permission UI needs a design and security decision.
-16. **Downloads:** unsupported. Each download is cancelled, with a tab notice.
-17. **Pop-ups:** they open as ordinary tabs without `window.opener`. Sign-in flows that rely on an opener/postMessage handshake will not complete.
-18. **Private tabs:** not implemented. SYSTEM.md requires a separate ephemeral partition.
-19. **Overlay backdrop:** a still JPEG of the attached page is held in renderer memory while a shell overlay is open. It is never persisted. Needs architect confirmation under the privacy model.
+16. **Downloads:** blocked by AD-39. Each download is cancelled, with a tab notice.
+17. **Pop-ups:** independent tabs by AD-39, without `window.opener`. Sign-in flows that rely on an opener/postMessage handshake will not complete.
+18. **Private tabs:** deferred by AD-39. SYSTEM.md requires a separate ephemeral partition when implemented.
+19. **Overlay backdrop:** CLOSED by AD-40 (memory only, released when no longer needed).
 20. **E2E type checking:** Playwright sources are not part of `pnpm typecheck`, and there is no `window.morph` declaration for tests. This predates the batch.
 21. **Packaged E2E profile:** packaged builds ignore `MORPH_USER_DATA_DIR` by design, so the packaged smoke test runs in the real `~/Library/Application Support/MORPH` profile.
 22. **Screenshot capture:** without screen-recording permission, screenshots are composited from the shell and website webContents. The macOS window controls are therefore absent from them.
