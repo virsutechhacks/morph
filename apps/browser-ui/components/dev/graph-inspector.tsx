@@ -3,13 +3,16 @@
 import type {
   CaptureOutcome,
   GraphBlock,
+  LoadMoreOutcome,
   MorphErrorPayload,
+  MutationBatchSummary,
+  ObservationState,
   PageGraph,
   TabSnapshot,
 } from "@morph/contracts";
 import { Button, cn, IconButton } from "@morph/design-system";
 import { X } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { getBridge } from "../../lib/bridge";
 import { useShell } from "../../lib/store";
 
@@ -22,17 +25,61 @@ type CaptureState =
 const KINDS = ["all", "heading", "paragraph", "list", "table", "dataset", "code", "image", "quote"];
 
 /**
- * Development-only Semantic Page Graph inspector (AD-42). It captures the active tab on request
- * and shows what the graph holds: eligibility, coverage, timings and every block with its evidence
- * id, section and source anchor. Values MORPH inferred are labelled as such. Graph content is
- * untrusted website data and is only ever rendered as text.
+ * Development-only Semantic Page Graph inspector (AD-42, Phase 6). It captures the active tab on
+ * request, observes dynamic DOM mutations when explicitly enabled, performs user-initiated bounded
+ * infinite-scroll loading, and displays revisions, logical identities, evidence versions,
+ * reconciliation counts, mutation processing and completeness. Graph content is untrusted website
+ * data and is only ever rendered as text.
  */
 export function GraphInspector({ tab }: { tab: TabSnapshot | null }) {
   const close = useShell((s) => s.toggleInspector);
   const [state, setState] = useState<CaptureState>({ status: "idle" });
+  const [observation, setObservation] = useState<ObservationState | null>(null);
+  const [lastMutation, setLastMutation] = useState<MutationBatchSummary | null>(null);
+  const [loadingMore, setLoadingMore] = useState<{ active: boolean; tabId: string | null }>({
+    active: false,
+    tabId: null,
+  });
+  const [loadMoreOutcome, setLoadMoreOutcome] = useState<LoadMoreOutcome | null>(null);
   const [kind, setKind] = useState("all");
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<string | null>(null);
+
+  const activeTabId = tab?.id ?? null;
+  const activeInstanceId = tab?.pageInstanceId ?? null;
+
+  // Subscribe to main-process push events for mutation updates, observer state and load-more.
+  useEffect(() => {
+    const bridge = getBridge();
+    if (!bridge || !activeTabId || activeInstanceId === null) return;
+    return bridge.capture.onUpdated((event) => {
+      if (event.kind === "observation-changed") {
+        if (event.state.tabId === activeTabId) setObservation(event.state);
+        return;
+      }
+      if (event.kind === "mutation-captured") {
+        if (event.tabId !== activeTabId || event.pageInstanceId !== activeInstanceId) return;
+        setLastMutation(event.mutation);
+        setState({ status: "done", outcome: event.outcome });
+        return;
+      }
+      if (event.kind === "load-more-finished") {
+        if (event.outcome.tabId !== activeTabId) return;
+        setLoadMoreOutcome(event.outcome);
+        setLoadingMore({ active: false, tabId: null });
+        if (event.outcome.graph) {
+          setState({
+            status: "done",
+            outcome: {
+              status: "captured",
+              graph: event.outcome.graph,
+              changes: event.outcome.changes,
+            },
+          });
+        }
+      }
+    });
+  }, [activeTabId, activeInstanceId]);
 
   const capture = async () => {
     const bridge = getBridge();
@@ -47,14 +94,69 @@ export function GraphInspector({ tab }: { tab: TabSnapshot | null }) {
     );
   };
 
+  const toggleObserve = async () => {
+    const bridge = getBridge();
+    if (!bridge || !tab) return;
+    const currentlyObserving =
+      observation?.active === true &&
+      observation.tabId === tab.id &&
+      observation.pageInstanceId === tab.pageInstanceId;
+    const result = await bridge.capture.observe({
+      tabId: tab.id,
+      pageInstanceId: tab.pageInstanceId,
+      enabled: !currentlyObserving,
+    });
+    if (result.ok) {
+      setObservation(result.value);
+    } else {
+      setState({ status: "error", error: result.error });
+    }
+  };
+
+  const loadMore = async () => {
+    const bridge = getBridge();
+    if (!bridge || !tab) return;
+    setLoadingMore({ active: true, tabId: tab.id });
+    setLoadMoreOutcome(null);
+    const result = await bridge.capture.loadMore({
+      tabId: tab.id,
+      pageInstanceId: tab.pageInstanceId,
+    });
+    setLoadingMore({ active: false, tabId: null });
+    if (result.ok) {
+      setLoadMoreOutcome(result.value);
+      if (result.value.graph) {
+        setState({
+          status: "done",
+          outcome: {
+            status: "captured",
+            graph: result.value.graph,
+            changes: result.value.changes,
+          },
+        });
+      }
+    } else {
+      setState({ status: "error", error: result.error });
+    }
+  };
+
   const graph =
     state.status === "done" && state.outcome.status === "captured" ? state.outcome.graph : null;
   const stale =
     graph !== null &&
     tab !== null &&
     (graph.source.tabId !== tab.id || graph.source.pageInstanceId !== tab.pageInstanceId);
+  const observingThisPage =
+    observation?.active === true &&
+    tab !== null &&
+    observation.tabId === tab.id &&
+    observation.pageInstanceId === tab.pageInstanceId;
+  const busy = state.status === "capturing" || loadingMore.active;
+
   const cancel = () => {
-    if (state.status === "capturing") void getBridge()?.capture.cancel({ tabId: state.tabId });
+    const targetTabId =
+      state.status === "capturing" ? state.tabId : loadingMore.active ? loadingMore.tabId : null;
+    if (targetTabId) void getBridge()?.capture.cancel({ tabId: targetTabId });
   };
 
   return (
@@ -68,22 +170,40 @@ export function GraphInspector({ tab }: { tab: TabSnapshot | null }) {
         <span className="rounded-control bg-hover px-1.5 text-text-secondary-chrome">dev</span>
         <IconButton icon={X} label="Close inspector" onClick={close} />
       </header>
-      <div className="flex items-center gap-2 border-border border-b px-3 py-2">
+      <div className="flex flex-wrap items-center gap-1.5 border-border border-b px-3 py-2">
         <Button
           data-testid="graph-capture"
           size="sm"
-          disabled={tab?.lifecycle !== "ready" || state.status === "capturing"}
+          disabled={tab?.lifecycle !== "ready" || busy}
           onClick={() => void capture()}
         >
           {state.status === "capturing" ? "Capturing…" : "Capture page"}
         </Button>
-        {state.status === "capturing" ? (
+        <Button
+          data-testid="graph-observe"
+          size="sm"
+          variant={observingThisPage ? "secondary" : "ghost"}
+          disabled={tab?.lifecycle !== "ready" || loadingMore.active}
+          onClick={() => void toggleObserve()}
+        >
+          {observingThisPage ? "Stop watching" : "Watch changes"}
+        </Button>
+        <Button
+          data-testid="graph-load-more"
+          size="sm"
+          variant="ghost"
+          disabled={tab?.lifecycle !== "ready" || busy}
+          onClick={() => void loadMore()}
+        >
+          {loadingMore.active ? "Loading…" : "Load more"}
+        </Button>
+        {busy ? (
           <Button data-testid="graph-cancel" size="sm" variant="ghost" onClick={cancel}>
             Cancel
           </Button>
         ) : null}
-        <span data-testid="graph-status" className="truncate text-text-secondary-chrome">
-          {statusLine(state, tab, stale)}
+        <span data-testid="graph-status" className="w-full truncate text-text-secondary-chrome">
+          {statusLine(state, tab, stale, loadingMore.active, observingThisPage)}
         </span>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto">
@@ -102,6 +222,12 @@ export function GraphInspector({ tab }: { tab: TabSnapshot | null }) {
               {state.error.code}: {state.error.message}
             </p>
           </Section>
+        ) : null}
+        {observation && tab && observation.tabId === tab.id ? (
+          <ObservationSection observation={observation} lastMutation={lastMutation} />
+        ) : null}
+        {loadMoreOutcome && tab && loadMoreOutcome.tabId === tab.id ? (
+          <LoadMoreSection outcome={loadMoreOutcome} />
         ) : null}
         {graph ? (
           <GraphView
@@ -124,18 +250,106 @@ export function GraphInspector({ tab }: { tab: TabSnapshot | null }) {
   );
 }
 
-function statusLine(state: CaptureState, tab: TabSnapshot | null, stale: boolean): string {
+function statusLine(
+  state: CaptureState,
+  tab: TabSnapshot | null,
+  stale: boolean,
+  loadingMore: boolean,
+  observing: boolean,
+): string {
   if (!tab) return "No tab";
+  if (loadingMore) return "Loading additional content…";
   if (state.status === "capturing") return "Reading the page…";
   if (state.status === "error") return "Failed";
   if (state.status === "done" && state.outcome.status === "ineligible") return "Ineligible";
   if (state.status === "done" && state.outcome.status === "captured") {
     const { graph } = state.outcome;
-    return stale
-      ? "Stale: the active tab shows another page"
-      : `${graph.pageType} (inferred) · ${graph.coverage.status} · ${Math.round(graph.timings.totalMs)} ms`;
+    if (stale) return "Stale: the active tab shows another page";
+    const watchTag = observing ? " · watching" : "";
+    return `${graph.pageType} (inferred) · ${graph.coverage.status} · rev ${graph.source.captureRevision} · ${Math.round(graph.timings.totalMs)} ms${watchTag}`;
   }
-  return tab.lifecycle === "ready" ? "Ready" : `Page is ${tab.lifecycle}`;
+  return tab.lifecycle === "ready"
+    ? observing
+      ? "Watching"
+      : "Ready"
+    : `Page is ${tab.lifecycle}`;
+}
+
+function ObservationSection({
+  observation,
+  lastMutation,
+}: {
+  observation: ObservationState;
+  lastMutation: MutationBatchSummary | null;
+}) {
+  return (
+    <Section
+      title={`Observation: ${observation.active ? "active" : (observation.stopReason ?? "stopped")}`}
+    >
+      <Facts
+        testId="graph-observation"
+        facts={[
+          [
+            "State",
+            observation.active ? "watching" : `stopped (${observation.stopReason ?? "idle"})`,
+          ],
+          ["Batches", observation.batchesProcessed],
+          [
+            "Targeted / fallback",
+            `${observation.targetedCaptures} / ${observation.fullFallbackCaptures}`,
+          ],
+          ["Ignored mutations", observation.ignoredMutations],
+          ["Open shadow roots", observation.observedShadowRoots],
+          ...(lastMutation
+            ? ([
+                [
+                  "Last batch",
+                  `#${lastMutation.seq} · ${lastMutation.captureMode} · ${lastMutation.meaningfulMutations}/${lastMutation.rawMutations} meaningful (${Math.round(lastMutation.coalescedMs)} ms)`,
+                ],
+                [
+                  "Categories",
+                  `+${lastMutation.categories.added} −${lastMutation.categories.removed} text:${lastMutation.categories.text} attr:${lastMutation.categories.attributes} shadow:${lastMutation.categories.shadow} lazy:${lastMutation.categories.lazy}`,
+                ],
+              ] as [string, string | number][])
+            : []),
+        ]}
+      />
+    </Section>
+  );
+}
+
+function LoadMoreSection({ outcome }: { outcome: LoadMoreOutcome }) {
+  return (
+    <Section title={`Incremental load: ${outcome.status}`}>
+      <Facts
+        testId="graph-load-more-result"
+        facts={[
+          ["Outcome", `${outcome.status} (${outcome.stopReason})`],
+          ["Scroll target", outcome.scrollTarget],
+          ["Scroll attempts", outcome.scrollAttempts],
+          ["Initial records", outcome.initialRecords],
+          ["New unique records", outcome.newRecords],
+          ["Updated records", outcome.updatedRecords],
+          ["Duplicates avoided", outcome.duplicatesAvoided],
+          ["Previously observed", outcome.previouslyObservedRecords],
+          ["Total records", outcome.totalRecords],
+          ["Duration", `${Math.round(outcome.durationMs)} ms`],
+          [
+            "End of content",
+            outcome.endOfContentDetected
+              ? `yes (${outcome.endOfContentSignal ?? "detected"})`
+              : "not detected",
+          ],
+          ...(outcome.cancellationNote
+            ? ([["Cancellation", outcome.cancellationNote]] as [string, string][])
+            : []),
+          ...(outcome.ineligibleReasons.length > 0
+            ? ([["Ineligible", outcome.ineligibleReasons.join(", ")]] as [string, string][])
+            : []),
+        ]}
+      />
+    </Section>
+  );
 }
 
 function GraphView({
@@ -164,6 +378,7 @@ function GraphView({
         (kind === "all" || block.kind === kind) &&
         (!needle ||
           block.address.toLowerCase().includes(needle) ||
+          block.logicalId.toLowerCase().includes(needle) ||
           preview(block).toLowerCase().includes(needle)),
     );
   }, [graph, kind, query]);
@@ -225,11 +440,35 @@ function GraphView({
         ) : null}
         {changes ? (
           <p data-testid="graph-changes" className="mt-1 text-text-secondary-chrome">
-            Since revision {changes.previousRevision}: +{changes.added} −{changes.removed} ~
-            {changes.changed} ={changes.unchanged}
+            Since revision {changes.previousRevision} ({changes.captureMode}): +{changes.added} −
+            {changes.removed} ~{changes.changed} ↔{changes.moved} ={changes.unchanged}
+            {changes.previouslyObserved > 0 ? ` ◌${changes.previouslyObserved} prev-obs` : ""}
+            {changes.reappeared > 0 ? ` ↻${changes.reappeared} reappeared` : ""}
+            {changes.newDatasets > 0 ? ` +${changes.newDatasets} ds` : ""}
+            {changes.recycledNodesDetected > 0 ? ` recycled:${changes.recycledNodesDetected}` : ""}
           </p>
         ) : null}
       </Section>
+      {graph.historicalEvidence.length > 0 ? (
+        <Section title={`Historical evidence (${graph.historicalEvidence.length})`}>
+          <ol
+            data-testid="graph-history"
+            className="max-h-36 space-y-0.5 overflow-y-auto font-mono text-[10px]"
+          >
+            {graph.historicalEvidence.slice(-20).map((entry) => (
+              <li key={`${entry.evidenceId}-${entry.supersededAtRevision}`} className="truncate">
+                {entry.logicalId} v{entry.evidenceVersion} ({entry.reason} @rev{" "}
+                {entry.supersededAtRevision}) · {entry.quote}
+              </li>
+            ))}
+          </ol>
+          {graph.truncatedHistory > 0 ? (
+            <p className="mt-1 text-text-secondary-chrome">
+              Evicted older entries: {graph.truncatedHistory}
+            </p>
+          ) : null}
+        </Section>
+      ) : null}
       <Section title={`Blocks (${blocks.length} of ${graph.blocks.length})`}>
         <div className="mb-2 flex gap-2">
           <select
@@ -266,11 +505,14 @@ function GraphView({
                 )}
               >
                 <span className="mr-1 font-mono text-text-secondary-chrome">{b.kind}</span>
+                {b.evidenceVersion > 1 ? <Flag>v{b.evidenceVersion}</Flag> : null}
                 {b.duplicateOf ? <Flag>duplicate</Flag> : null}
                 {b.instructionLike ? <Flag>instruction-like</Flag> : null}
+                {b.kind === "dataset" && b.virtualized ? <Flag>virtualized</Flag> : null}
+                {b.kind === "dataset" && b.collectionAmbiguous ? <Flag>ambiguous</Flag> : null}
                 <span className="break-words">{preview(b).slice(0, 120)}</span>
                 <span className="block font-mono text-[10px] text-text-secondary-chrome">
-                  {b.id}
+                  {b.logicalId} · {b.id} · v{b.evidenceVersion}
                 </span>
               </button>
             </li>
@@ -294,12 +536,22 @@ function GraphView({
 }
 
 function DatasetPreview({ block }: { block: Extract<GraphBlock, { kind: "dataset" }> }) {
-  const fields = block.fields.slice(0, 6);
+  const fields = block.fields.slice(0, 5);
+  const prevObsCount = block.records.filter((r) => r.presence === "previously-observed").length;
   return (
     <div className="mb-2 overflow-x-auto">
+      <p className="mb-1 text-text-secondary-chrome">
+        {block.records.length} records ({block.records.length - prevObsCount} present
+        {prevObsCount > 0 ? `, ${prevObsCount} previously observed` : ""}
+        {block.virtualized ? ", virtualized" : ""}
+        {block.collectionAmbiguous ? ", ambiguous identity" : ""})
+      </p>
       <table data-testid="graph-dataset" className="w-full border-collapse">
         <thead>
           <tr>
+            <th className="border-border border-b px-1 text-left font-normal text-text-secondary-chrome">
+              Identity
+            </th>
             {fields.map((field) => (
               <th
                 key={field.key}
@@ -317,8 +569,15 @@ function DatasetPreview({ block }: { block: Extract<GraphBlock, { kind: "dataset
           </tr>
         </thead>
         <tbody>
-          {block.records.slice(0, 10).map((record) => (
-            <tr key={record.id}>
+          {block.records.slice(0, 15).map((record) => (
+            <tr
+              key={record.id}
+              className={record.presence !== "present" ? "opacity-65" : undefined}
+            >
+              <td className="border-border border-b px-1 align-top font-mono text-[10px]">
+                {record.logicalId.slice(0, 11)} v{record.evidenceVersion}
+                {record.presence === "previously-observed" ? " (prev)" : ""}
+              </td>
               {fields.map((field, i) => (
                 <td key={field.key} className="border-border border-b px-1 align-top">
                   {record.values[i]?.text ?? ""}
@@ -353,7 +612,15 @@ function Provenance({
     <div data-testid="graph-provenance" className="mb-2">
       <Facts
         facts={[
+          ["Logical id", block.logicalId],
           ["Evidence id", block.id],
+          ["Evidence version", `v${block.evidenceVersion}`],
+          ...(block.previousEvidenceId
+            ? ([["Previous evidence", block.previousEvidenceId]] as [string, string][])
+            : []),
+          ["Revisions", `${block.firstSeenRevision} → ${block.lastSeenRevision}`],
+          ["Presence", block.presence],
+          ["Identity", `${block.identityStrategy} (${block.identityConfidence})`],
           ["Kind", block.kind],
           ["Order", block.order],
           ["Region", block.region],
