@@ -6,39 +6,76 @@ import { defaultBrowserPreferences } from "@morph/contracts";
 import { describe, expect, test, vi } from "vitest";
 
 vi.mock("electron", () => ({ nativeTheme: { themeSource: "system", shouldUseDarkColors: false } }));
-const { JsonPreferencesRepository, mergePreferences } = await import("./preferences.js");
+const { JsonPreferencesRepository, PreferencesService, combineChoices, mergePreferences } =
+  await import("./preferences.js");
 const { JsonBrowserSessionRepository } = await import("./browser/session-store.js");
 
 const dir = () => mkdtempSync(join(tmpdir(), "morph-unit-"));
+const stored = (path: string) => JSON.parse(readFileSync(path, "utf8"));
 
 describe("preferences repository", () => {
-  test("migrates the v1 theme-only file", () => {
+  test("migrates the v1 theme-only file without inventing browser choices", () => {
     const path = join(dir(), "preferences.json");
     writeFileSync(path, JSON.stringify({ version: 1, theme: "dark" }));
     const repo = new JsonPreferencesRepository(path);
-    expect(repo.load()).toEqual({ theme: "dark", browser: defaultBrowserPreferences });
+    expect(repo.load()).toEqual({ theme: "dark", browser: {} });
     repo.save(repo.load());
-    expect(JSON.parse(readFileSync(path, "utf8")).version).toBe(2);
+    expect(stored(path)).toEqual({ version: 3, theme: "dark", browser: {} });
     expect(statSync(path).mode & 0o777).toBe(0o600);
+  });
+
+  test("retains every v2 browser value, including the old DuckDuckGo default", () => {
+    const path = join(dir(), "preferences.json");
+    const v2Browser = {
+      sidebar: { width: 280, collapsed: true },
+      search: { engine: "duckduckgo" },
+      startup: { restore: "organization" },
+    };
+    writeFileSync(path, JSON.stringify({ version: 2, theme: "light", browser: v2Browser }));
+    const service = new PreferencesService(new JsonPreferencesRepository(path));
+    expect(service.browser).toEqual(v2Browser);
+  });
+
+  test("new profiles default to Google and persist only explicit choices", () => {
+    const path = join(dir(), "preferences.json");
+    const service = new PreferencesService(new JsonPreferencesRepository(path));
+    expect(service.browser).toEqual(defaultBrowserPreferences);
+    expect(service.browser.search.engine).toBe("google");
+    service.patchBrowser({ sidebar: { width: 300 } });
+    expect(stored(path).browser).toEqual({ sidebar: { width: 300 } });
+    // A later default change still reaches the engine the user never chose.
+    expect(new PreferencesService(new JsonPreferencesRepository(path)).browser.search).toEqual(
+      defaultBrowserPreferences.search,
+    );
+  });
+
+  test("an explicit selection survives, even when it equals the default", () => {
+    const path = join(dir(), "preferences.json");
+    const service = new PreferencesService(new JsonPreferencesRepository(path));
+    service.patchBrowser({ search: { engine: "bing" } });
+    service.patchBrowser({ search: { engine: "google" } });
+    expect(stored(path).browser).toEqual({ search: { engine: "google" } });
+    expect(
+      combineChoices({ search: { engine: "brave" } }, { sidebar: { collapsed: true } }),
+    ).toEqual({ search: { engine: "brave" }, sidebar: { collapsed: true } });
   });
 
   test("quarantines corrupt files and falls back to defaults", () => {
     const path = join(dir(), "preferences.json");
     writeFileSync(path, "{not json");
-    expect(new JsonPreferencesRepository(path).load().theme).toBe("system");
+    expect(new JsonPreferencesRepository(path).load()).toEqual({ theme: "system", browser: {} });
     expect(existsSync(`${path}.corrupt`)).toBe(true);
   });
 
-  test("patches are validated", () => {
+  test("invalid patches are rejected without changing stored choices", () => {
     expect(
       mergePreferences(defaultBrowserPreferences, { sidebar: { width: 300 } }).sidebar,
-    ).toEqual({
-      width: 300,
-      collapsed: false,
-    });
-    expect(() =>
-      mergePreferences(defaultBrowserPreferences, { sidebar: { width: 5000 } }),
-    ).toThrow();
+    ).toEqual({ width: 300, collapsed: false });
+    const path = join(dir(), "preferences.json");
+    const service = new PreferencesService(new JsonPreferencesRepository(path));
+    expect(() => service.patchBrowser({ sidebar: { width: 5000 } })).toThrow();
+    expect(existsSync(path)).toBe(false);
+    expect(service.browser).toEqual(defaultBrowserPreferences);
   });
 });
 

@@ -1,7 +1,8 @@
-import type { PreferencesRepository } from "@morph/browser-core";
+import type { PreferencesRepository, StoredPreferences } from "@morph/browser-core";
 import {
   type BrowserPreferences,
   type BrowserPreferencesPatch,
+  browserPreferencesPatchSchema,
   browserPreferencesSchema,
   defaultBrowserPreferences,
   type ThemePreference,
@@ -18,32 +19,42 @@ const v2Schema = z.object({
   theme: themePreferenceSchema,
   browser: browserPreferencesSchema,
 });
+/** v3 stores explicit choices only (AD-37). */
+const v3Schema = z.object({
+  version: z.literal(3),
+  theme: themePreferenceSchema,
+  browser: browserPreferencesPatchSchema,
+});
 
-type Stored = { theme: ThemePreference; browser: BrowserPreferences };
-
-/** JSON implementation of the preferences port, with v1 (theme only) to v2 migration. */
+/**
+ * JSON implementation of the preferences port. Migrations: v1 (theme only) had no browser
+ * choices; every v2 browser value is retained as an explicit choice, because v2 cannot tell an
+ * inherited default from a selection (AD-37: existing preferences are kept).
+ */
 export class JsonPreferencesRepository implements PreferencesRepository {
   private readonly file: JsonFile;
   constructor(path: string) {
     this.file = new JsonFile(path);
   }
 
-  load(): Stored {
+  load(): StoredPreferences {
     const raw = this.file.read();
+    const v3 = v3Schema.safeParse(raw);
+    if (v3.success) return { theme: v3.data.theme, browser: v3.data.browser };
     const v2 = v2Schema.safeParse(raw);
     if (v2.success) return { theme: v2.data.theme, browser: v2.data.browser };
     const v1 = v1Schema.safeParse(raw);
-    if (v1.success)
-      return { theme: v1.data.theme, browser: structuredClone(defaultBrowserPreferences) };
+    if (v1.success) return { theme: v1.data.theme, browser: {} };
     if (raw !== null) this.file.quarantine();
-    return { theme: "system", browser: structuredClone(defaultBrowserPreferences) };
+    return { theme: "system", browser: {} };
   }
 
-  save(value: Stored): void {
-    this.file.write({ version: 2, theme: value.theme, browser: value.browser });
+  save(value: StoredPreferences): void {
+    this.file.write({ version: 3, theme: value.theme, browser: value.browser });
   }
 }
 
+/** Applies a validated patch on top of complete preferences. */
 export function mergePreferences(
   current: BrowserPreferences,
   patch: BrowserPreferencesPatch,
@@ -55,17 +66,38 @@ export function mergePreferences(
   });
 }
 
+/** Records a new explicit choice on top of earlier ones. Absent fields stay unchosen. */
+export function combineChoices(
+  chosen: BrowserPreferencesPatch,
+  patch: BrowserPreferencesPatch,
+): BrowserPreferencesPatch {
+  const section = <T extends object>(a: T | undefined, b: T | undefined) => {
+    const merged = Object.fromEntries(
+      Object.entries({ ...a, ...b }).filter(([, value]) => value !== undefined),
+    );
+    return Object.keys(merged).length > 0 ? (merged as T) : undefined;
+  };
+  return browserPreferencesPatchSchema.parse({
+    sidebar: section(chosen.sidebar, patch.sidebar),
+    search: section(chosen.search, patch.search),
+    startup: section(chosen.startup, patch.startup),
+  });
+}
+
 /** Main-owned preferences. The renderer mirrors them through validated IPC. */
 export class PreferencesService {
-  private value: Stored;
+  private stored: StoredPreferences;
+  private effective: BrowserPreferences;
   private readonly listeners = new Set<(prefs: BrowserPreferences) => void>();
 
   constructor(private readonly repository: PreferencesRepository) {
-    this.value = repository.load();
+    this.stored = repository.load();
+    this.effective = mergePreferences(defaultBrowserPreferences, this.stored.browser);
   }
 
+  /** Effective settings: explicit choices over current defaults. */
   get browser(): BrowserPreferences {
-    return this.value.browser;
+    return this.effective;
   }
 
   get themeState(): ThemeState {
@@ -76,21 +108,25 @@ export class PreferencesService {
   }
 
   applyStoredTheme(): void {
-    nativeTheme.themeSource = this.value.theme;
+    nativeTheme.themeSource = this.stored.theme;
   }
 
   setTheme(theme: ThemePreference): ThemeState {
-    this.value = { ...this.value, theme };
-    this.repository.save(this.value);
+    this.stored = { ...this.stored, theme };
+    this.repository.save(this.stored);
     nativeTheme.themeSource = theme;
     return this.themeState;
   }
 
+  /** Records the patch as explicit choices. Throws (and changes nothing) when it is invalid. */
   patchBrowser(patch: BrowserPreferencesPatch): BrowserPreferences {
-    this.value = { ...this.value, browser: mergePreferences(this.value.browser, patch) };
-    this.repository.save(this.value);
-    for (const listener of this.listeners) listener(this.value.browser);
-    return this.value.browser;
+    const browser = combineChoices(this.stored.browser, patch);
+    const effective = mergePreferences(defaultBrowserPreferences, browser);
+    this.stored = { ...this.stored, browser };
+    this.effective = effective;
+    this.repository.save(this.stored);
+    for (const listener of this.listeners) listener(effective);
+    return effective;
   }
 
   onBrowserChanged(listener: (prefs: BrowserPreferences) => void): () => void {

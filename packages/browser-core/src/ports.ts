@@ -1,4 +1,4 @@
-import type { BrowserPreferences, ThemePreference } from "@morph/contracts";
+import type { BrowserPreferencesPatch, ThemePreference } from "@morph/contracts";
 import type { PersistedSession } from "./session.js";
 
 /**
@@ -6,9 +6,18 @@ import type { PersistedSession } from "./session.js";
  * packages/persistence replaces the implementation with SQLite repositories without changing
  * callers.
  */
+/**
+ * What preferences persist: the theme and only the browser settings the user explicitly chose.
+ * Unchosen settings follow `defaultBrowserPreferences`, so a changed default reaches them (AD-37).
+ */
+export interface StoredPreferences {
+  theme: ThemePreference;
+  browser: BrowserPreferencesPatch;
+}
+
 export interface PreferencesRepository {
-  load(): { theme: ThemePreference; browser: BrowserPreferences };
-  save(value: { theme: ThemePreference; browser: BrowserPreferences }): void;
+  load(): StoredPreferences;
+  save(value: StoredPreferences): void;
 }
 
 export interface BrowserSessionRepository {
