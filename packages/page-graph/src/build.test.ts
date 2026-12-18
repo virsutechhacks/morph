@@ -208,10 +208,17 @@ describe("normalization and safety", () => {
         h(2, "History"),
         p("[ edit ]", [{ text: "edit", href: "/edit?section=1" }]),
         p("Main article: History of things", [{ text: "History of things", href: "/h" }]),
+        p("alice and bob fix: handle resize events (#5) a43 · 2 hours ago", [
+          { text: "alice", href: "/u/alice" },
+          { text: "bob", href: "/u/bob" },
+          { text: "fix: handle resize events (", href: "/c/a43" },
+          { text: "#5", href: "/pull/5" },
+          { text: "a43", href: "/c/a43" },
+        ]),
       ]),
     );
     expect(graph.navigation.map((l) => l.text)).toEqual(["Home", "Docs", "Blog"]);
-    expect(graph.blocks.map((b) => b.kind)).toEqual(["heading", "paragraph"]);
+    expect(graph.blocks.map((b) => b.kind)).toEqual(["heading", "paragraph", "paragraph"]);
     expect(graph.coverage.excluded).toMatchObject({ linkClusters: 1, affordances: 1 });
   });
 
@@ -400,6 +407,12 @@ describe("datasets", () => {
       story(String(i), `story number ${i}`, `${i} points`),
     );
     expect(build(raw([records(many)])).pageType).toBe("listing");
+    // Records that are outweighed by an article's prose (related links, citations) do not make
+    // the page a listing.
+    const prose = Array.from({ length: 6 }, (_, i) =>
+      p(`Paragraph ${i} explains how engines parse markup, build trees, lay out and paint pages.`),
+    );
+    expect(build(raw([...prose, records(many)])).pageType).toBe("article");
   });
 });
 

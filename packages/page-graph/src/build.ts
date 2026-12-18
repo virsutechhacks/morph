@@ -241,8 +241,13 @@ export function buildPageGraph(raw: RawCapture, options: BuildOptions): PageGrap
         if (!text) break;
         const links = cleanLinks(rawBlock.links);
         const textLetters = letters(text).length;
-        if (links.length >= 3 && linkLetters(links) >= textLetters * 0.8) {
-          // A cluster of links (menus, breadcrumbs, tag lists) is navigation, not prose.
+        if (
+          links.length >= 3 &&
+          linkLetters(links) >= textLetters * 0.8 &&
+          links.every((link) => countWords(link.text) <= 3)
+        ) {
+          // A cluster of short links (menus, breadcrumbs, tag lists) is navigation, not prose.
+          // Links that read as phrases (titles, messages) keep the paragraph as content.
           excluded.linkClusters += 1;
           navigation.push(...links);
           break;
@@ -592,7 +597,7 @@ export function classifyPage(blocks: GraphBlock[]): PageType {
     else if (block.kind === "code") codeWords += words;
   }
   if (total < 20 && records === 0) return "empty";
-  if (records >= 5 && recordWords >= total * 0.4) return "listing";
+  if (records >= 5 && recordWords >= total * 0.4 && recordWords >= prose) return "listing";
   if (codeWords >= total * 0.3) return "code";
   if (tableWords >= total * 0.5) return "data";
   if (prose >= total * 0.5 && paragraphs >= 3) return "article";
