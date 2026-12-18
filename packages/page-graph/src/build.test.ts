@@ -339,6 +339,73 @@ describe("tables", () => {
     expect(block.anchor.fragment).toBe("prices");
   });
 
+  test("grouped column headers and row headers spanning rows label every cell", () => {
+    const graph = validate(
+      build(
+        raw([
+          {
+            kind: "table",
+            region: "main",
+            anchor: null,
+            caption: "Revenue by region",
+            rows: table([
+              {
+                section: "head",
+                cells: [
+                  cell("Region", true, { rowspan: 2 }),
+                  cell("2025", true, { colspan: 2 }),
+                  cell("2026", true, { colspan: 2 }),
+                ],
+              },
+              {
+                section: "head",
+                cells: [cell("Q1", true), cell("Q2", true), cell("Q1", true), cell("Q2", true)],
+              },
+              {
+                section: "body",
+                cells: [
+                  cell("North", true, { scope: "row" }),
+                  cell("$1.2M"),
+                  cell("$1.4M"),
+                  cell("$1.5M"),
+                  cell("$1.7M"),
+                ],
+              },
+              {
+                section: "body",
+                cells: [
+                  cell("West", true, { scope: "row", rowspan: 2 }),
+                  cell("$0.8M"),
+                  cell("$0.9M"),
+                  cell("$1.0M"),
+                  cell("$1.1M"),
+                ],
+              },
+              {
+                section: "body",
+                cells: [cell("$0.2M"), cell("$0.3M"), cell("$0.3M"), cell("$0.4M")],
+              },
+            ]),
+            truncatedRows: 0,
+            truncatedColumns: 0,
+          },
+        ]),
+      ),
+    );
+    const block = graph.blocks[0] as Extract<GraphBlock, { kind: "table" }>;
+    expect(block.columns.map((c) => c.label)).toEqual([
+      "Region",
+      "2025 / Q1",
+      "2025 / Q2",
+      "2026 / Q1",
+      "2026 / Q2",
+    ]);
+    expect(block.rows.slice(2).map((r) => r.label)).toEqual(["North", "West", "West"]);
+    // The continued row's cells start after the spanning header, in their true columns.
+    expect(block.rows[4]?.cells.map((c) => c.column)).toEqual([1, 2, 3, 4]);
+    expect(block.columns[1]?.type).toBe("currency");
+  });
+
   test("table rows keep their ids when another row is added or edited", () => {
     const rows = (body: string[][]) =>
       raw([

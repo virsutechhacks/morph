@@ -46,6 +46,8 @@ export function shapeTable(raw: RawTable, clean: CellCleaner, lang: string | nul
   const occupied: boolean[][] = raw.rows.map(() => []);
   let droppedColumns = 0;
   const rows: ShapedRow[] = [];
+  /** Labels of row headers that span down into later rows, by row index. */
+  const spannedLabels: (string | null)[] = [];
   let width = 0;
   raw.rows.forEach((row, r) => {
     let column = 0;
@@ -80,9 +82,13 @@ export function shapeTable(raw: RawTable, clean: CellCleaner, lang: string | nul
     const first = cells[0];
     const rowHeader =
       first?.header && !allHeader && (row.cells[0]?.scope === "row" || first.column === 0);
+    const label = rowHeader && first ? first.text || null : null;
+    // A row header spanning several rows labels each of them, not only the first.
+    if (label && first && first.rowspan > 1)
+      for (let dr = 1; dr < first.rowspan; dr++) spannedLabels[r + dr] ??= label;
     rows.push({
       header: row.section === "head" || allHeader,
-      label: rowHeader && first ? first.text || null : null,
+      label: label ?? spannedLabels[r] ?? null,
       cells,
     });
   });
