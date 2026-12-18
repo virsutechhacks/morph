@@ -73,6 +73,33 @@ export type LifecycleEvent =
 
 export type LifecycleRejection = "unknown-tab" | "stale-source" | "stale-document" | "superseded";
 
+/**
+ * The document a tab shows: the identity that page capture and later generations attach to.
+ * A committed cross-document navigation starts a new page instance; a meaningful same-document
+ * route advances the navigation epoch (SYSTEM.md "Tab lifecycle and concurrency").
+ */
+export interface TabDocument {
+  tabId: TabId;
+  pageInstanceId: number;
+  navigationEpoch: number;
+  url: string | null;
+  lifecycle: TabLifecycle;
+}
+
+export const tabDocument = (tab: {
+  id: TabId;
+  pageInstanceId: number;
+  navigationEpoch: number;
+  url: string | null;
+  lifecycle: TabLifecycle;
+}): TabDocument => ({
+  tabId: tab.id,
+  pageInstanceId: tab.pageInstanceId,
+  navigationEpoch: tab.navigationEpoch,
+  url: tab.url,
+  lifecycle: tab.lifecycle,
+});
+
 export interface CreateTabOptions {
   spaceId?: SpaceId;
   url?: string | null;
@@ -132,6 +159,17 @@ export class BrowserModel {
 
   tab(tabId: TabId): Readonly<TabRecord> {
     return this.tabs.get(tabId) ?? fail("browser.unknown_tab", "Unknown tab");
+  }
+
+  /** The document a tab shows now, or null for an unknown tab. */
+  document(tabId: string): TabDocument | null {
+    const tab = this.tabs.get(tabId as TabId);
+    return tab ? tabDocument(tab) : null;
+  }
+
+  /** Every open tab's current document, across spaces. */
+  documents(): TabDocument[] {
+    return [...this.tabs.values()].map(tabDocument);
   }
 
   space(spaceId: SpaceId): Readonly<SpaceRecord> {

@@ -229,6 +229,28 @@ describe("lifecycle events", () => {
     expect(m.tab(tab).pageInstanceId).toBe(page);
   });
 
+  test("documents expose each tab's current identity across spaces", () => {
+    const { m, tab, source } = live();
+    m.applyLifecycle(tab, source, { type: "navigation-committed", url: url("a") });
+    m.applyLifecycle(tab, source, { type: "loading-changed", loading: false });
+    const other = m.createTab({ spaceId: m.createSpace("Work") });
+    expect(m.document(tab)).toEqual({
+      tabId: tab,
+      pageInstanceId: m.tab(tab).pageInstanceId,
+      navigationEpoch: 1,
+      url: url("a"),
+      lifecycle: "ready",
+    });
+    expect(m.documents().map((d) => d.tabId)).toEqual([tab, other]);
+    // Page instances are unique across tabs, so evidence from two tabs never shares identity.
+    const second = m.createTab({ url: url("a") });
+    m.bindWebContents(second, 8);
+    m.applyLifecycle(second, { webContentsId: 8 }, { type: "navigation-committed", url: url("a") });
+    expect(m.document(second)?.pageInstanceId).not.toBe(m.document(tab)?.pageInstanceId);
+    m.closeTab(tab);
+    expect(m.document(tab)).toBeNull();
+  });
+
   test("events from a replaced or unknown webContents are rejected", () => {
     const { m, tab } = live();
     const before = m.currentRevision;
