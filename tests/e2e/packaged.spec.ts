@@ -52,6 +52,13 @@ test("packaged app serves the static export with no Next server and starts the m
       ok: false,
       error: expect.objectContaining({ code: "capture.unavailable" }),
     });
+    const cancel = await page.evaluate(() =>
+      window.morph?.capture.cancel({ tabId: "tab_packaged-check" }),
+    );
+    expect(cancel).toEqual({
+      ok: false,
+      error: expect.objectContaining({ code: "capture.unavailable" }),
+    });
   } finally {
     await app.close();
   }
