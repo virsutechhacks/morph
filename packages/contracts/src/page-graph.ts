@@ -358,6 +358,28 @@ export const pageGraphSchema = z.object({
 });
 export type PageGraph = z.infer<typeof pageGraphSchema>;
 
+/** Citation of one evidence unit (BOUNDARIES.md "Source reference"). */
+export const sourceReferenceSchema = z.object({
+  id: z.string().regex(/^src_[0-9a-f]{16}$/),
+  evidenceId: evidenceIdSchema,
+  /** The block holding the unit; equal to evidenceId for whole blocks. */
+  blockId: evidenceIdSchema,
+  unit: z.enum(["block", "table-row", "record"]),
+  captureId: captureIdSchema,
+  tabId: tabIdSchema,
+  pageInstanceId: z.number().int().positive(),
+  captureRevision: z.number().int().positive(),
+  capturedAt: z.iso.datetime(),
+  /** The actual page URL. */
+  url: z.string().max(8192),
+  /** The page URL with the source anchor's fragment, when the page provides one. */
+  locator: z.string().max(8192),
+  anchor: sourceAnchorSchema,
+  /** Verified link target of the unit itself (a record's primary link), if any. */
+  target: webUrl.nullable(),
+});
+export type SourceReference = z.infer<typeof sourceReferenceSchema>;
+
 /** Difference between two captures of the same page instance, by evidence unit. */
 export const graphChangesSchema = z.object({
   previousCaptureId: captureIdSchema,
