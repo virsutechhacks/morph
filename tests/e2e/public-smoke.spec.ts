@@ -71,7 +71,12 @@ test("searches with the default engine (Google, AD-37) from the address field", 
   await expect
     .poll(async () => (await activeTab())?.url ?? "", { timeout: 20_000 })
     .toMatch(/^https:\/\/(?:www|consent)\.google\.com\//);
-  expect(decodeURIComponent((await activeTab())?.url ?? "")).toContain("q=morph+browser+electron");
+  // Spaces may be encoded as %20 or +, and a consent page carries the search in `continue`.
+  const url = new URL((await activeTab())?.url ?? "");
+  const continued = url.searchParams.get("continue");
+  const query =
+    url.searchParams.get("q") ?? (continued ? new URL(continued).searchParams.get("q") : null);
+  expect(query).toBe("morph browser electron");
 });
 
 test("certificate errors are shown and never bypassed", async () => {
