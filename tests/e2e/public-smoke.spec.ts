@@ -100,6 +100,11 @@ const capturePage = async (url: string, title: RegExp): Promise<PageGraph> => {
   await expect.poll(async () => (await activeTab())?.lifecycle, { timeout: 30_000 }).toBe("ready");
   // Let late layout settle; capture reads what is rendered now.
   await page.waitForTimeout(1500);
+  return captureCurrent();
+};
+
+/** Captures the active tab's current document without navigating. */
+const captureCurrent = async (): Promise<PageGraph> => {
   const tab = await activeTab();
   const result = (await page.evaluate((request) => window.morph?.capture.page(request), {
     tabId: tab?.id ?? "",
@@ -156,4 +161,16 @@ test("captures the Hacker News front page as records", async () => {
     expect(stories.records.every((r) => r.url !== null && r.title)).toBe(true);
     expect(new Set(stories.records.map((r) => r.key)).size).toBe(stories.records.length);
   }
+});
+
+test("captures a documentation page with tables, code and stable evidence", async () => {
+  const url = "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/table";
+  const graph = await capturePage(url, /table/i);
+  expect(graph.coverage.counts.headings).toBeGreaterThan(5);
+  expect(graph.coverage.counts.code).toBeGreaterThan(3);
+  expect(graph.coverage.counts.tables).toBeGreaterThan(0);
+  // The same document captured again keeps every piece of evidence (a reload is a new document).
+  const again = await captureCurrent();
+  expect(again.source.captureRevision).toBe(graph.source.captureRevision + 1);
+  expect(again.blocks.map((b) => b.id)).toEqual(graph.blocks.map((b) => b.id));
 });
