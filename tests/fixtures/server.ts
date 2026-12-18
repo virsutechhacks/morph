@@ -1,5 +1,6 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
+import { capturePages } from "./capture-pages";
 
 /**
  * Deterministic local website fixtures for Electron E2E tests (VERIFICATION.md: fixtures cover
@@ -74,8 +75,18 @@ const routes: Record<string, (req: IncomingMessage, res: ServerResponse) => void
   },
 };
 
-function send(res: ServerResponse, status: number, type: string, body: string) {
-  res.writeHead(status, { "content-type": `${type}; charset=utf-8`, "cache-control": "no-store" });
+function send(
+  res: ServerResponse,
+  status: number,
+  type: string,
+  body: string,
+  headers: Record<string, string> = {},
+) {
+  res.writeHead(status, {
+    ...headers,
+    "content-type": `${type}; charset=utf-8`,
+    "cache-control": "no-store",
+  });
   res.end(body);
 }
 
@@ -85,7 +96,9 @@ export async function startFixtureServer(): Promise<FixtureServer> {
     const path = new URL(req.url ?? "/", "http://fixture").pathname;
     hits.set(path, (hits.get(path) ?? 0) + 1);
     const route = routes[path] ?? (path.startsWith("/spa") ? routes["/spa"] : undefined);
+    const document = capturePages[path];
     if (route) route(req, res);
+    else if (document) send(res, 200, document.type, document.body, document.headers);
     else send(res, 404, "text/html", page("Not found", "<p>No such fixture.</p>"));
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
