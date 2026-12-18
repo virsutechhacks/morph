@@ -50,6 +50,9 @@ const bridge: MorphBridge = {
   ui: {
     onCommand: (listener) => subscribe("ui:command", listener),
   },
+  capture: {
+    page: (request) => invoke("capture:page", request),
+  },
 };
 
 contextBridge.exposeInMainWorld("morph", Object.freeze(bridge));
