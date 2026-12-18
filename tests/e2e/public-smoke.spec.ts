@@ -1,3 +1,4 @@
+import type { CaptureOutcome, PageGraph } from "@morph/contracts";
 import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
 import { inView, launch, snapshot, views } from "./helpers";
 
@@ -85,4 +86,74 @@ test("certificate errors are shown and never bypassed", async () => {
   await expect(page.getByTestId("load-failure")).toContainText("certificate");
   expect((await activeTab())?.lifecycle).toBe("failed");
   expect((await views(app)).attached).toHaveLength(0);
+});
+
+/**
+ * Page capture on real, complex public pages (Phase 5). Counts and timings are attached to the
+ * report so each run records what the extractor actually found.
+ */
+const capturePage = async (url: string, title: RegExp): Promise<PageGraph> => {
+  await go(url);
+  await expect
+    .poll(async () => (await activeTab())?.title ?? "", { timeout: 30_000 })
+    .toMatch(title);
+  await expect.poll(async () => (await activeTab())?.lifecycle, { timeout: 30_000 }).toBe("ready");
+  // Let late layout settle; capture reads what is rendered now.
+  await page.waitForTimeout(1500);
+  const tab = await activeTab();
+  const result = (await page.evaluate((request) => window.morph?.capture.page(request), {
+    tabId: tab?.id ?? "",
+    pageInstanceId: tab?.pageInstanceId ?? 0,
+  })) as { ok: true; value: CaptureOutcome } | { ok: false; error: { code: string } };
+  if (!result.ok) throw new Error(`capture failed: ${result.error.code}`);
+  if (result.value.status !== "captured")
+    throw new Error(`not captured: ${result.value.reasons.join(", ")}`);
+  const graph = result.value.graph;
+  const { counts } = graph.coverage;
+  const summary = {
+    url: graph.source.url,
+    pageType: graph.pageType,
+    coverage: [graph.coverage.status, ...graph.coverage.reasons].join(" "),
+    blocks: counts.blocks,
+    headings: counts.headings,
+    paragraphs: counts.paragraphs,
+    lists: counts.lists,
+    tables: counts.tables,
+    code: counts.code,
+    datasets: counts.datasets,
+    records: counts.records,
+    extractMs: Math.round(graph.timings.extractMs),
+    totalMs: Math.round(graph.timings.totalMs),
+  };
+  test.info().annotations.push({ type: "capture", description: JSON.stringify(summary) });
+  console.log(`capture ${JSON.stringify(summary)}`);
+  expect(graph.timings.totalMs).toBeLessThanOrEqual(graph.timings.budgetMs);
+  return graph;
+};
+
+test("captures a Wikipedia article", async () => {
+  const graph = await capturePage("https://en.wikipedia.org/wiki/Web_browser", /Web browser/);
+  expect(graph.pageType).toBe("article");
+  expect(graph.coverage.counts.headings).toBeGreaterThan(5);
+  expect(graph.coverage.counts.paragraphs).toBeGreaterThan(15);
+  expect(graph.blocks.find((b) => b.kind === "heading")).toMatchObject({ text: "Web browser" });
+});
+
+test("captures a GitHub repository page", async () => {
+  const graph = await capturePage("https://github.com/electron/electron", /electron/i);
+  expect(graph.coverage.counts.headings).toBeGreaterThan(3);
+  expect(graph.coverage.counts.paragraphs).toBeGreaterThan(5);
+  // The file listing is a table or a dataset of rows; the README has code blocks.
+  expect(graph.coverage.counts.tables + graph.coverage.counts.datasets).toBeGreaterThan(0);
+});
+
+test("captures the Hacker News front page as records", async () => {
+  const graph = await capturePage("https://news.ycombinator.com/", /Hacker News/);
+  expect(graph.pageType).toBe("listing");
+  const stories = graph.blocks.find((b) => b.kind === "dataset" && b.records.length >= 20);
+  expect(stories?.kind).toBe("dataset");
+  if (stories?.kind === "dataset") {
+    expect(stories.records.every((r) => r.url !== null && r.title)).toBe(true);
+    expect(new Set(stories.records.map((r) => r.key)).size).toBe(stories.records.length);
+  }
 });
