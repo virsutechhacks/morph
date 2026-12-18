@@ -130,6 +130,7 @@ function createWindow(): BrowserWindow {
   win.webContents.on("zoom-changed", () => win.webContents.setZoomLevel(0));
   win.on("closed", () => {
     untrustWebContents(id);
+    capture?.dispose();
     controller.detachWindow();
     mainWindow = null;
   });
@@ -185,7 +186,12 @@ function createCaptureService(): CaptureService {
       clock: () => new Date(),
       randomId: () => randomBytes(16).toString("hex"),
     },
-    { allowLoopback: !app.isPackaged && process.env.MORPH_CAPTURE_ALLOW_LOOPBACK === "1" },
+    {
+      allowLoopback: !app.isPackaged && process.env.MORPH_CAPTURE_ALLOW_LOOPBACK === "1",
+      onUpdate: (event) => {
+        if (!app.isPackaged) broadcast("capture:updated", event);
+      },
+    },
   );
 }
 
@@ -237,6 +243,14 @@ function registerIpc(): void {
     captureAvailable();
     return { ok: true as const, value: { cancelled: capture.cancel(tabId) } };
   });
+  handle("capture:observe", async (request) => {
+    captureAvailable();
+    return { ok: true as const, value: await capture.observe(request) };
+  });
+  handle("capture:load-more", async (request) => {
+    captureAvailable();
+    return { ok: true as const, value: await capture.loadMore(request) };
+  });
   nativeTheme.on("updated", () => broadcast("theme:changed", preferences.themeState));
   preferences.onBrowserChanged((prefs) => broadcast("preferences:changed", prefs));
   api.onChange((state) => broadcast("api:state-changed", state));
@@ -278,6 +292,7 @@ app.on("window-all-closed", () => {
   if (process.platform !== "darwin") app.quit();
 });
 app.on("before-quit", () => {
+  capture?.dispose();
   controller?.flush();
   api.stop();
 });

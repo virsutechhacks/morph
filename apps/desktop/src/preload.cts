@@ -53,6 +53,9 @@ const bridge: MorphBridge = {
   capture: {
     page: (request) => invoke("capture:page", request),
     cancel: (request) => invoke("capture:cancel", request),
+    observe: (request) => invoke("capture:observe", request),
+    loadMore: (request) => invoke("capture:load-more", request),
+    onUpdated: (listener) => subscribe("capture:updated", listener),
   },
 };
 
