@@ -12,6 +12,7 @@ import {
   uiCommandEventSchema,
   viewBackdropSchema,
 } from "./browser.js";
+import { contextRequestSchema, databaseStatusSchema, inspectionSchema } from "./context.js";
 import { resultSchema } from "./errors.js";
 import {
   captureCancelRequestSchema,
@@ -46,6 +47,13 @@ export type AppInfo = z.infer<typeof appInfoSchema>;
  * schemas. Main validates sender and request; preload exposes one function per channel.
  */
 export const ipcContract = {
+  "context:status": {
+    request: z.undefined(),
+    response: resultSchema(
+      databaseStatusSchema.extend({ failedTabs: z.array(tabIdSchema).max(8) }),
+    ),
+  },
+  "context:inspect": { request: contextRequestSchema, response: resultSchema(inspectionSchema) },
   "app:get-info": { request: z.undefined(), response: resultSchema(appInfoSchema) },
   "theme:get": { request: z.undefined(), response: resultSchema(themeStateSchema) },
   "theme:set": { request: themePreferenceSchema, response: resultSchema(themeStateSchema) },
@@ -108,6 +116,7 @@ export const ipcEventContract = {
   "preferences:changed": browserPreferencesSchema,
   "ui:command": uiCommandEventSchema,
   "capture:updated": captureUpdateEventSchema,
+  "context:changed": tabIdSchema,
 } as const;
 export type IpcEventChannel = keyof typeof ipcEventContract;
 export type IpcEventPayload<C extends IpcEventChannel> = z.infer<(typeof ipcEventContract)[C]>;
@@ -150,6 +159,11 @@ export interface MorphBridge {
   };
   ui: {
     onCommand(listener: (event: IpcEventPayload<"ui:command">) => void): () => void;
+  };
+  context: {
+    status(): Promise<IpcResponse<"context:status">>;
+    inspect(request: IpcRequest<"context:inspect">): Promise<IpcResponse<"context:inspect">>;
+    onChanged(listener: (tabId: string) => void): () => void;
   };
   capture: {
     page(request: IpcRequest<"capture:page">): Promise<IpcResponse<"capture:page">>;

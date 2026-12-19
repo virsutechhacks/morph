@@ -6,6 +6,8 @@ directories:
 files:
   - dist/**
   - package.json
+  - "!**/better-sqlite3/prebuilds/{linux*,win32*}.node"
+  - "!**/better-sqlite3/{deps,src}/**"
 extraResources:
   - from: ../browser-ui/out
     to: ui

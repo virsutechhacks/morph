@@ -30,14 +30,27 @@ test("renderer is isolated: no Node globals, only the narrow bridge", async () =
     process: typeof (globalThis as { process?: unknown }).process,
     bridgeKeys: Object.keys((window as unknown as { morph: object }).morph).sort(),
     captureKeys: Object.keys((window as unknown as { morph: { capture: object } }).morph.capture),
+    contextKeys: Object.keys(window.morph?.context ?? {}),
     frozen: Object.isFrozen((window as unknown as { morph: object }).morph),
   }));
   expect(globals).toEqual({
     require: "undefined",
     process: "undefined",
-    bridgeKeys: ["api", "app", "browser", "capture", "menu", "preferences", "theme", "ui", "view"],
+    bridgeKeys: [
+      "api",
+      "app",
+      "browser",
+      "capture",
+      "context",
+      "menu",
+      "preferences",
+      "theme",
+      "ui",
+      "view",
+    ],
     // Narrow typed capture surface; no generic invocation (AD-42, Phase 6).
     captureKeys: ["page", "cancel", "observe", "loadMore", "onUpdated"],
+    contextKeys: ["status", "inspect", "onChanged"],
     frozen: true,
   });
 });

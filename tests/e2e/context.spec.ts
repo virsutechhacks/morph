@@ -1,0 +1,79 @@
+import type { SnapshotKey } from "@morph/contracts";
+import { expect, type Page, test } from "@playwright/test";
+import { startFixtureServer } from "../fixtures/server";
+import { clickMenu, launch, snapshot } from "./helpers";
+
+async function status(page: Page) {
+  const result = await page.evaluate(() => window.morph?.context.status());
+  if (!result?.ok) throw new Error(result?.error.code ?? "Missing context bridge");
+  return result.value;
+}
+const inspect = (page: Page, sources: SnapshotKey[], objective: string) =>
+  page.evaluate((request) => window.morph?.context.inspect(request), { sources, objective });
+
+test("FTS5 and context are bound to selected captures, revisions, navigation and tab lifetime", async () => {
+  const fx = await startFixtureServer();
+  const { app, page } = await launch(undefined, { MORPH_CAPTURE_ALLOW_LOOPBACK: "1" });
+  try {
+    const capture = async (path: string) => {
+      await clickMenu(app, "new-tab");
+      await page.getByTestId("palette-input").fill(`${fx.origin}/capture/${path}`);
+      await page.getByTestId("palette-input").press("Enter");
+      await expect
+        .poll(async () => (await snapshot(page)).tabs.find((t) => t.url?.endsWith(path))?.lifecycle)
+        .toBe("ready");
+      const tab = (await snapshot(page)).tabs.find((t) => t.url?.endsWith(path));
+      if (!tab) throw new Error("Missing tab");
+      const result = await page.evaluate((req) => window.morph?.capture.page(req), {
+        tabId: tab.id,
+        pageInstanceId: tab.pageInstanceId,
+      });
+      if (!result?.ok || result.value.status !== "captured") throw new Error("Capture failed");
+      const db = await status(page);
+      expect(db.fts5).toBe(true);
+      const key = db.snapshots.find((s) => s.key.tabId === tab.id)?.key;
+      if (!key) throw new Error("Missing snapshot");
+      return key;
+    };
+    const a = await capture("article"),
+      b = await capture("records");
+    const single = await inspect(page, [a], "Shadow DOM previous instructions Graphite");
+    if (!single?.ok) throw new Error(single?.error.code);
+    expect(
+      single.value.pack.records.some(
+        (r) => r.reference.unit === "table-row" && r.text.includes("Shadow DOM"),
+      ),
+    ).toBe(true);
+    expect(single.value.pack.records.some((r) => r.instructionLike)).toBe(true);
+    expect(JSON.stringify(single.value)).not.toContain("Graphite Notebook");
+    const both = await inspect(page, [a, b], "Shadow Graphite");
+    if (!both?.ok) throw new Error(both?.error.code);
+    expect(
+      both.value.pack.records.some(
+        (r) => r.reference.unit === "record" && r.text.includes("Graphite Notebook"),
+      ),
+    ).toBe(true);
+    expect(new Set(both.value.pack.records.map((r) => r.reference.tabId)).size).toBe(2);
+    await page.evaluate((req) => window.morph?.capture.page(req), {
+      tabId: b.tabId,
+      pageInstanceId: b.pageInstanceId,
+    });
+    expect(await inspect(page, [b], "Graphite")).toMatchObject({
+      ok: false,
+      error: { code: "capture.stale" },
+    });
+    const field = page.getByTestId("address-field");
+    await field.click();
+    await field.fill(`${fx.origin}/a`);
+    await field.press("Enter");
+    await expect.poll(async () => (await status(page)).snapshots.map((s) => s.key)).toEqual([a]);
+    await page.evaluate(
+      (tabId) => window.morph?.browser.execute({ type: "tab.close", tabId }),
+      a.tabId,
+    );
+    expect((await status(page)).snapshots).toHaveLength(0);
+  } finally {
+    await app.close();
+    await fx.close();
+  }
+});

@@ -22,6 +22,7 @@ import {
 } from "./browser/menus.js";
 import { JsonBrowserSessionRepository } from "./browser/session-store.js";
 import { NetworkOriginTracker } from "./capture/network-origin.js";
+import { LocalContext } from "./context.js";
 import { broadcast, handle, trustWebContents, untrustWebContents } from "./ipc.js";
 import { isTrustedUrl } from "./ipc-security.js";
 import { APP_ORIGIN, devServerUrl, preloadPath, uiRoot } from "./paths.js";
@@ -47,6 +48,7 @@ let preferences: PreferencesService;
 let browsingContents: Electron.Session;
 let networkOrigins: NetworkOriginTracker | null = null;
 let capture: CaptureService;
+let context: LocalContext;
 
 function hardenTrustedSession(): void {
   // The trusted UI needs no web permissions.
@@ -188,6 +190,8 @@ function createCaptureService(): CaptureService {
     },
     {
       allowLoopback: !app.isPackaged && process.env.MORPH_CAPTURE_ALLOW_LOOPBACK === "1",
+      onRetained: (graph) => context.retain(graph),
+      onForgotten: (tabId) => context.forget(tabId),
       onUpdate: (event) => {
         if (!app.isPackaged) broadcast("capture:updated", event);
       },
@@ -235,6 +239,14 @@ function registerIpc(): void {
         retryable: false,
       });
   };
+  handle("context:status", async () => {
+    captureAvailable();
+    return { ok: true as const, value: await context.status() };
+  });
+  handle("context:inspect", async (request) => {
+    captureAvailable();
+    return { ok: true as const, value: await context.inspect(request) };
+  });
   handle("capture:page", async (request) => {
     captureAvailable();
     return { ok: true as const, value: await capture.capture(request) };
@@ -268,6 +280,27 @@ void app.whenReady().then(() => {
     controller.notifyBlockedDownload(webContentsId),
   );
   networkOrigins = new NetworkOriginTracker(browsingContents);
+  context = new LocalContext(
+    {
+      directory: join(userData, "saved-evidence"),
+      allowLoopback: !app.isPackaged && process.env.MORPH_CAPTURE_ALLOW_LOOPBACK === "1",
+    },
+    (key) => {
+      const tab = controller.capturePage(key.tabId);
+      const graph = capture.latest(key.tabId, key.pageInstanceId);
+      return (
+        !!tab?.contents &&
+        tab.lifecycle === "ready" &&
+        tab.pageInstanceId === key.pageInstanceId &&
+        tab.navigationEpoch === key.navigationEpoch &&
+        graph?.captureId === key.captureId &&
+        graph.source.captureRevision === key.captureRevision
+      );
+    },
+    (tabId) => {
+      if (!app.isPackaged) broadcast("context:changed", tabId);
+    },
+  );
   capture = createCaptureService();
   controller = new BrowserController({
     session: browsingContents,
@@ -291,8 +324,16 @@ void app.whenReady().then(() => {
 app.on("window-all-closed", () => {
   if (process.platform !== "darwin") app.quit();
 });
-app.on("before-quit", () => {
+let closing = false;
+app.on("before-quit", (event) => {
+  if (closing || !context) return;
+  event.preventDefault();
+  closing = true;
   capture?.dispose();
   controller?.flush();
   api.stop();
+  void context
+    .close()
+    .catch(() => performance.mark("morph.sqlite.close.failed"))
+    .finally(() => app.quit());
 });

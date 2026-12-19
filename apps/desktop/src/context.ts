@@ -1,0 +1,102 @@
+import { randomUUID } from "node:crypto";
+import { assembleContext } from "@morph/context-engine";
+import {
+  type ContextRequest,
+  MorphError,
+  type PageGraph,
+  type SnapshotKey,
+  sameSnapshot,
+} from "@morph/contracts";
+import { DatabaseClient } from "@morph/persistence";
+
+const unavailable = () =>
+  new MorphError({
+    code: "context.unavailable",
+    source: "persistence",
+    message: "The local index is unavailable. Capture the page again.",
+    retryable: true,
+  });
+
+/** Main owns the live pins only. No graph, query, or website text goes into the browser session. */
+export class LocalContext {
+  readonly #session = randomUUID();
+  readonly #pins = new Map<string, SnapshotKey>();
+  readonly #failed = new Set<string>();
+  readonly #db: DatabaseClient;
+  constructor(
+    options: { directory: string; allowLoopback: boolean },
+    private readonly current: (key: SnapshotKey) => boolean,
+    private readonly changed: (tabId: string) => void,
+  ) {
+    this.#db = new DatabaseClient(options);
+    void this.#db.request({ op: "status" }).then(
+      () => performance.mark("morph.sqlite.fts5.ready"),
+      () => performance.mark("morph.sqlite.fts5.failed"),
+    );
+  }
+  retain(graph: PageGraph) {
+    const { tabId, pageInstanceId, navigationEpoch, captureRevision } = graph.source;
+    const key = {
+      sessionId: this.#session,
+      snapshotId: randomUUID(),
+      captureId: graph.captureId,
+      tabId,
+      pageInstanceId,
+      navigationEpoch,
+      captureRevision,
+    };
+    this.#pins.set(tabId, key);
+    this.#failed.delete(tabId);
+    void this.#db.request({ op: "write", key, graph }).then(
+      () => {
+        if (this.#pins.get(tabId) === key) this.changed(tabId);
+      },
+      () => {
+        if (this.#pins.get(tabId) !== key) return;
+        this.#failed.add(tabId);
+        this.changed(tabId);
+      },
+    );
+  }
+  forget(tabId: string) {
+    this.#pins.delete(tabId);
+    this.#failed.delete(tabId);
+    this.changed(tabId);
+    // If an invalidation cannot be delivered, drop all transient data rather than
+    // keeping inaccessible content alive after tab close or an eligibility change.
+    void this.#db.request({ op: "forget", sessionId: this.#session, tabId }).catch(async () => {
+      await this.#db.restart();
+      for (const id of this.#pins.keys()) {
+        this.#failed.add(id);
+        this.changed(id);
+      }
+    });
+  }
+  #valid(key: SnapshotKey) {
+    const pin = this.#pins.get(key.tabId);
+    return !!pin && sameSnapshot(pin, key) && !this.#failed.has(key.tabId) && this.current(key);
+  }
+  async status() {
+    const state = await this.#db.request({ op: "status" }).catch(() => {
+      throw unavailable();
+    });
+    const snapshots = state.snapshots.filter((s) => this.#valid(s.key));
+    const failedTabs = [...this.#pins.values()]
+      .filter((k) => this.current(k) && !snapshots.some((s) => sameSnapshot(k, s.key)))
+      .map((k) => k.tabId);
+    return { ...state, snapshots, failedTabs };
+  }
+  async inspect(request: ContextRequest) {
+    return assembleContext(
+      request,
+      (key, objective) =>
+        this.#db.request({ op: "search", key, objective }).catch(() => {
+          throw unavailable();
+        }),
+      (key) => this.#valid(key),
+    );
+  }
+  close() {
+    return this.#db.close();
+  }
+}

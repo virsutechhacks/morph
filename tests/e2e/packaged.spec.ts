@@ -45,6 +45,15 @@ test("packaged app serves the static export with no Next server and starts the m
         ({ Menu }) => !!Menu.getApplicationMenu()?.getMenuItemById("graph-inspector"),
       ),
     ).toBe(false);
+    await expect
+      .poll(() =>
+        app.evaluate(() => performance.getEntriesByName("morph.sqlite.fts5.ready").length),
+      )
+      .toBe(1);
+    expect(await page.evaluate(() => window.morph?.context.status())).toMatchObject({
+      ok: false,
+      error: { code: "capture.unavailable" },
+    });
     const capture = await page.evaluate(() =>
       window.morph?.capture.page({ tabId: "tab_packaged-check", pageInstanceId: 1 }),
     );

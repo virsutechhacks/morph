@@ -120,6 +120,19 @@ const graphOf = (result: CaptureRes): PageGraph => {
   return result.value.graph;
 };
 
+async function indexed(graph: PageGraph, objective: string) {
+  const result = await page.evaluate(
+    async ({ captureId, objective }) => {
+      const db = await window.morph?.context.status();
+      const key = db?.ok && db.value.snapshots.find((s) => s.key.captureId === captureId)?.key;
+      if (!key) throw new Error("The accepted revision was not indexed");
+      return window.morph?.context.inspect({ objective, sources: [key] });
+    },
+    { captureId: graph.captureId, objective },
+  );
+  if (!result?.ok) throw new Error(result?.error.code);
+  return result.value.search[0]?.hits ?? [];
+}
 const datasets = (graph: PageGraph) =>
   graph.blocks.filter((b): b is Extract<GraphBlock, { kind: "dataset" }> => b.kind === "dataset");
 
@@ -180,6 +193,12 @@ test("idle page with decorative animations triggers zero captures; delayed mutat
     // Updated record kept stable logicalId, incremented evidenceVersion -> 2, and preserved v1 in history!
     const updated = ds?.records.find((r) => r.key === "dyn-1");
     expect(updated?.evidenceVersion).toBe(2);
+    const hits = await indexed(evt.outcome.graph, "Solar");
+    expect(hits.find((h) => h.reference.logicalId === updated?.logicalId)).toMatchObject({
+      reference: { evidenceVersion: 2, evidenceId: updated?.id },
+      previousEvidenceId: updated?.previousEvidenceId,
+      text: expect.stringContaining("$44.00"),
+    });
     expect(updated?.previousEvidenceId).toMatch(/^ev_/);
     expect(evt.outcome.graph.historicalEvidence.length).toBeGreaterThanOrEqual(1);
   }
@@ -220,6 +239,9 @@ test("idle page with decorative animations triggers zero captures; delayed mutat
     })()`,
   );
   const removedGraph = graphOf(await capture(tab.id, tab.pageInstanceId));
+  expect(
+    (await indexed(removedGraph, "Bottle")).some((h) => h.reference.logicalId === dyn2Logical),
+  ).toBe(false);
   expect(datasets(removedGraph)[0]?.records.find((r) => r.key === "dyn-2")).toBeUndefined();
   expect(
     removedGraph.historicalEvidence.some(
@@ -325,6 +347,11 @@ test("recycled virtualized DOM nodes retain previously-observed records with zer
   // Item 1 was scrolled out of the 8-node recycled DOM pool -> retained as previously-observed!
   const item1AfterDown = dsDown?.records.find((r) => r.logicalId === item1Logical);
   expect(item1AfterDown?.presence).toBe("previously-observed");
+  if (!afterDown || !item1AfterDown?.title) throw new Error("Missing virtual row");
+  const hits = await indexed(afterDown, item1AfterDown.title);
+  expect(hits.find((h) => h.reference.logicalId === item1Logical)?.reference.presence).toBe(
+    "previously-observed",
+  );
 
   // Scroll ALL THE WAY BACK TO TOP so the 8 recycled DOM nodes show items 1..8 again -> ZERO duplicates!
   await inView(app, `document.getElementById("v-scroller").scrollTop = 0`);

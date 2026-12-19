@@ -50,6 +50,11 @@ const bridge: MorphBridge = {
   ui: {
     onCommand: (listener) => subscribe("ui:command", listener),
   },
+  context: {
+    status: () => invoke("context:status"),
+    inspect: (request) => invoke("context:inspect", request),
+    onChanged: (listener) => subscribe("context:changed", listener),
+  },
   capture: {
     page: (request) => invoke("capture:page", request),
     cancel: (request) => invoke("capture:cancel", request),
