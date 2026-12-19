@@ -1,0 +1,232 @@
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { PageGraph, SnapshotKey } from "@morph/contracts";
+import { buildPageGraph } from "@morph/page-graph";
+import { afterEach, expect, test } from "vitest";
+import * as persistence from "./index.js";
+
+const sessionId = crypto.randomUUID();
+function fixture(text = "orchid blooms", rev = 1, session = sessionId, tabId = "tab_abcdef") {
+  const source = {
+    tabId,
+    pageInstanceId: 1,
+    navigationEpoch: 1,
+    captureRevision: rev,
+    capturedAt: "2026-12-19T00:00:00.000Z",
+    httpStatus: 200,
+  };
+  const captureId = `cap_${String(rev).padStart(32, "0")}`;
+  const key: SnapshotKey = {
+    tabId,
+    sessionId: session,
+    snapshotId: crypto.randomUUID(),
+    captureId,
+    pageInstanceId: 1,
+    navigationEpoch: 1,
+    captureRevision: rev,
+  };
+  const graph: PageGraph = {
+    ...buildPageGraph(
+      {
+        version: 1,
+        url: "https://example.org/plants",
+        title: "Plants",
+        lang: "en",
+        contentType: "text/html",
+        meta: {
+          description: null,
+          siteName: null,
+          type: null,
+          author: null,
+          published: null,
+          modified: null,
+          canonical: null,
+        },
+        signals: {
+          visiblePasswordFields: 0,
+          hiddenPasswordFields: 0,
+          paymentFields: 0,
+          oneTimeCodeFields: 0,
+          signedIn: false,
+          noAi: false,
+        },
+        withheld: false,
+        blocks: [
+          { kind: "heading", region: "main", anchor: null, level: 1, text: "Flowers", links: [] },
+          { kind: "paragraph", region: "main", anchor: null, text, links: [] },
+        ],
+        navigation: [],
+        stats: {
+          elements: 2,
+          hidden: 0,
+          controls: 0,
+          editable: 0,
+          sensitiveFields: 0,
+          footnoteMarkers: 0,
+          decorativeImages: 0,
+        },
+        unsupported: { frames: 0, canvas: 0, video: 0, audio: 0, embeds: 0, graphics: 0 },
+        limits: [],
+        timing: { extractMs: 1 },
+      },
+      { source, captureId },
+    ),
+    timings: { budgetMs: 500, extractMs: 1, scriptMs: 2, buildMs: 3, totalMs: 5 },
+  };
+  return { op: "write" as const, key, graph };
+}
+const dirs: string[] = [];
+const clients: persistence.DatabaseClient[] = [];
+function client(dir = mkdtempSync(join(tmpdir(), "morph-db-"))) {
+  dirs.push(dir);
+  expect(persistence.DatabaseClient).toBeDefined();
+  const db = new persistence.DatabaseClient({ directory: dir, allowLoopback: false });
+  clients.push(db);
+  return db;
+}
+afterEach(async () => {
+  for (const db of clients.splice(0)) await db.close();
+  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+});
+test("native worker migrates, isolates FTS statistics and rejects query operators", async () => {
+  const db = client();
+  expect(await db.request({ op: "status" })).toMatchObject({
+    fts5: true,
+    schemaVersion: 1,
+    snapshots: [],
+  });
+  const a = fixture(),
+    b = fixture("secretword orchid", 1, crypto.randomUUID());
+  await db.request(a);
+  const query = { op: "search" as const, key: a.key, objective: "orchid" };
+  const first = await db.request(query);
+  expect(first.hits).toHaveLength(1);
+  expect(first.hits[0]).toMatchObject({ text: "orchid blooms", headings: ["Flowers"] });
+  await db.request(b);
+  expect(await db.request(query)).toEqual(first);
+  expect(
+    (
+      await db.request({
+        ...query,
+        objective: '"* OR secretword NEAR(-1); DROP TABLE evidence; --',
+      })
+    ).hits,
+  ).toEqual([]);
+  expect((await db.request({ ...query, objective: "Flowers" })).hits).toHaveLength(2);
+  await expect(db.request({ ...query, key: { ...a.key, tabId: "tab_ghijkl" } })).rejects.toThrow();
+  expect(readdirSync(dirs[0])).toEqual([]);
+});
+test("a failed transaction cannot replace the current revision or leave searchable rows", async () => {
+  const db = client(),
+    a = fixture(),
+    b = fixture("corrupted", 2);
+  await db.request(a);
+  b.graph.blocks[1].id = b.graph.blocks[0].id;
+  await expect(db.request(b)).rejects.toThrow();
+  expect((await db.request({ op: "status" })).snapshots.map((s) => s.key)).toEqual([a.key]);
+  await expect(db.request({ op: "search", key: b.key, objective: "corrupted" })).rejects.toThrow();
+  await expect(db.request(fixture("duplicate", 1))).rejects.toThrow(/stale/);
+});
+test("old citations stay exact through edit, forget, retention, restart and deletion", async () => {
+  const db = client(),
+    a = fixture();
+  await db.request(a);
+  const query = { op: "search" as const, key: a.key, objective: "orchid" };
+  const reference = (await db.request(query)).hits[0].reference;
+  const resolve = { op: "resolve" as const, reference };
+  expect((await db.request(resolve)).status).toBe("resolved");
+  await db.request({ op: "retain", key: a.key });
+  await db.request(fixture("violet", 2));
+  expect(await db.request(resolve)).toMatchObject({
+    status: "stale",
+    evidence: { text: "orchid blooms" },
+  });
+  expect(
+    await db.request({ ...resolve, reference: { ...reference, evidenceVersion: 99 } }),
+  ).toEqual({ status: "unavailable" });
+  await db.request({ op: "forget", sessionId, tabId: a.key.tabId });
+  expect((await db.request({ op: "status" })).snapshots).toHaveLength(0);
+  await db.close();
+  const files = readdirSync(dirs[0]);
+  expect(files).toHaveLength(1);
+  expect(readFileSync(join(dirs[0], files[0])).includes("violet")).toBe(false);
+  const next = client(dirs[0]);
+  expect(await next.request(resolve)).toMatchObject({
+    status: "stale",
+    evidence: { text: "orchid blooms" },
+  });
+  expect((await next.request(query)).hits).toHaveLength(1);
+  await next.request({ op: "delete", key: a.key });
+  expect(await next.request(resolve)).toEqual({ status: "deleted" });
+  await expect(next.request(query)).rejects.toThrow();
+  expect(readdirSync(dirs[0])).toHaveLength(0);
+});
+test("refuses private URLs, embedded secrets and mismatched captures", async () => {
+  const db = client();
+  for (const url of ["https://127.0.0.1/", "https://example.org/?token=x"]) {
+    const a = fixture();
+    a.graph.source.url = url;
+    await expect(db.request(a)).rejects.toThrow(/ineligible/);
+  }
+  const b = fixture();
+  b.graph.source.title = "Bearer abcdefghijklmnopqrstuvwxyz";
+  await expect(db.request(b)).rejects.toThrow(/ineligible/);
+  const c = fixture();
+  c.key.captureRevision++;
+  await expect(db.request(c)).rejects.toThrow();
+  expect((await db.request({ op: "status" })).snapshots).toEqual([]);
+});
+test("bounds live history and removes ephemeral content on forget", async () => {
+  const db = client(),
+    a = fixture();
+  await db.request(a);
+  const reference = (await db.request({ op: "search", key: a.key, objective: "orchid" })).hits[0]
+    .reference;
+  await db.request(fixture("rose", 2));
+  await db.request(fixture("violet", 3));
+  expect(await db.request({ op: "resolve", reference })).toEqual({ status: "deleted" });
+  await db.request({ op: "forget", sessionId, tabId: a.key.tabId });
+  expect((await db.request({ op: "status" })).snapshots).toHaveLength(0);
+  expect(readdirSync(dirs[0])).toHaveLength(0);
+});
+
+test("worker errors reject pending calls, restart cleanly and respect cancellation and close", async () => {
+  const db = client();
+  const abort = new AbortController();
+  const cancelled = db.request({ op: "status" }, abort.signal);
+  abort.abort();
+  await expect(cancelled).rejects.toThrow(/cancel/);
+  const pending = Array.from({ length: 40 }, () => db.request({ op: "status" }));
+  const results = await Promise.allSettled(pending);
+  expect(results.some((r) => r.status === "rejected" && /capacity/.test(r.reason.message))).toBe(
+    true,
+  );
+  expect(results.some((r) => r.status === "fulfilled")).toBe(true);
+  const task = db.request({ op: "status" });
+  const rejected = expect(task).rejects.toThrow(/unavailable/);
+  await db.restart();
+  await rejected;
+  expect((await db.request({ op: "status" })).fts5).toBe(true);
+  await db.close();
+  await expect(db.request({ op: "status" })).rejects.toThrow(/closed/);
+});
+
+test("deleting the latest snapshot never promotes a superseded revision", async () => {
+  const db = client(),
+    a = fixture(),
+    b = fixture("later", 2);
+  await db.request(a);
+  await db.request(b);
+  await db.request({ op: "delete", key: b.key });
+  expect((await db.request({ op: "status" })).snapshots).toEqual([]);
+});
+test("a genuine worker startup exception is recoverable on the next request", async () => {
+  const options = { directory: "relative", allowLoopback: false };
+  const db = new persistence.DatabaseClient(options);
+  clients.push(db);
+  await expect(db.request({ op: "status" })).rejects.toThrow(/unavailable/);
+  options.directory = mkdtempSync(join(tmpdir(), "morph-restart-"));
+  dirs.push(options.directory);
+  expect((await db.request({ op: "status" })).fts5).toBe(true);
+});
