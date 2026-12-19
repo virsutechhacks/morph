@@ -16,6 +16,9 @@
     },
     {
       "path": "../page-graph"
+    },
+    {
+      "path": "../openui-runtime"
     }
   ]
 }

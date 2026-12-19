@@ -28,6 +28,12 @@
     },
     {
       "path": "../../packages/persistence"
+    },
+    {
+      "path": "../../packages/openui-runtime"
+    },
+    {
+      "path": "../../packages/action-engine"
     }
   ]
 }

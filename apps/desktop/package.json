@@ -13,11 +13,13 @@
     "package:dir": "CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --mac dir --arm64"
   },
   "dependencies": {
+    "@morph/action-engine": "workspace:*",
     "@morph/api": "workspace:*",
     "@morph/browser-core": "workspace:*",
     "@morph/capture-engine": "workspace:*",
     "@morph/context-engine": "workspace:*",
     "@morph/contracts": "workspace:*",
+    "@morph/openui-runtime": "workspace:*",
     "@morph/page-graph": "workspace:*",
     "@morph/persistence": "workspace:*",
     "zod": "4.6.7"
