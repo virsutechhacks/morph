@@ -8,6 +8,14 @@ files:
   - package.json
   - "!**/better-sqlite3/prebuilds/{linux*,win32*}.node"
   - "!**/better-sqlite3/{deps,src}/**"
+  # AD-26 and AD-49: workspace packages are linked whole, so their own "files" lists are not
+  # applied. Ship only their built output, and never development credentials, benchmark
+  # ledgers, retained diagnostics or scratch files from any package.
+  - "!node_modules/@morph/*/{src,scripts,test,.tmp}{,/**}"
+  - "!node_modules/@morph/*/{tsconfig.json,tsconfig.tsbuildinfo}"
+  - "!**/.env{,.*}"
+  - "!**/.p*-budget{,/**}"
+  - "!**/.planning-diagnostics{,/**}"
 extraResources:
   - from: ../browser-ui/out
     to: ui
