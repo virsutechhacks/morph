@@ -11,7 +11,11 @@ test.skip(!process.env.MORPH_CAPTURE_SCREENSHOTS, "set MORPH_CAPTURE_SCREENSHOTS
 test.describe.configure({ mode: "serial" });
 test.setTimeout(120_000);
 
-const out = resolve(import.meta.dirname, "../../docs/design/screenshots");
+const out = resolve(
+  import.meta.dirname,
+  "../../docs/design/screenshots",
+  process.env.MORPH_BEFORE === "1" ? "p14-before" : "p14-shell",
+);
 let app: ElectronApplication;
 let page: Page;
 

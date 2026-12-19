@@ -257,10 +257,11 @@ export function showTabMenu(deps: MenuDeps, tabId: TabId): void {
   const template: MenuItemConstructorOptions[] = [
     { label: "Reload", enabled: tab.url !== null, click: exec({ type: "tab.reload", tabId }) },
     {
-      label: "Duplicate",
+      label: "Duplicate Tab",
       enabled: tab.url !== null,
       click: exec({ type: "tab.duplicate", tabId }),
     },
+    { type: "separator" },
     {
       label: tab.pinned ? "Unpin Tab" : "Pin Tab",
       click: exec({ type: "tab.set-pinned", tabId, pinned: !tab.pinned }),

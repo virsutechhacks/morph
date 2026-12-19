@@ -51,7 +51,7 @@ export function Sidebar({ snapshot, width }: { snapshot: BrowserSnapshot; width:
         >
           <Icon icon={Plus} size={16} />
           <span className="flex-1 text-left">New Tab</span>
-          <Kbd className="opacity-0 group-hover:opacity-100">⌘T</Kbd>
+          <Kbd className="opacity-75 group-hover:opacity-100">⌘T</Kbd>
         </button>
       </div>
       <SpacesFooter snapshot={snapshot} />
@@ -77,7 +77,11 @@ function Workspaces() {
   const show = useWorkspaces((s) => s.show);
   if (!order.length) return null;
   return (
-    <section aria-label="Workspaces" className="px-2 pb-1" data-testid="workspace-list">
+    <section
+      aria-label="Workspaces"
+      className="mx-2 max-h-[32%] shrink-0 overflow-y-auto border-border border-t py-2"
+      data-testid="workspace-list"
+    >
       <h2 className="flex h-7 items-center px-2.5 text-meta-strong text-text-secondary-chrome">
         Workspaces
       </h2>
@@ -93,7 +97,7 @@ function Workspaces() {
             onClick={() => show({ kind: "workspace", workspaceId: id })}
             className={cn(
               "morph-focusable flex h-9 w-full items-center gap-2 rounded-control px-2.5 text-left text-ui text-text-primary transition-colors duration-(--morph-duration-press) ease-standard hover:bg-hover",
-              current && "bg-selected",
+              current && "bg-canvas font-medium shadow-sm",
             )}
           >
             <Icon icon={Layers} size={16} className="shrink-0 text-text-secondary-chrome" />
@@ -138,7 +142,8 @@ function SpaceHeader({ space }: { space: SpaceSnapshot }) {
         />
       ) : (
         <h2
-          className="truncate px-2.5 text-meta-strong text-text-secondary-chrome"
+          className="truncate px-2.5 text-ui-lg font-semibold tracking-[-0.015em] text-text-primary"
+          title="Double-click to rename this space"
           onDoubleClick={() => setRenaming(space.id)}
           data-testid="space-name"
         >
@@ -156,7 +161,7 @@ function Favorites({ snapshot, dragging }: { snapshot: BrowserSnapshot; dragging
     <section
       aria-label="Favorites"
       className={cn(
-        "mx-2 mb-1 grid grid-cols-4 gap-1.5 rounded-menu",
+        "mx-2 mt-1 mb-3 grid grid-cols-4 gap-2 rounded-menu",
         snapshot.favorites.length === 0 && "min-h-11 border border-dashed border-border",
         over && "bg-hover",
       )}
@@ -188,7 +193,7 @@ function Favorites({ snapshot, dragging }: { snapshot: BrowserSnapshot; dragging
                 event.preventDefault();
                 void getBridge()?.menu.showFavorite({ favoriteId: favorite.id });
               }}
-              className="morph-focusable flex h-11 items-center justify-center rounded-menu bg-hover transition-colors duration-(--morph-duration-press) ease-standard hover:bg-selected"
+              className="morph-focusable flex h-11 items-center justify-center rounded-menu bg-canvas shadow-xs transition-colors duration-(--morph-duration-press) ease-standard hover:bg-selected"
             >
               <Favicon src={favorite.favicon} size={20} />
             </button>
@@ -315,7 +320,7 @@ function TabList({
       }}
     >
       {space.pinnedTabIds.length > 0 ? (
-        <div className="flex flex-col gap-0.5" data-testid="pinned-tabs">
+        <div className="flex flex-col gap-1" data-testid="pinned-tabs">
           {space.pinnedTabIds.map(row)}
         </div>
       ) : dragging ? (
@@ -343,7 +348,7 @@ function TabList({
       {space.pinnedTabIds.length > 0 || dragging ? (
         <hr className="mx-2.5 my-2 h-px border-0 bg-border" />
       ) : null}
-      <div className="flex flex-col gap-0.5" data-testid="ordinary-tabs">
+      <div className="flex flex-col gap-1" data-testid="ordinary-tabs">
         {space.tabIds.map(row)}
       </div>
     </div>

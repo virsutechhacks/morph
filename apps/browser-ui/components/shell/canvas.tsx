@@ -151,6 +151,7 @@ function FailurePanel({ tab }: { tab: TabSnapshot }) {
       action={
         <Button
           onClick={() => void runCommand({ type: "tab.reload", tabId: tab.id })}
+          variant="primary"
           data-testid="retry-button"
         >
           Try Again

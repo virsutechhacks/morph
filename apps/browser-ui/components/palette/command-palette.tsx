@@ -109,7 +109,7 @@ function PaletteBody({ mode, onDone }: { mode: PaletteMode; onDone: () => void }
   let lastGroup = "";
   return (
     <div className="flex flex-col">
-      <label className="flex h-12 items-center gap-3 border-border border-b px-4">
+      <label className="flex h-14 items-center gap-3 border-border border-b bg-canvas px-5">
         <Icon icon={Search} size={18} className="shrink-0 text-text-secondary-chrome" />
         <input
           // biome-ignore lint/a11y/noAutofocus: a command palette exists to be typed into.
@@ -158,7 +158,7 @@ function PaletteBody({ mode, onDone }: { mode: PaletteMode; onDone: () => void }
         role="listbox"
         aria-label="Results"
         data-testid="palette-results"
-        className="max-h-[min(420px,55vh)] overflow-y-auto p-1.5"
+        className="max-h-[min(420px,55vh)] overflow-y-auto p-2"
       >
         {items.length === 0 ? (
           <p className="px-3 py-6 text-center text-ui text-text-secondary-chrome">
@@ -173,7 +173,7 @@ function PaletteBody({ mode, onDone }: { mode: PaletteMode; onDone: () => void }
           return (
             <div key={item.id}>
               {header ? (
-                <div className="px-3 pt-2 pb-1 text-meta-strong text-text-secondary-chrome">
+                <div className="px-3 pt-3 pb-1.5 text-meta-strong text-text-secondary-chrome">
                   {header}
                 </div>
               ) : null}
@@ -190,7 +190,7 @@ function PaletteBody({ mode, onDone }: { mode: PaletteMode; onDone: () => void }
                 className={cn(
                   "flex h-9 cursor-default items-center gap-3 rounded-control px-3 text-ui",
                   item.run ? "text-text-primary" : "text-disabled-foreground",
-                  isSelected && "bg-hover",
+                  isSelected && "bg-selected font-medium",
                 )}
               >
                 {item.favicon !== undefined ? (
@@ -203,6 +203,7 @@ function PaletteBody({ mode, onDone }: { mode: PaletteMode; onDone: () => void }
                   />
                 ) : null}
                 <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                {isSelected && <Kbd aria-hidden>↵</Kbd>}
                 {item.hint ? (
                   <span className="max-w-[45%] shrink-0 truncate text-meta text-text-secondary-chrome">
                     {item.hint}

@@ -35,19 +35,30 @@ export function NewTabPage({ tab }: { tab: TabSnapshot | null }) {
   return (
     <div
       data-testid="new-tab-page"
-      className="flex h-full w-full flex-col items-center overflow-y-auto px-8 pt-[18vh] pb-12"
+      className="flex h-full w-full flex-col items-center overflow-y-auto px-8 pt-[clamp(56px,14vh,144px)] pb-12"
     >
-      <h1 className="select-none font-semibold text-[28px] text-text-primary leading-9 tracking-[0.28em]">
+      <h1 className="flex select-none items-center gap-3 font-semibold text-[26px] text-text-primary leading-9 tracking-[0.18em]">
+        <svg viewBox="0 0 64 64" width="36" height="36" aria-hidden="true">
+          <rect width="64" height="64" rx="16" fill="var(--morph-accent)" />
+          <path
+            d="M13 46V18l19 20 19-20v28M24 46V30m16 16V30"
+            stroke="var(--morph-accent-foreground)"
+            strokeWidth="4"
+            strokeLinejoin="round"
+            strokeLinecap="round"
+            fill="none"
+          />
+        </svg>
         MORPH
       </h1>
       <form
-        className="mt-8 w-full max-w-[560px]"
+        className="mt-8 w-full max-w-[592px]"
         onSubmit={(event) => {
           event.preventDefault();
           if (value.trim()) go(value);
         }}
       >
-        <label className="flex h-11 items-center gap-3 rounded-menu border border-border bg-elevated px-4 shadow-[0_1px_2px_rgb(0_0_0/0.04)] focus-within:border-focus-ring">
+        <label className="flex h-12 items-center gap-3 rounded-dialog border border-border bg-canvas px-4 shadow-[0_3px_14px_rgb(0_0_0/0.06)] focus-within:border-focus-ring">
           <Icon icon={Search} size={18} className="shrink-0 text-text-secondary" />
           <input
             ref={inputRef}
@@ -72,10 +83,10 @@ export function NewTabPage({ tab }: { tab: TabSnapshot | null }) {
         </p>
       </form>
 
-      <div className="mt-8 grid w-full max-w-[560px] gap-8">
+      <div className="mt-3 grid w-full max-w-[592px] gap-6">
         {favorites.length > 0 ? (
           <section aria-labelledby="ntp-favorites">
-            <h2 id="ntp-favorites" className="mb-2 px-1 text-meta-strong text-text-secondary">
+            <h2 id="ntp-favorites" className="mb-2 px-1 text-ui-strong text-text-secondary">
               Favorites
             </h2>
             <div className="grid grid-cols-4 gap-2">
@@ -84,17 +95,17 @@ export function NewTabPage({ tab }: { tab: TabSnapshot | null }) {
                   key={f.id}
                   type="button"
                   onClick={() => void runCommand({ type: "favorite.open", favoriteId: f.id })}
-                  className="morph-focusable flex flex-col items-center gap-2 rounded-menu px-2 py-3 text-meta text-text-primary hover:bg-hover"
+                  className="morph-focusable flex items-center gap-2 rounded-menu bg-elevated px-3 py-3 text-left text-meta-strong text-text-primary hover:bg-hover"
                 >
                   <Favicon src={f.favicon} size={20} />
-                  <span className="w-full truncate">{f.title || hostOf(f.url)}</span>
+                  <span className="min-w-0 truncate">{f.title || hostOf(f.url)}</span>
                 </button>
               ))}
             </div>
           </section>
         ) : null}
         <section aria-labelledby="ntp-recent">
-          <h2 id="ntp-recent" className="mb-1 px-1 text-meta-strong text-text-secondary">
+          <h2 id="ntp-recent" className="mb-2 px-1 text-ui-strong text-text-secondary">
             Recent
           </h2>
           {recent.length === 0 ? (

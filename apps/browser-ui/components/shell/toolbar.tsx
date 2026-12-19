@@ -82,6 +82,11 @@ export function Toolbar({
           {(["original", "morph"] as const).map((mode) => (
             <button
               key={mode}
+              title={
+                mode === "original"
+                  ? "Return to the live page"
+                  : "Explore captured content in Morph"
+              }
               type="button"
               disabled={mode === "morph" && tab.lifecycle !== "ready"}
               aria-pressed={(tab.viewMode ?? "original") === mode}
@@ -135,7 +140,7 @@ function AddressField({ tab }: { tab: TabSnapshot | null }) {
   const parts = url ? splitUrl(url) : null;
   return (
     <form
-      className="morph-no-drag mx-1 flex h-8 min-w-0 flex-1 items-center gap-2 rounded-control border border-border bg-elevated px-2.5 focus-within:border-focus-ring"
+      className="morph-no-drag mx-1.5 flex h-8 min-w-0 flex-1 items-center gap-2 rounded-menu border border-transparent bg-elevated px-3 transition-colors duration-(--morph-duration-press) focus-within:border-focus-ring focus-within:bg-canvas hover:border-border"
       onSubmit={(event) => {
         event.preventDefault();
         const input = draft.trim();
@@ -187,7 +192,9 @@ function AddressField({ tab }: { tab: TabSnapshot | null }) {
             aria-hidden
             className="pointer-events-none absolute inset-0 flex min-w-0 items-center overflow-hidden font-mono text-ui"
           >
-            <span className="shrink-0 text-text-primary">{parts.host}</span>
+            <span className="max-w-full shrink-0 truncate font-medium text-text-primary">
+              {parts.host}
+            </span>
             <span className="truncate text-text-secondary-chrome">{parts.rest}</span>
           </span>
         ) : null}

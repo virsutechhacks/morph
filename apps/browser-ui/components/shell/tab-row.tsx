@@ -63,9 +63,9 @@ export function TabRow({
       onDragOver={onDragOverRow}
       onDrop={onDropRow}
       className={cn(
-        "morph-focusable group relative flex h-9 cursor-default select-none items-center gap-2 rounded-control pr-1 pl-2.5 text-ui outline-none transition-colors duration-(--morph-duration-tab-select) ease-standard",
+        "morph-focusable group relative flex h-9 cursor-default select-none items-center gap-2.5 rounded-menu pr-1 pl-2.5 text-ui outline-none transition-colors duration-(--morph-duration-tab-select) ease-standard",
         active
-          ? "bg-canvas text-text-primary shadow-[0_1px_2px_rgb(0_0_0/0.06),0_0_0_1px_var(--morph-border)]"
+          ? "bg-canvas font-medium text-text-primary shadow-[0_1px_2px_rgb(0_0_0/0.06),0_0_0_1px_var(--morph-border)]"
           : "text-text-primary hover:bg-hover",
       )}
     >

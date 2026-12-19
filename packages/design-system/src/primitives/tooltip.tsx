@@ -10,7 +10,7 @@ export function Tooltip({ content, children }: { content: ReactNode; children: R
       <RadixTooltip.Portal>
         <RadixTooltip.Content
           sideOffset={6}
-          className="morph-popover rounded-menu border border-border bg-elevated px-2 py-1 text-meta text-text-primary shadow-sm"
+          className="morph-popover rounded-menu border border-border bg-accent px-2.5 py-1.5 text-meta-strong text-accent-foreground shadow-sm"
         >
           {content}
         </RadixTooltip.Content>
