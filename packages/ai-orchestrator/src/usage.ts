@@ -43,7 +43,7 @@ export class Budget {
         }
       }
     }
-    throw failure("gateway.budget_exhausted", "The Phase 8 benchmark is stopped or exhausted.");
+    throw failure("gateway.budget_exhausted", "The benchmark is stopped or exhausted.");
   }
   stop() {
     this.#stopped = true;

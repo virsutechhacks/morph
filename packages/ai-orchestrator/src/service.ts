@@ -18,10 +18,11 @@ import { parseOutput } from "./validation.js";
 interface Options {
   model: AnalysisModel;
   transport: Transport;
-  budget: Budget;
+  budget: Pick<Budget, "claim" | "consumed" | "stop">;
   timeoutMs?: number;
 }
-const stopCodes = new Set([
+export const stopCodes = new Set([
+  "gateway.authentication_failed",
   "gateway.promotion_blocked",
   "gateway.limit_exceeded",
   "gateway.billing_blocked",

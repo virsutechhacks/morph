@@ -69,9 +69,9 @@ const errorSchema = z.object({
   error: z.object({ type: z.string(), code: z.number().optional() }),
 });
 
-export function gateway(key: string): Transport {
+function clientFor(key: string) {
   if (!key.trim()) throw failure("credentials.missing", "Gateway key missing.");
-  const client = new OpenAI({
+  return new OpenAI({
     apiKey: key,
     baseURL: "https://api.thesys.dev/v1",
     maxRetries: 0,
@@ -82,6 +82,9 @@ export function gateway(key: string): Transport {
     logLevel: "off",
     fetchOptions: { redirect: "error" },
   });
+}
+export function gateway(key: string): Transport {
+  const client = clientFor(key);
   return async (model, messages, signal) => {
     analysisModelSchema.parse(model);
     const raw: unknown = await client.chat.completions
@@ -128,5 +131,82 @@ export function gateway(key: string): Transport {
           : finish,
       usage: tokens.data ?? null,
     };
+  };
+}
+
+export type StreamTransport = (
+  model: AnalysisModel,
+  messages: Parameters<Transport>[1],
+  signal: AbortSignal,
+  delta: (text: string) => void,
+) => Promise<TokenUsage | null>;
+export function streamingGateway(key: string): StreamTransport {
+  const client = clientFor(key);
+  return async (model, messages, signal, delta) => {
+    analysisModelSchema.parse(model);
+    let stopped = false;
+    let usage: TokenUsage | null = null;
+    try {
+      const stream = await client.chat.completions.create(
+        {
+          model,
+          messages,
+          stream: true,
+          stream_options: { include_usage: true },
+          max_completion_tokens: 2048,
+        },
+        { signal },
+      );
+      for await (const chunk of stream) {
+        signal.throwIfAborted();
+        const error = errorSchema.safeParse(chunk);
+        if (error.success) throw refusal(error.data.error.code ?? 0, error.data.error.type);
+        if (chunk.model && chunk.model !== model)
+          throw failure(
+            "gateway.billing_blocked",
+            "Unexpected model identifier. Benchmark stopped.",
+          );
+        if (chunk.usage)
+          usage = tokenUsageSchema.parse({
+            prompt: chunk.usage.prompt_tokens,
+            completion: chunk.usage.completion_tokens,
+            total: chunk.usage.total_tokens,
+          });
+        if (!chunk.choices.length && chunk.usage) continue;
+        const choice = chunk.choices[0];
+        if (
+          stopped ||
+          chunk.choices.length !== 1 ||
+          !choice ||
+          choice.index !== 0 ||
+          choice.delta.refusal ||
+          choice.delta.function_call ||
+          choice.delta.tool_calls
+        )
+          throw failure("generation.invalid", "Unsupported Gateway response.");
+        if (choice.delta.content) delta(z.string().parse(choice.delta.content));
+        if (choice.finish_reason !== null) {
+          if (choice.finish_reason !== "stop")
+            throw failure(
+              "generation.incomplete",
+              "Gateway stopped before finishing the interface.",
+            );
+          stopped = true;
+        }
+      }
+      signal.throwIfAborted();
+      if (!stopped) throw failure("generation.incomplete", "The generation stream ended early.");
+      return usage;
+    } catch (error) {
+      if (error instanceof OpenAI.APIConnectionTimeoutError)
+        throw failure("generation.timeout", "Gateway request timed out.");
+      if (error instanceof OpenAI.APIError) {
+        const detail = z
+          .object({ type: z.string().optional(), code: z.number().optional() })
+          .safeParse(error.error).data;
+        throw refusal(error.status ?? detail?.code ?? 0, error.type ?? detail?.type);
+      }
+      throw error;
+    }
   };
 }
