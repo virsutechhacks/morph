@@ -17,6 +17,27 @@ const subscribe = <C extends IpcEventChannel>(
 };
 
 const bridge: MorphBridge = {
+  generation: {
+    command: (request) => {
+      if (
+        request.type !== "cancel" &&
+        request.type !== "view" &&
+        !(navigator as Navigator & { userActivation?: { isActive: boolean } }).userActivation
+          ?.isActive
+      )
+        return Promise.resolve({
+          ok: false,
+          error: {
+            code: "browser.invalid_operation",
+            message: "Use a direct browser gesture.",
+            source: "desktop",
+            retryable: false,
+          },
+        });
+      return invoke("morph:command", request);
+    },
+    onProgress: (listener) => subscribe("morph:progress", listener),
+  },
   app: { getInfo: () => invoke("app:get-info") },
   theme: {
     get: () => invoke("theme:get"),

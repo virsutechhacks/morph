@@ -15,6 +15,7 @@ import {
 } from "./browser.js";
 import { contextRequestSchema, databaseStatusSchema, inspectionSchema } from "./context.js";
 import { resultSchema } from "./errors.js";
+import { morphCommandSchema, morphEventSchema } from "./generation.js";
 import {
   captureCancelRequestSchema,
   captureCancelResultSchema,
@@ -48,6 +49,7 @@ export type AppInfo = z.infer<typeof appInfoSchema>;
  * schemas. Main validates sender and request; preload exposes one function per channel.
  */
 export const ipcContract = {
+  "morph:command": { request: morphCommandSchema, response: resultSchema(z.null()) },
   "analysis:start": { request: analysisRequestSchema, response: resultSchema(analysisEventSchema) },
   "analysis:cancel": {
     request: z.strictObject({ generationId: z.uuid() }),
@@ -116,6 +118,7 @@ export type IpcResponse<C extends IpcChannel> = z.infer<(typeof ipcContract)[C][
 
 /** Main to renderer push events. */
 export const ipcEventContract = {
+  "morph:progress": morphEventSchema,
   "theme:changed": themeStateSchema,
   "api:state-changed": apiConnectionStateSchema,
   "browser:state-changed": browserSnapshotSchema,
@@ -130,6 +133,10 @@ export type IpcEventPayload<C extends IpcEventChannel> = z.infer<(typeof ipcEven
 
 /** Shape of the API the preload exposes as `window.morph`. */
 export interface MorphBridge {
+  generation: {
+    command(request: IpcRequest<"morph:command">): Promise<IpcResponse<"morph:command">>;
+    onProgress(listener: (event: IpcEventPayload<"morph:progress">) => void): () => void;
+  };
   app: { getInfo(): Promise<IpcResponse<"app:get-info">> };
   theme: {
     get(): Promise<IpcResponse<"theme:get">>;

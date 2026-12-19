@@ -5,6 +5,7 @@ export * from "./capture.js";
 export * from "./context.js";
 export * from "./env.js";
 export * from "./errors.js";
+export * from "./generation.js";
 export * from "./ipc.js";
 export * from "./page-graph.js";
 export * from "./preferences.js";

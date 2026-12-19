@@ -62,6 +62,7 @@ export const tabNoticeSchema = z.object({
 export type TabNotice = z.infer<typeof tabNoticeSchema>;
 
 export const tabSnapshotSchema = z.object({
+  viewMode: z.enum(["original", "morph"]).optional(),
   id: tabIdSchema,
   spaceId: spaceIdSchema,
   url: z.string().max(MAX_URL_LENGTH).nullable(),
