@@ -166,7 +166,7 @@ class Job {
         return this.stop("failed", "Gateway credential unavailable. Continue in Original.");
       const identity = this.identity();
       await api.generate(
-        { generationId, consent: true, pack },
+        { generationId, consent: true, pack, collections: [] },
         this.abort.signal,
         async (frame) => {
           this.abort.signal.throwIfAborted();

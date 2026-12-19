@@ -16,27 +16,36 @@ const subscribe = <C extends IpcEventChannel>(
   return () => void ipcRenderer.removeListener(channel, wrapped);
 };
 
+const gesture = () =>
+  !!(navigator as Navigator & { userActivation?: { isActive: boolean } }).userActivation?.isActive;
+const noGesture = {
+  ok: false as const,
+  error: {
+    code: "browser.invalid_operation" as const,
+    message: "Use a direct browser gesture.",
+    source: "desktop" as const,
+    retryable: false,
+  },
+};
+
 const bridge: MorphBridge = {
   generation: {
     command: (request) => {
-      if (
-        request.type !== "cancel" &&
-        request.type !== "view" &&
-        !(navigator as Navigator & { userActivation?: { isActive: boolean } }).userActivation
-          ?.isActive
-      )
-        return Promise.resolve({
-          ok: false,
-          error: {
-            code: "browser.invalid_operation",
-            message: "Use a direct browser gesture.",
-            source: "desktop",
-            retryable: false,
-          },
-        });
+      if (request.type !== "cancel" && request.type !== "view" && !gesture())
+        return Promise.resolve(noGesture);
       return invoke("morph:command", request);
     },
     onProgress: (listener) => subscribe("morph:progress", listener),
+  },
+  workspace: {
+    // Starting a generation and opening a source need a direct user gesture.
+    command: (request) => {
+      if ((request.type === "start" || request.type === "open") && !gesture())
+        return Promise.resolve(noGesture);
+      return invoke("workspace:command", request);
+    },
+    list: () => invoke("workspace:list"),
+    onProgress: (listener) => subscribe("workspace:progress", listener),
   },
   app: { getInfo: () => invoke("app:get-info") },
   theme: {

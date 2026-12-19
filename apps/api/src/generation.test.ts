@@ -52,7 +52,7 @@ test.each(["complete", "cancel", "reject", "invalid"] as const)(
       sessionToken,
     });
     const base = await app.listen({ host: "127.0.0.1", port: 0 });
-    const input = await fixture();
+    const input = { ...(await fixture()), collections: [] };
     const frames: GenerationFrame[] = [];
     try {
       const client = generationClient(Number(new URL(base).port), sessionToken);
@@ -108,8 +108,14 @@ test("a development credential alone cannot resume a stopped benchmark", async (
       (await app.inject({ method: "GET", url: "/v1/health", headers })).json().generationPaused,
     ).toBe(true);
     expect(
-      (await app.inject({ method: "POST", url: "/v1/morph", headers, payload: await fixture() }))
-        .statusCode,
+      (
+        await app.inject({
+          method: "POST",
+          url: "/v1/morph",
+          headers,
+          payload: { ...(await fixture()), collections: [] },
+        })
+      ).statusCode,
     ).toBe(404);
   } finally {
     await app.close();
@@ -147,7 +153,11 @@ test("P9 analysis, generation and repair share the same pre-dispatch claims acro
     const url = await app.listen({ host: "127.0.0.1", port: 0 });
     const client = generationClient(Number(new URL(url).port), sessionToken);
     try {
-      await client(await fixture(), new AbortController().signal, async () => {});
+      await client(
+        { ...(await fixture()), collections: [] },
+        new AbortController().signal,
+        async () => {},
+      );
     } finally {
       await app.close();
     }

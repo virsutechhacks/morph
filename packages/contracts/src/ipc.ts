@@ -33,6 +33,7 @@ import {
   themePreferenceSchema,
   themeStateSchema,
 } from "./preferences.js";
+import { maxWorkspaces, workspaceCommandSchema, workspaceEventSchema } from "./workspace.js";
 
 /** App information exposed to the trusted renderer. */
 export const appInfoSchema = z.object({
@@ -50,6 +51,11 @@ export type AppInfo = z.infer<typeof appInfoSchema>;
  */
 export const ipcContract = {
   "morph:command": { request: morphCommandSchema, response: resultSchema(z.null()) },
+  "workspace:command": { request: workspaceCommandSchema, response: resultSchema(z.null()) },
+  "workspace:list": {
+    request: z.undefined(),
+    response: resultSchema(z.array(workspaceEventSchema).max(maxWorkspaces)),
+  },
   "analysis:start": { request: analysisRequestSchema, response: resultSchema(analysisEventSchema) },
   "analysis:cancel": {
     request: z.strictObject({ generationId: z.uuid() }),
@@ -119,6 +125,7 @@ export type IpcResponse<C extends IpcChannel> = z.infer<(typeof ipcContract)[C][
 /** Main to renderer push events. */
 export const ipcEventContract = {
   "morph:progress": morphEventSchema,
+  "workspace:progress": workspaceEventSchema,
   "theme:changed": themeStateSchema,
   "api:state-changed": apiConnectionStateSchema,
   "browser:state-changed": browserSnapshotSchema,
@@ -136,6 +143,11 @@ export interface MorphBridge {
   generation: {
     command(request: IpcRequest<"morph:command">): Promise<IpcResponse<"morph:command">>;
     onProgress(listener: (event: IpcEventPayload<"morph:progress">) => void): () => void;
+  };
+  workspace: {
+    command(request: IpcRequest<"workspace:command">): Promise<IpcResponse<"workspace:command">>;
+    list(): Promise<IpcResponse<"workspace:list">>;
+    onProgress(listener: (event: IpcEventPayload<"workspace:progress">) => void): () => void;
   };
   app: { getInfo(): Promise<IpcResponse<"app:get-info">> };
   theme: {

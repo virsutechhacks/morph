@@ -9,3 +9,4 @@ export * from "./generation.js";
 export * from "./ipc.js";
 export * from "./page-graph.js";
 export * from "./preferences.js";
+export * from "./workspace.js";

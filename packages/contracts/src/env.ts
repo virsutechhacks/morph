@@ -19,6 +19,7 @@ function backendSchema() {
     MORPH_ANALYSIS_MODEL: analysisModelSchema,
     MORPH_GENERATION_MODEL: generationModelSchema,
     MORPH_P9_AUTHORIZED: z.literal("yes").optional(),
+    MORPH_P10_AUTHORIZED: z.literal("yes").optional(),
     MORPH_P8_AUTHORIZED: z.literal("yes").optional(),
     MORPH_P8_VERIFIED_FREE_MODEL: analysisModelSchema.optional(),
   });

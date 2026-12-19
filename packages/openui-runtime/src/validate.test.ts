@@ -190,7 +190,7 @@ test("a split content marker, fenced statements and end marker survive chunked d
     message.slice(0, -1),
     `${message}\nignored`,
     `${message}\n${message}`,
-    message.replace("morph-v1", "other"),
+    message.replace("morph-v2", "other"),
     message.replace("e1", "e99"),
     buildMessage({ content: example, context: { formState: {} }, end: true }),
     buildMessage({ content: example, end: false }),

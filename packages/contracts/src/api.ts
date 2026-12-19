@@ -5,6 +5,7 @@ export const apiHealthSchema = z.object({
   status: z.literal("ok"),
   version: z.string(),
   generationPaused: z.boolean().optional(),
+  workspacePaused: z.boolean().optional(),
   gatewayCredential: z.enum(["configured", "missing"]),
   models: z.object({ analysis: z.string(), generation: z.string() }),
 });

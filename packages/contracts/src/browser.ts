@@ -181,7 +181,7 @@ export type CanvasBounds = z.infer<typeof canvasBoundsSchema>;
  * Trusted shell surfaces that must cover the website canvas. While any is open, main detaches
  * the native view (DESIGN.md section 6) and restores it, without reloading, when all close.
  */
-export const shellOverlaySchema = z.enum(["palette", "settings", "dialog", "menu"]);
+export const shellOverlaySchema = z.enum(["palette", "settings", "dialog", "menu", "workspace"]);
 
 /**
  * A still JPEG of the attached page, shown dimmed beneath shell overlays while the native view

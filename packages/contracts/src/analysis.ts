@@ -17,11 +17,24 @@ const refs = z.array(alias).min(1).max(32);
 // The model may select captured values and suggest organization. No free text or executable fields.
 export const intentDraftSchema = z.strictObject({
   pageKind: pageTypeSchema,
-  presentation: z.enum(["overview", "comparison", "exploration", "detail", "sequence"]),
+  presentation: z.enum(["overview", "comparison", "exploration", "detail", "sequence", "research"]),
   groups: z
     .array(
       z.strictObject({
-        role: z.enum(["topic", "entity", "metric", "context", "qualification", "detail"]),
+        // Cross-source roles (AD-46): shared and conflict span two or more sources, distinct
+        // stays within one, complementary adds one source's evidence to another's.
+        role: z.enum([
+          "topic",
+          "entity",
+          "metric",
+          "context",
+          "qualification",
+          "detail",
+          "shared",
+          "distinct",
+          "complementary",
+          "conflict",
+        ]),
         evidence: refs,
       }),
     )
@@ -50,7 +63,7 @@ export type IntentDraft = z.infer<typeof intentDraftSchema>;
 
 export const semanticPlanSchema = z.strictObject({
   version: z.literal(1),
-  promptVersion: z.literal("semantic-v1"),
+  promptVersion: z.literal("semantic-v2"),
   generationId: z.uuid(),
   requestId: digest,
   scopeFingerprint: digest,

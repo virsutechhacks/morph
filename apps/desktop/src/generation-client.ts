@@ -1,6 +1,6 @@
 import {
-  type AnalysisInput,
   type GenerationFrame,
+  type GenerationInput,
   generationFrameSchema,
   generationInputSchema,
   MorphError,
@@ -10,7 +10,7 @@ import { validateProgram } from "@morph/openui-runtime/validate";
 import { matches } from "./analysis.js";
 
 export type Generate = (
-  input: AnalysisInput,
+  input: GenerationInput,
   signal: AbortSignal,
   receive: (frame: GenerationFrame) => Promise<void>,
 ) => Promise<void>;

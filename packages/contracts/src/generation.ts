@@ -6,13 +6,91 @@ import {
   tokenUsageSchema,
 } from "./analysis.js";
 import { tabIdSchema } from "./browser.js";
-import { contextPackSchema, contextRequestSchema, snapshotKeySchema } from "./context.js";
+import {
+  type ContextPack,
+  contextPackSchema,
+  contextRequestSchema,
+  evidenceSchema,
+  maxCollectionRecords,
+  sameSnapshot,
+  snapshotKeySchema,
+} from "./context.js";
 import { analysisModelSchema, generationModelSchema } from "./env.js";
 import { morphErrorPayloadSchema } from "./errors.js";
+import { evidenceIdSchema } from "./page-graph.js";
 
-export const libraryVersion = "morph-v1";
+export const libraryVersion = "morph-v2";
 export const maxProgram = 16384;
 export const evidenceAlias = z.string().regex(/^e[1-9]\d?(?:\.(?:0|[1-9]\d?))?$/);
+/** A whole dataset or table of one pinned snapshot. Only list-like components accept it. */
+export const collectionAlias = z.string().regex(/^c[1-8]$/);
+/** One renderer-held member of a collection. Never written by a model. */
+export const memberAlias = z.string().regex(/^c[1-8]:(?:[1-9]\d?|100)$/);
+export const itemAlias = z.union([evidenceAlias, memberAlias]);
+export const maxCollections = 8;
+/** What the model may learn about a collection: its source, container and size. No content. */
+export const collectionSummarySchema = z.strictObject({
+  alias: collectionAlias,
+  source: z.int().min(1).max(8),
+  host: evidenceIdSchema,
+  available: z.int().min(1).max(maxCollectionRecords),
+});
+export type CollectionSummary = z.infer<typeof collectionSummarySchema>;
+/** Records the renderer may show for a collection. They stay local and are not sent to a model. */
+export const localCollectionSchema = z.strictObject({
+  alias: collectionAlias,
+  key: snapshotKeySchema,
+  host: evidenceIdSchema,
+  records: z.array(evidenceSchema).min(1).max(maxCollectionRecords),
+  limited: z.boolean(),
+});
+export type LocalCollection = z.infer<typeof localCollectionSchema>;
+const pinnedCollection = (pack: ContextPack, c: CollectionSummary) => {
+  const source = pack.sources[c.source - 1];
+  const members = pack.records.filter(
+    (r) =>
+      r.reference.blockId === c.host &&
+      r.reference.unit !== "block" &&
+      !!source &&
+      sameSnapshot(source.key, r.reference),
+  );
+  return !!source && members.length > 0 && members.length <= c.available;
+};
+/** Aliases are c1..cn in order, one per container, each anchored by a member in the pack. */
+export function collectionsMatch(pack: ContextPack, collections: readonly CollectionSummary[]) {
+  return (
+    collections.every((c, i) => c.alias === `c${i + 1}` && pinnedCollection(pack, c)) &&
+    new Set(collections.map((c) => `${c.source}/${c.host}`)).size === collections.length
+  );
+}
+export function localCollectionsMatch(
+  pack: ContextPack,
+  summaries: readonly CollectionSummary[],
+  local: readonly LocalCollection[],
+) {
+  return (
+    collectionsMatch(pack, summaries) &&
+    local.length === summaries.length &&
+    local.every((c, i) => {
+      const summary = summaries[i];
+      const source = summary && pack.sources[summary.source - 1];
+      return (
+        !!source &&
+        c.alias === summary.alias &&
+        c.host === summary.host &&
+        c.records.length === summary.available &&
+        sameSnapshot(c.key, source.key) &&
+        c.records.every(
+          (r) =>
+            sameSnapshot(r.reference, c.key) &&
+            r.reference.blockId === c.host &&
+            r.reference.unit !== "block" &&
+            r.reference.presence !== "removed",
+        )
+      );
+    })
+  );
+}
 const count = z.int().nonnegative();
 const generationId = z.uuid();
 const document = { tabId: tabIdSchema, pageInstanceId: count, navigationEpoch: count };
@@ -31,14 +109,31 @@ export const morphCommandSchema = z.discriminatedUnion("type", [
   z.strictObject({
     ...action,
     type: z.literal("open"),
-    alias: evidenceAlias,
+    alias: itemAlias,
     destination: z.enum(["source", "target"]),
   }),
 ]);
 export type MorphCommand = z.infer<typeof morphCommandSchema>;
-export const generationInputSchema = analysisInputSchema.refine(
-  (v) => v.pack.mode === "single" && v.pack.records.length > 0,
-);
+const collections = z.array(collectionSummarySchema).max(maxCollections);
+export const generationInputSchema = analysisInputSchema
+  .extend({ collections })
+  .refine(
+    (v) =>
+      v.pack.mode === "single" &&
+      v.pack.records.length > 0 &&
+      collectionsMatch(v.pack, v.collections),
+  );
+export type GenerationInput = z.infer<typeof generationInputSchema>;
+/** A workspace combines one to four explicitly selected sources (AD-46). */
+export const maxWorkspaceSources = 4;
+export const workspaceInputSchema = analysisInputSchema
+  .extend({ collections })
+  .refine(
+    (v) =>
+      v.pack.sources.length <= maxWorkspaceSources &&
+      v.pack.records.length > 0 &&
+      collectionsMatch(v.pack, v.collections),
+  );
 const digest = z.string().regex(/^[a-f0-9]{64}$/);
 const operation = {
   generationId,
@@ -192,9 +287,12 @@ export const morphEventSchema = z.strictObject({
   message: z.string().max(2000),
   program: z.string().max(maxProgram).optional(),
   pack: contextPackSchema.optional(),
+  collections: z.array(localCollectionSchema).max(maxCollections).optional(),
   intent: semanticPlanSchema.shape.intent.optional(),
   metrics: stats.optional(),
   diagnostics,
   library: z.literal(libraryVersion),
 });
 export type MorphEvent = z.infer<typeof morphEventSchema>;
+export const generationStatsSchema = stats;
+export const gatewayDiagnosticsSchema = diagnostics;
