@@ -44,6 +44,31 @@ function relevance(hit: SearchHit) {
         (hit.confidence === "ambiguous" ? 2 : 0)),
   );
 }
+// A plain-text value adds only "type: text" and seven nulls to every field. Dropping it keeps the
+// displayed text and every numeric, date, unit, currency, flag or qualifier inference.
+function informative(value: SearchHit["fields"][number]["value"]) {
+  return (
+    !!value &&
+    (value.type !== "text" ||
+      value.number !== null ||
+      value.numberMax !== null ||
+      value.unit !== null ||
+      value.currency !== null ||
+      value.date !== null ||
+      value.flag !== null ||
+      value.qualifier !== null)
+  );
+}
+export function compact(hit: SearchHit): SearchHit {
+  if (!hit.fields.some((f) => f.value && !informative(f.value))) return hit;
+  return {
+    ...hit,
+    fields: hit.fields.map((f) => (informative(f.value) ? f : { ...f, value: null })),
+  };
+}
+// A dataset or table header unit repeats the labels its member rows already carry.
+const container = (hit: SearchHit) =>
+  hit.reference.unit === "block" && (hit.kind === "dataset" || hit.kind === "table");
 type Limitation = ContextPack["limitations"][number];
 function limitations(pack: ContextPack) {
   const flags = new Set<Limitation>();
@@ -111,9 +136,19 @@ function packResults(request: ContextRequest, search: SearchResult[]): ContextPa
     .flatMap(({ hits }, index) => hits.map((hit) => ({ index, hit, score: relevance(hit) })))
     .sort((a, b) => b.score - a.score || a.index - b.index || a.hit.order - b.hit.order);
   const seen = new Set<string>();
-  const candidates = ranked.flatMap(({ index, hit, score }, i) => {
+  const hosts = new Set(
+    ranked
+      .filter(({ hit }) => hit.reference.unit !== "block")
+      .map(({ index, hit }) => `${index}/${hit.reference.blockId}`),
+  );
+  const candidates = ranked.flatMap(({ index, hit: found, score }, i) => {
     const exclusion = pack.excluded[index];
     if (!exclusion) throw stale();
+    if (container(found) && hosts.has(`${index}/${found.reference.evidenceId}`)) {
+      exclusion.duplicates++;
+      return [];
+    }
+    const hit = compact(found);
     // Keep equal text from different sources and distinct structured entities.
     const key = JSON.stringify([
       index,

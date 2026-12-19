@@ -226,3 +226,76 @@ test("keeps displayed values, qualifiers and missing fields while flagging poten
     value: { qualifier: "approximate" },
   });
 });
+
+// Phase 9 limitation: a Hacker News list fit only three records because every plain-text
+// field carried an empty typed value and the dataset header repeated the field labels.
+function stories(n: number): SearchResult {
+  const result = source("tab_aaaaaa", n + 1, 1);
+  const text = (
+    type: "text" | "quantity",
+    number: number | null = null,
+    unit = null as string | null,
+  ) => ({
+    type,
+    number,
+    numberMax: null,
+    unit,
+    currency: null,
+    date: null,
+    flag: null,
+    qualifier: null,
+  });
+  const [header, ...records] = result.hits;
+  if (!header) throw new Error("Missing fixture");
+  header.kind = "dataset";
+  header.text = "Rank | Title | Site | Points | User | Age | Comments";
+  header.lexical = 10 ** 9;
+  header.headingMatches = 3;
+  records.forEach((r, i) => {
+    r.kind = "dataset";
+    r.reference.unit = "record";
+    r.reference.blockId = header.reference.evidenceId;
+    r.fields = [
+      ["Rank", `${i + 1}.`, text("quantity", i + 1, null), null],
+      ["Title", `Story number ${i} about software`, text("text"), `https://example.com/${i}`],
+      ["Site", "example.com", text("text"), null],
+      ["Points", `${100 + i} points`, text("quantity", 100 + i, "points"), null],
+      ["User", `user${i}`, text("text"), null],
+      ["Age", "3 hours ago", text("text"), null],
+      ["Comments", `${i} comments`, text("quantity", i, "comments"), null],
+    ].map(([label, value, typed, url]) => ({
+      label: label as string,
+      labelSource: "generated" as const,
+      text: value as string,
+      value: typed as ReturnType<typeof text>,
+      url: url as string | null,
+    }));
+    r.text = r.fields.map((f) => f.text).join(" | ");
+  });
+  return result;
+}
+test("compacts empty text values and skips a repeated dataset header before selection", async () => {
+  const hn = stories(30);
+  const before = hn.hits.slice(1).reduce((n, h) => n + Buffer.byteLength(JSON.stringify(h)), 0);
+  const { pack } = await run(hn);
+  expect(pack.records.some((r) => r.reference.unit === "block")).toBe(false);
+  expect(pack.excluded[0]?.duplicates).toBe(1);
+  // Numeric inferences and every displayed value survive; empty text values do not.
+  const first = pack.records[0];
+  const original = hn.hits.find((h) => h.order === first?.order);
+  expect(first?.fields.map((f) => f.text)).toEqual(original?.fields.map((f) => f.text));
+  expect(first?.fields[3]?.value).toEqual(original?.fields[3]?.value);
+  expect(first?.fields[3]?.value?.unit).toBe("points");
+  expect(first?.fields[1]?.value).toBeNull();
+  const after = pack.records.reduce((n, r) => n + Buffer.byteLength(JSON.stringify(r)), 0);
+  // Four empty text values cost about 100 bytes each.
+  expect(after / pack.records.length).toBeLessThan(before / 30 - 300);
+  expect(pack.records.length).toBeGreaterThanOrEqual(4);
+  expect(pack.estimatedTokens).toBeLessThanOrEqual(12000);
+});
+test("keeps a header whose members did not match", async () => {
+  const hn = stories(2);
+  hn.hits.splice(1);
+  const { pack } = await run(hn);
+  expect(pack.records.map((r) => r.kind)).toEqual(["dataset"]);
+});
