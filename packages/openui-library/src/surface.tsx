@@ -13,7 +13,7 @@ import {
   sameSnapshot,
 } from "@morph/contracts";
 import { createContext, type ReactNode, useContext, useState } from "react";
-import { alignComparison, collectionCount } from "./comparison.js";
+import { alignComparison, type ComparePair, collectionCount } from "./comparison.js";
 
 /** Trusted source metadata from the pinned pack. Never model text. */
 export interface SurfaceSource {
@@ -25,6 +25,8 @@ export interface SurfaceState {
   records: Evidence[];
   sources: SurfaceSource[];
   collections: LocalCollection[];
+  /** Validated `compare` pairings from the semantic plan, used only to propose related rows. */
+  pairs?: readonly ComparePair[];
   canSelect: boolean;
   query: Query;
   update: (patch: Partial<Query>) => void;
@@ -186,24 +188,36 @@ function Chart({ rows, line }: { rows: Item[]; line: boolean }) {
     </figure>
   );
 }
-// Rows align only on labels two or more sources share. Sources often name the same topic
-// differently, so other cited points are listed per source instead of being marked absent.
+// Rows align only on labels two or more sources share (equivalent), or on plan pairings the
+// evidence corroborates (related, each point keeping its own label). Sources often name the same
+// topic differently, so every other cited point is listed per source instead of marked absent.
 function Comparison({ rows }: { rows: Item[] }) {
-  const { sources } = useSurface();
+  const { sources, pairs } = useSurface();
   const columns = sources.map((_, i) => i + 1);
-  const { aligned, separate } = alignComparison(rows, (item) => sourceIndex(sources, item.record));
+  const { aligned, related, separate, unmatched, ambiguous } = alignComparison(
+    rows,
+    (item) => sourceIndex(sources, item.record),
+    pairs,
+  );
   const cite = (item: Item, label: boolean) => (
     <p key={item.alias}>
       {label && <b className="mu-lead">{item.label}</b>}
       {item.text} <Cite item={item} />
     </p>
   );
+  const kept = unmatched + ambiguous;
+  const summary = [
+    aligned.length > 0 && `${aligned.length} shared ${aligned.length === 1 ? "label" : "labels"}`,
+    related.length > 0 &&
+      `${related.length} related ${related.length === 1 ? "pair" : "pairs"}, not proven equivalent`,
+    kept > 0 && `${kept} proposed ${kept === 1 ? "pairing" : "pairings"} kept separate`,
+  ].filter(Boolean);
   return (
     <div className="mu-table">
       <table>
         <caption>
           Source comparison ·{" "}
-          {aligned.length ? "shared labels align by row" : "each source in its own column"}
+          {summary.length ? summary.join(" · ") : "each source in its own column"}
         </caption>
         <thead>
           <tr>
@@ -217,7 +231,7 @@ function Comparison({ rows }: { rows: Item[] }) {
         </thead>
         <tbody>
           {aligned.map((row) => (
-            <tr key={row.label}>
+            <tr key={row.label} data-relation="equivalent">
               <th scope="row">{row.label}</th>
               {columns.map((n) => {
                 const cell = row.cells.get(n);
@@ -229,9 +243,25 @@ function Comparison({ rows }: { rows: Item[] }) {
               })}
             </tr>
           ))}
+          {related.map((row) => (
+            <tr key={[...row.cells.values()].map((i) => i.alias).join("|")} data-relation="related">
+              <th scope="row">
+                Related
+                <small>Shared terms: {row.terms.join(", ")}</small>
+              </th>
+              {columns.map((n) => {
+                const item = row.cells.get(n);
+                return (
+                  <td key={n} data-unpaired={item ? undefined : ""}>
+                    {item ? cite(item, true) : "No paired point"}
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
           {separate.size > 0 && (
-            <tr>
-              <th scope="row">{aligned.length ? "Other points" : "Points"}</th>
+            <tr data-relation="separate">
+              <th scope="row">{aligned.length || related.length ? "Other points" : "Points"}</th>
               {columns.map((n) => (
                 <td key={n}>{separate.get(n)?.map((item) => cite(item, true))}</td>
               ))}

@@ -60,6 +60,8 @@ export function WorkspaceView({ workspaceId }: { workspaceId: string }) {
   const ready = event.state === "completed";
   const { pack } = event;
   const collections = event.collections ?? [];
+  // Only the validated plan's compare pairings for this generation, never other relationships.
+  const pairs = (event.intent?.relationships ?? []).filter((r) => r.intent === "compare");
   const indexOf = (source: WorkspaceSource) =>
     pack && source.key
       ? pack.sources.findIndex((s) => source.key && sameSnapshot(s.key, source.key)) + 1
@@ -205,6 +207,7 @@ export function WorkspaceView({ workspaceId }: { workspaceId: string }) {
                   records={pack.records}
                   sources={surfaceSources(pack)}
                   collections={collections}
+                  pairs={pairs}
                   inspect={setInspect}
                   open={(alias) =>
                     open(
