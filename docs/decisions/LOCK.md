@@ -138,6 +138,41 @@ The owner authorizes P9 and F04 parser recovery only. Use the installed official
 - **Budget.** The combined cap is 25. At most seven P12 attempts, counting failures and repairs, follow offline verification. They preserve P8 claims 1–3, P9 claims 1–11, P10 claims 1–3 and one protected reserve. The models are the verified promotional free models, Flash for analysis and Hydrogen for generation. Stop on authentication, billing, promotion or quota refusal. No paid models, BYOK or implicit retries. Auto Morph is not enabled during benchmarks unless a test needs it.
 - **Not authorized:** Monid, landing pages, submission videos, marketing material, sponsor integrations, arbitrary page actions, authenticated capture, push, merge or remote changes.
 
+## Phase 12 live verification and planning diagnostics (owner, 2026-12-20)
+
+- AD-48 records the architect's approval of the Phase 12 core implementation. It authorizes only the final live workspace verification for P12-07 and a planning diagnostic, before Phase 13.
+- **Diagnostics.** Investigate the recurring first-attempt semantic plan rejections.
+  - Exact rejected planning responses may be retained temporarily, only for authorized benchmarks on non-sensitive public pages.
+  - Storage is bounded and in memory, or in a restricted, Git-ignored file.
+  - Credentials, private page content and complete sensitive request payloads are never retained, and raw diagnostics are never committed.
+  - Record precise schema violations, invalid evidence references and other rejection reasons. Replay rejected responses offline to find and fix the root cause.
+- **Budget.** The combined cap becomes 28. Previous use is 24. At most three further attempts, counting repairs, preserve P8 claims 1–3, P9 claims 1–11, P10 claims 1–3, P12 claims 1–7 and one protected reserve. Use the verified free models. No paid fallback and no implicit retries.
+- **Verification.** Verify the Electron and Tauri workspace with the corrected comparison table:
+  - meaningful alignment;
+  - evidence from both sources;
+  - source navigation;
+  - the components actually generated;
+  - fresh screenshots.
+  - Reuse an existing validated plan only if its exact snapshot, evidence references and authorization are still valid. Otherwise analyse and generate afresh.
+  - Use the packaged application with a user-configured key where practical, without extra requests or bundled credentials.
+- **Not authorized:** Phase 13, push, merge or remote changes.
+
+## Phase 13 and 14 requirements (owner, 2026-12-20, recorded, not yet authorized)
+
+These requirements bind the work when each phase is authorized. Nothing here may start before then.
+
+1. Local fixture tests remain necessary for regression, but are not proof of real-world product quality.
+2. Final product acceptance needs real eligible public websites, opened in the actual Electron browser. It also needs genuine Gateway-generated interfaces, working interactions and actual screenshots.
+3. The OpenUI component library needs a dedicated premium visual redesign. It should follow Apple's design principles while keeping MORPH's own original identity.
+4. A separate runtime design-intelligence layer is introduced through supported OpenUI generation prompt options. It includes concise composition rules and intentionally curated design examples.
+5. Improve:
+   - typography, spacing and visual hierarchy;
+   - responsive layouts and chart aesthetics;
+   - interaction feedback, loading states and smooth transitions.
+6. Avoid generic dashboard layouts, unnecessary separators, vertically stacked controls, decorative labels and excessive cards.
+7. Preserve genuine model-driven composition. Never hardcode interfaces for specific webpages.
+8. Complete the Phase 12 live verification first.
+
 ## Change control
 
-A proposal requires an ID, problem/evidence, options, selected outcome, owner/orchestrator approval, impacted contracts and migration/test plan. Record the approved decision before implementing. Agents cannot approve their own proposal. Schedules do not amend this document. Implementation is authorized only by recorded decisions (currently AD-47 for Phase 12). Phase 0 decision register: docs/decisions/OPEN_ITEMS.md. Candidate versions and the pending experiments: docs/decisions/COMPATIBILITY.md (candidates, not locked).
+A proposal requires an ID, problem/evidence, options, selected outcome, owner/orchestrator approval, impacted contracts and migration/test plan. Record the approved decision before implementing. Agents cannot approve their own proposal. Schedules do not amend this document. Implementation is authorized only by recorded decisions (currently AD-47 for Phase 12 and AD-48 for its live verification and planning diagnostics). Phase 0 decision register: docs/decisions/OPEN_ITEMS.md. Candidate versions and the pending experiments: docs/decisions/COMPATIBILITY.md (candidates, not locked).
