@@ -3,6 +3,7 @@ import {
   type Evidence,
   type GatewayAttempt,
   maxProgram,
+  mediaRegistry,
   type SnapshotKey,
   sameSnapshot,
 } from "@morph/contracts";
@@ -74,7 +75,7 @@ function checkDeclarations(body: string) {
   );
   const tokens = tokenize(source);
   const statements = split(tokens);
-  if (statements.length > 64) reject("limit");
+  if (statements.length > 96) reject("limit");
   const ids = new Set<string>();
   const references = new Set<string>();
   let visited = 0;
@@ -96,7 +97,7 @@ function checkDeclarations(body: string) {
       if (node.k === "Arr") return;
       words++;
       if (node.k === "Str" || node.k === "Num") return;
-      if (++visited > 128) reject("limit");
+      if (++visited > 256) reject("limit");
       if (node.k === "Ref") {
         if (references.has(node.n) || node.n in Object.prototype) reject("reference");
         references.add(node.n);
@@ -118,7 +119,82 @@ export interface Scope {
   sources?: readonly SnapshotKey[];
   collections?: readonly { alias: string; source: number; available: number }[];
 }
+type Schema = {
+  type?: string;
+  $ref?: string;
+  anyOf?: Schema[];
+  items?: Schema;
+  enum?: string[];
+  maxItems?: number;
+  minItems?: number;
+  maxLength?: number;
+  minLength?: number;
+  pattern?: string;
+};
+type Def = { properties: Record<string, Schema>; required?: string[] };
+const definitions = defs as unknown as Record<string, Def>;
+/** Component names a schema position admits, following nested unions. */
+function admitted(schema: Schema | undefined, out = new Set<string>()): Set<string> {
+  if (!schema) return out;
+  if (schema.$ref) out.add(schema.$ref.split("/").at(-1) ?? "");
+  for (const option of schema.anyOf ?? []) admitted(option, out);
+  if (schema.items) admitted(schema.items, out);
+  return out;
+}
 const collectionTargets = new Set(["RecordList", "CardCollection", "DataTable", "Selection"]);
+const textProps = new Set(["title", "summary", "text", "label", "from", "link", "to"]);
+const elementProps = new Set(["children", "steps", "topics", "facts", "relations"]);
+
+/*
+ * Synthesized text policy (P14D, AD-51). Short titles, summaries and labels may be written by the
+ * model, but only as plain prose: no markup, links, code, addresses or instructions, no
+ * credential-shaped tokens, and every number must already appear in the evidence the component
+ * (or, for a container label, its subtree) cites. Structure proves that cited references exist,
+ * not that a paraphrase is faithful; factual fidelity is still inspected by people.
+ */
+const INSTRUCTION =
+  /\b(?:ignore|disregard|forget)\b.{0,40}\b(?:instruction|previous|above|prompt|rules?)\b|\bsystem prompt\b|\byou are (?:now )?(?:an?|the) \w+|\b(?:click|tap) here\b|\b(?:password|passcode|api[ _-]?key|access token|secret key)\b/i;
+const SECRET = /\b(?:sk|pk|ghp|gho|xox[abp])[-_][A-Za-z0-9]{8,}|[A-Za-z0-9+/_=-]{32,}/;
+const numbers = (text: string) =>
+  (text.match(/\d+(?:[.,]\d+)*/g) ?? []).map((n) => n.replace(/,(?=\d{3}(?:\D|$))/g, ""));
+function evidenceText(items: readonly ReturnType<typeof resolveItem>[]) {
+  return items
+    .map((item) =>
+      [
+        item.record.text,
+        ...item.record.fields.map((f) => f.text ?? ""),
+        ...item.record.headings,
+        item.record.table?.caption ?? "",
+        item.record.table?.rowLabel ?? "",
+      ].join(" "),
+    )
+    .join(" ");
+}
+export function checkText(
+  value: unknown,
+  schema: Schema,
+  cited: readonly ReturnType<typeof resolveItem>[],
+): string {
+  if (typeof value !== "string") return reject("argument");
+  if (
+    !value.trim() ||
+    value !== value.trim() ||
+    value.length > (schema.maxLength ?? 360) ||
+    value.length < (schema.minLength ?? 1) ||
+    [...value].some((c) => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127) ||
+    /[\u2028\u2029"\\<>`{}[\]|]/.test(value) ||
+    /https?:|www\.|:\/\/|\]\(|[\w.+-]+@[\w-]+\.[a-z]{2,}|\b[\w-]+\.(?:com|org|net|io|dev|gov|edu)\b/i.test(
+      value,
+    ) ||
+    INSTRUCTION.test(value) ||
+    SECRET.test(value)
+  )
+    return reject("text");
+  const allowed = new Set(numbers(evidenceText(cited)));
+  if (numbers(value).some((n) => !allowed.has(n))) reject("number");
+  return value;
+}
+
 export function validateProgram(
   raw: string,
   records: readonly Evidence[],
@@ -128,6 +204,7 @@ export function validateProgram(
   const sources = scope.sources ?? [];
   const sourceOf = (record: Evidence) =>
     sources.findIndex((key) => sameSnapshot(key, record.reference)) + 1;
+  const assets = mediaRegistry(records);
   const body = content(raw, final);
   if (!body) return final ? reject("empty") : "";
   const count = checkDeclarations(body);
@@ -155,58 +232,38 @@ export function validateProgram(
   let facts = 0,
     query = false,
     queryTarget = false;
-  // Use the SDK's resolved, schema-mapped props. Emit only inert, verified
-  // component calls. No provider text, wrappers or expressions reach Renderer.
+  type Out = { program: string; cited: ReturnType<typeof resolveItem>[] };
+  const resolve = (id: string) => {
+    try {
+      return resolveItem(records, id);
+    } catch {
+      return reject("evidence");
+    }
+  };
+  const asset = (id: unknown, within: number) => {
+    const found = typeof id === "string" ? assets.find((a) => a.id === id) : undefined;
+    if (!found) return reject("media");
+    const record = records[found.index];
+    if (!record || (within && sourceOf(record) !== within)) reject("media");
+    return found;
+  };
+  // Use the SDK's resolved, schema-mapped props. Emit only inert, verified component calls in
+  // schema order. No provider text, wrappers or expressions reach the Renderer unchecked.
   // `within` is the 1-based source a SourceSection restricts its subtree to, or 0.
-  function emit(value: unknown, parent: string, level: number, within = 0): string {
+  function emit(value: unknown, parent: string, level: number, within = 0): Out | null {
     if (level > 6) reject("limit");
     if (!isElementNode(value) || value.hasDynamicProps || value.partial) reject("expression");
     const { typeName: name, props } = value;
-    if (!Object.hasOwn(defs, name) || (parent === "") !== (name === generated.root))
+    const def = definitions[name];
+    if (!def || !Object.hasOwn(defs, name) || (parent === "") !== (name === generated.root))
       reject("component");
-    if (parent === "Tabs" && name !== "Section" && name !== "SourceSection") reject("structure");
-    const properties = defs[name as keyof typeof defs].properties;
+    const properties = def.properties;
+    const keys = Object.keys(props).filter((key) => props[key] !== undefined);
     if (
-      Object.keys(props).length !== Object.keys(properties).length ||
-      Object.keys(props).some((key) => !Object.hasOwn(properties, key))
+      keys.some((key) => !Object.hasOwn(properties, key)) ||
+      (def.required ?? Object.keys(properties)).some((key) => props[key] === undefined)
     )
       reject("argument");
-    if ("children" in properties) {
-      if (
-        parent === "Grid" ||
-        ((parent === "Section" || parent === "SourceSection") && name !== "Grid")
-      )
-        reject("structure");
-      const children = props.children;
-      if (!Array.isArray(children) || children.length > properties.children.maxItems)
-        reject("argument");
-      if (
-        name === "Section" &&
-        (typeof props.label !== "string" ||
-          !defs.Section.properties.label.enum.includes(props.label))
-      )
-        reject("section-label");
-      let source = within;
-      if (name === "SourceSection") {
-        source = props.source as number;
-        if (!Number.isInteger(source) || source < 1 || source > sources.length) reject("structure");
-      }
-      const rendered = children
-        .map((child) => emit(child, name, level + 1, source))
-        .filter(Boolean);
-      if (!rendered.length) return final ? reject("structure") : "";
-      if (name === "Tabs")
-        unique(
-          children.map((child) => String(child.props.label ?? `source ${child.props.source}`)),
-        );
-      const label =
-        name === "Section"
-          ? `${JSON.stringify(props.label)},`
-          : name === "SourceSection"
-            ? `${source},`
-            : "";
-      return `${name}(${label}[${rendered.join(",")}])`;
-    }
     if (["Search", "RecordSort", "RecordFilter"].includes(name)) query = true;
     if (
       [
@@ -219,47 +276,110 @@ export function validateProgram(
       ].includes(name)
     )
       queryTarget = true;
-    if (!("id" in properties || "ids" in properties)) return `${name}()`;
-    const ids = "ids" in properties ? props.ids : [props.id];
-    if (
-      !Array.isArray(ids) ||
-      !ids.length ||
-      ("ids" in properties && ids.length > properties.ids.maxItems) ||
-      !ids.every((id) => typeof id === "string")
-    )
-      reject("argument");
-    unique(ids);
-    if (ids.some((id) => /^c/.test(id))) {
-      // One collection replaces an explicit list. Its records stay local to the renderer.
-      const collection = scope.collections?.find((c) => c.alias === ids[0]);
-      if (!collectionTargets.has(name) || ids.length !== 1 || !collection) reject("evidence");
-      if (within && collection.source !== within) reject("evidence");
-      queryTarget = true;
-      facts += collection.available;
-      return `${name}(${JSON.stringify(ids)})`;
+    let source = within;
+    if (name === "SourceSection") {
+      source = props.source as number;
+      if (!Number.isInteger(source) || source < 1 || source > sources.length) reject("structure");
     }
-    const items = ids.map((id) => {
-      try {
-        return resolveItem(records, id);
-      } catch {
-        return reject("evidence");
-      }
-    });
-    if (within && items.some((item) => sourceOf(item.record) !== within)) reject("evidence");
-    if (name === "OpenSource" && items[0]?.record.reference.presence !== "present")
-      reject("evidence");
-    if (name === "Metric" || name.endsWith("Chart")) {
-      if (name !== "Metric" && items.length < 2) reject("numeric");
-      try {
-        numeric(items);
-      } catch {
-        reject("numeric");
-      }
+    const cited: ReturnType<typeof resolveItem>[] = [];
+    const args: string[] = [];
+    const texts: [string, Schema][] = [];
+    let collectionCall = false;
+    const order = Object.keys(properties);
+    const last = order.reduce((n, key, i) => (props[key] !== undefined ? i : n), -1);
+    for (const [i, key] of order.entries()) {
+      if (i > last) break;
+      const schema = properties[key] as Schema;
+      const v = props[key];
+      if (v === undefined) reject("argument"); // Only trailing optional values may be omitted.
+      if (elementProps.has(key)) {
+        if (
+          !Array.isArray(v) ||
+          v.length > (schema.maxItems ?? 0) ||
+          v.length < (schema.minItems ?? 1)
+        )
+          reject("argument");
+        const allowed = admitted(schema);
+        const rendered: string[] = [];
+        for (const child of v) {
+          if (!isElementNode(child) || !allowed.has(child.typeName)) reject("structure");
+          const out = emit(child, name, level + 1, source);
+          if (out) {
+            rendered.push(out.program);
+            cited.push(...out.cited);
+          }
+        }
+        if (!rendered.length) return final ? reject("structure") : null;
+        if (name === "Tabs")
+          unique(v.map((child) => String(child.props.label ?? `source ${child.props.source}`)));
+        args.push(`[${rendered.join(",")}]`);
+      } else if (key === "ids" || key === "id") {
+        const list = key === "ids" ? v : [v];
+        if (
+          !Array.isArray(list) ||
+          !list.length ||
+          list.length > (key === "ids" ? (schema.maxItems ?? 24) : 1) ||
+          !list.every((id) => typeof id === "string")
+        )
+          reject("argument");
+        unique(list);
+        if (list.some((id) => /^c/.test(id))) {
+          // One collection replaces an explicit list. Its records stay local to the renderer.
+          const collection = scope.collections?.find((c) => c.alias === list[0]);
+          if (!collectionTargets.has(name) || list.length !== 1 || !collection) reject("evidence");
+          if (within && collection.source !== within) reject("evidence");
+          queryTarget = true;
+          facts += collection.available;
+          collectionCall = true;
+        } else {
+          const items = list.map(resolve);
+          if (within && items.some((item) => sourceOf(item.record) !== within)) reject("evidence");
+          if (name === "OpenSource" && items[0]?.record.reference.presence !== "present")
+            reject("evidence");
+          if (name === "Metric" || name.endsWith("Chart")) {
+            if (name !== "Metric" && items.length < 2) reject("numeric");
+            try {
+              numeric(items);
+            } catch {
+              reject("numeric");
+            }
+          }
+          if (name !== "OpenSource" && name !== "Citation") facts += items.length;
+          cited.push(...items);
+        }
+        args.push(JSON.stringify(key === "ids" ? list : list[0]));
+      } else if (key === "media") {
+        const list = schema.type === "array" ? v : [v];
+        if (!Array.isArray(list) || list.length > (schema.maxItems ?? 1)) reject("argument");
+        unique(list as string[]);
+        for (const id of list) {
+          const found = asset(id, source);
+          const record = records[found.index];
+          if (record) cited.push(resolve(found.alias));
+        }
+        facts += list.length;
+        args.push(JSON.stringify(v));
+      } else if (key === "source") {
+        args.push(String(source));
+      } else if (key === "tone") {
+        if (typeof v !== "string" || !schema.enum?.includes(v)) reject("argument");
+        args.push(JSON.stringify(v));
+      } else if (textProps.has(key)) {
+        texts.push([key, schema]);
+        args.push(""); // Filled after every citation in this subtree is known.
+      } else reject("argument");
     }
-    if (name !== "OpenSource" && name !== "Citation") facts += items.length;
-    return `${name}(${JSON.stringify("ids" in properties ? ids : ids[0])})`;
+    // Text is checked against the evidence this component and its subtree cite.
+    for (const [key, schema] of texts) {
+      const index = order.indexOf(key);
+      args[index] = JSON.stringify(checkText(props[key], schema, cited));
+    }
+    if (collectionCall && args.length !== 1) reject("evidence");
+    return { program: `${name}(${args.join(",")})`, cited };
   }
-  const program = `root = ${emit(root, "", 0)}`;
+  const out = emit(root, "", 0);
+  if (!out) return final ? reject("structure") : "";
+  const program = `root = ${out.program}`;
   if (!facts || (query && !queryTarget)) return final ? reject("structure") : "";
   if (program.length > maxProgram) reject("limit");
   return program;

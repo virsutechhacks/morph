@@ -8,7 +8,10 @@ import {
 } from "@morph/action-engine";
 import {
   type Evidence,
+  type IntentDraft,
   type LocalCollection,
+  type MediaAsset,
+  type MediaResult,
   type SnapshotKey,
   sameSnapshot,
 } from "@morph/contracts";
@@ -34,29 +37,43 @@ export interface SurfaceState {
   inspect: (alias: string) => void;
   open: (alias: string) => void;
   load: () => void;
+  /** The trusted media registry of the pinned pack (P14D). */
+  assets?: readonly MediaAsset[];
+  /** Resolves one registered asset through main. Absent where media cannot be loaded. */
+  media?: (asset: string) => Promise<MediaResult>;
+  /** Validated plan intent and the pack's objective requirements, for Coverage. */
+  intent?: IntentDraft;
+  requirements?: readonly { id: string; text: string; matched: number }[];
 }
 export const Surface = createContext<SurfaceState | null>(null);
-function useSurface() {
+export function useSurface() {
   const state = useContext(Surface);
   if (!state) throw new Error("Missing Morph surface");
   return state;
 }
-function sourceIndex(sources: SurfaceSource[], record: Evidence) {
+export function sourceIndex(sources: SurfaceSource[], record: Evidence) {
   return sources.findIndex((s) => sameSnapshot(s.key, record.reference)) + 1;
 }
-function Cite({ item }: { item: Item }) {
+/**
+ * A citation chip. Its label is the evidence number shown in the Sources panel (or the member
+ * number of a collection record), prefixed by the source number in workspaces.
+ */
+export function Cite({ item }: { item: Item }) {
   const { inspect, sources } = useSurface();
   const source = sources.length > 1 ? sourceIndex(sources, item.record) : 0;
+  const number = item.alias.startsWith("c")
+    ? `#${item.alias.split(":")[1] ?? ""}`
+    : (item.alias.slice(1).split(".")[0] ?? "");
   return (
     <button
       type="button"
       className="mu-cite"
-      title={`Inspect ${sources[source ? source - 1 : 0]?.host ?? "source"} · ${item.alias}`}
+      title={`Inspect ${sources[source ? source - 1 : 0]?.host ?? "source"} · evidence ${number}`}
       data-source={source || undefined}
       aria-label={`Inspect source ${source ? `${source} ` : ""}${item.alias}`}
       onClick={() => inspect(item.alias)}
     >
-      {source ? `S${source}` : "Source"}
+      {source ? `S${source}·${number}` : number}
     </button>
   );
 }
@@ -72,7 +89,7 @@ export function SourceHeading({ source }: { source: number }) {
     </header>
   );
 }
-function Fields({ item, omitTitle = false }: { item: Item; omitTitle?: boolean }) {
+export function Fields({ item, omitTitle = false }: { item: Item; omitTitle?: boolean }) {
   const lead = titleOf(item);
   if (!lead) return <>{item.text}</>;
   const rest = fieldsOf(item).filter((f) => f.index !== lead.index);

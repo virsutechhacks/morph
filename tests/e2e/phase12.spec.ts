@@ -164,7 +164,7 @@ test("a collection renders every captured member locally, counts what was sent a
       navigationEpoch: tab.navigationEpoch,
       generationId: crypto.randomUUID(),
       captureRevision: pack.sources[0]?.key.captureRevision ?? 1,
-      library: "morph-v2" as const,
+      library: "morph-v3" as const,
       message: "",
     };
     const send = (frame: MorphEvent) =>

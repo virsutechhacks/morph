@@ -73,7 +73,7 @@ test("visual audit: loading, streaming, every component and failure in both them
       navigationEpoch: tab.navigationEpoch,
       generationId: crypto.randomUUID(),
       captureRevision: 1,
-      library: "morph-v2" as const,
+      library: "morph-v3" as const,
       message: "",
     };
     let sequence = 0;

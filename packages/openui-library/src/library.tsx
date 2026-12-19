@@ -1,8 +1,31 @@
-import { collectionAlias, evidenceAlias, libraryVersion } from "@morph/contracts";
+import { collectionAlias, evidenceAlias, libraryVersion, mediaAlias } from "@morph/contracts";
 import { createLibrary, defineComponent } from "@openuidev/react-lang";
 import type { ReactNode } from "react";
 import { z } from "zod/v4";
+import {
+  CardsView,
+  CoverageView,
+  DisclosureView,
+  ExplorerView,
+  FactsView,
+  FigureView,
+  GalleryView,
+  HeroView,
+  InsightView,
+  MediaTextView,
+  ProcessView,
+  RelationsView,
+} from "./experience.js";
 import { Collection, Control, Panels, QueryBar, Single, SourceHeading } from "./surface.js";
+
+/*
+ * morph-v3 (P14D). Evidence leaves show captured text exactly. Experience components may carry
+ * short synthesized text (titles, summaries, labels), each bound to cited evidence aliases. The
+ * application validator checks every string: no markup, links or instructions, and every number
+ * must appear in the cited evidence. Images are registered asset ids (m1..m12), never addresses.
+ */
+const ids = (min: number, max: number) => z.array(evidenceAlias).min(min).max(max);
+const text = (min: number, max: number) => z.string().min(min).max(max);
 
 const singles = ["Heading", "Paragraph", "Citation", "SourcePreview", "OpenSource", "Metric"].map(
   (name) =>
@@ -11,7 +34,9 @@ const singles = ["Heading", "Paragraph", "Citation", "SourcePreview", "OpenSourc
       description:
         name === "Metric"
           ? "One exact numeric field alias, never a literal."
-          : "Display one captured evidence alias, e.g. e1 or e2.0. Never supply text or URLs.",
+          : name === "Heading"
+            ? "A short captured heading alias. Prefer Hero or a Section label for titles."
+            : "Display one captured evidence alias exactly, e.g. e1 or e2.0.",
       props: z.object({ id: evidenceAlias }),
       component: ({ props }) => <Single name={name} id={props.id} />,
     }),
@@ -39,7 +64,9 @@ const collections = [
         ? 'Distinct evidence aliases, or exactly one collection id such as ["c1"] to show all of its captured records.'
         : name === "ComparisonTable"
           ? "Field or record aliases from one or more sources. Rows align by label. Absent values are shown as missing."
-          : "An ordered array of distinct evidence aliases. Use whole record IDs for lists and tables.",
+          : name === "Article"
+            ? "Captured passages in reading order, shown exactly. Use for detail, not as the whole page."
+            : "An ordered array of distinct evidence aliases. Use whole record IDs for lists and tables.",
     props: z.object({
       ids: z
         .array(
@@ -65,7 +92,147 @@ const controls = ["Search", "RecordFilter", "RecordSort", "LoadMore"].map((name)
   }),
 );
 const leaves = [...singles, ...collections, ...controls];
-const leaf = z.union(leaves.map((c) => c.ref));
+
+// Items: synthesized short text bound to the evidence it summarizes.
+const Step = defineComponent({
+  name: "Step",
+  description:
+    "One stage of a process: a short title (2-6 words) and a one or two sentence summary synthesized only from the cited ids, optional media id.",
+  props: z.object({
+    title: text(2, 48),
+    summary: text(8, 280),
+    ids: ids(1, 6),
+    media: mediaAlias.optional(),
+  }),
+  component: () => null,
+});
+const Topic = defineComponent({
+  name: "Topic",
+  description:
+    "One concept or item: a short title and a one or two sentence summary synthesized only from the cited ids, optional media id.",
+  props: z.object({
+    title: text(2, 48),
+    summary: text(8, 280),
+    ids: ids(1, 6),
+    media: mediaAlias.optional(),
+  }),
+  component: () => null,
+});
+const Fact = defineComponent({
+  name: "Fact",
+  description:
+    "A short attribute label (1-4 words) and one evidence alias whose captured text is the value.",
+  props: z.object({ label: text(1, 40), id: evidenceAlias }),
+  component: () => null,
+});
+const Relation = defineComponent({
+  name: "Relation",
+  description:
+    "A relationship stated by the cited evidence: from, link (a short verb phrase) and to, each 1-4 words.",
+  props: z.object({ from: text(1, 40), link: text(1, 32), to: text(1, 40), ids: ids(1, 4) }),
+  component: () => null,
+});
+const toneSchema = z.enum(["note", "key", "caution"]);
+
+// Inline blocks.
+const Insight = defineComponent({
+  name: "Insight",
+  description:
+    "One concise takeaway synthesized only from the cited ids. tone: note, key or caution.",
+  props: z.object({ text: text(8, 240), ids: ids(1, 6), tone: toneSchema }),
+  component: ({ props }) => <InsightView text={props.text} ids={props.ids} tone={props.tone} />,
+});
+const Facts = defineComponent({
+  name: "Facts",
+  description: "A compact attribute or specification table of Fact items.",
+  props: z.object({ title: text(2, 48), facts: z.array(Fact.ref).min(1).max(12) }),
+  component: ({ props }) => (
+    <FactsView
+      title={props.title}
+      facts={props.facts.map((f) => ({ label: String(f.props.label), id: String(f.props.id) }))}
+    />
+  ),
+});
+const Figure = defineComponent({
+  name: "Figure",
+  description: "One registered source image with its captured caption and inspection.",
+  props: z.object({ media: mediaAlias }),
+  component: ({ props }) => <FigureView media={props.media} />,
+});
+const Coverage = defineComponent({
+  name: "Coverage",
+  description:
+    "How the evidence covers each part of the objective, from the validated plan. No arguments.",
+  props: z.object({}),
+  component: () => <CoverageView />,
+});
+const inline = [...leaves, Insight, Facts, Figure, Coverage];
+const inlineRef = z.union(inline.map((c) => c.ref));
+
+// Composite blocks.
+type ItemNode = { props: Record<string, unknown> };
+const topic = (node: ItemNode) => ({
+  title: String(node.props.title),
+  summary: String(node.props.summary),
+  ids: node.props.ids as string[],
+  media: typeof node.props.media === "string" ? node.props.media : undefined,
+});
+const Gallery = defineComponent({
+  name: "Gallery",
+  description: "Two to eight registered source images, browsable, with captions.",
+  props: z.object({ media: z.array(mediaAlias).min(2).max(8) }),
+  component: ({ props }) => <GalleryView media={props.media} />,
+});
+const Process = defineComponent({
+  name: "Process",
+  description:
+    "An interactive process explorer: ordered Steps the user can step through. Only for stages the evidence orders.",
+  props: z.object({ title: text(2, 60), steps: z.array(Step.ref).min(2).max(8) }),
+  component: ({ props }) => <ProcessView title={props.title} steps={props.steps.map(topic)} />,
+});
+const Explorer = defineComponent({
+  name: "Explorer",
+  description:
+    "A selectable concept navigator: Topics listed beside a detail panel showing the selected Topic, its evidence and media.",
+  props: z.object({ title: text(2, 60), topics: z.array(Topic.ref).min(2).max(10) }),
+  component: ({ props }) => <ExplorerView title={props.title} topics={props.topics.map(topic)} />,
+});
+const Cards = defineComponent({
+  name: "Cards",
+  description: "Comparable Topics as cards, with images when media ids are given.",
+  props: z.object({ title: text(2, 60), topics: z.array(Topic.ref).min(2).max(12) }),
+  component: ({ props }) => <CardsView title={props.title} topics={props.topics.map(topic)} />,
+});
+const Relations = defineComponent({
+  name: "Relations",
+  description: "A small relationship diagram of Relation items stated by the evidence.",
+  props: z.object({ title: text(2, 60), relations: z.array(Relation.ref).min(1).max(8) }),
+  component: ({ props }) => (
+    <RelationsView
+      title={props.title}
+      relations={props.relations.map((r) => ({
+        from: String(r.props.from),
+        link: String(r.props.link),
+        to: String(r.props.to),
+        ids: r.props.ids as string[],
+      }))}
+    />
+  ),
+});
+const Hero = defineComponent({
+  name: "Hero",
+  description:
+    "Editorial introduction: a concise title (2-8 words, never a sentence), a summary of one to three sentences synthesized only from the cited ids, and an optional lead media id.",
+  props: z.object({
+    title: text(2, 72),
+    summary: text(16, 360),
+    ids: ids(1, 6),
+    media: mediaAlias.optional(),
+  }),
+  component: ({ props }) => (
+    <HeroView title={props.title} summary={props.summary} ids={props.ids} media={props.media} />
+  ),
+});
 // Group only adjacent local controls. Keep generated order and panel/source boundaries.
 function compose<T extends { typeName: string }>(children: T[], render: (child: T) => ReactNode) {
   const nodes: ReactNode[] = [];
@@ -83,52 +250,41 @@ function compose<T extends { typeName: string }>(children: T[], render: (child: 
 }
 const Grid = defineComponent({
   name: "Grid",
-  description: "Responsive columns of content.",
-  props: z.object({ children: z.array(leaf).min(1).max(12) }),
+  description: "Responsive columns of short inline content.",
+  props: z.object({ children: z.array(inlineRef).min(1).max(12) }),
   component: ({ props, renderNode }) => (
     <div className="mu-grid">{compose(props.children, renderNode)}</div>
   ),
 });
+const MediaText = defineComponent({
+  name: "MediaText",
+  description: "A registered source image beside related inline content.",
+  props: z.object({ media: mediaAlias, children: z.array(inlineRef).min(1).max(8) }),
+  component: ({ props, renderNode }) => (
+    <MediaTextView media={props.media}>{compose(props.children, renderNode)}</MediaTextView>
+  ),
+});
+const block = z.union(
+  [...inline, Grid, MediaText, Gallery, Process, Explorer, Cards, Relations].map((c) => c.ref),
+);
 const Section = defineComponent({
   name: "Section",
-  description: "Group related content with a short interface label.",
-  props: z.object({
-    label: z.enum([
-      "Overview",
-      "Details",
-      "Highlights",
-      "Records",
-      "Sources",
-      "Explore",
-      "Comparison",
-      "Timeline",
-      "Reading",
-      "Selection",
-      "More",
-      "Context",
-      "Summary",
-      "History",
-      "Resources",
-      "Related",
-      "Contents",
-      "Links",
-      "Shared",
-      "Differences",
-      "Complementary",
-      "Possible conflicts",
-      "Gaps",
-      "Findings",
-    ]),
-    children: z
-      .array(z.union([leaf, Grid.ref]))
-      .min(1)
-      .max(24),
-  }),
+  description:
+    "Group related content under a short specific label (1-5 words, e.g. 'Where it happens'), never a generic word.",
+  props: z.object({ label: text(2, 48), children: z.array(block).min(1).max(24) }),
   component: ({ props, renderNode }) => (
     <section>
       <h3>{props.label}</h3>
       {compose(props.children, renderNode)}
     </section>
+  ),
+});
+const Disclosure = defineComponent({
+  name: "Disclosure",
+  description: "Expandable secondary detail under a short specific title, collapsed at first.",
+  props: z.object({ title: text(2, 60), children: z.array(block).min(1).max(16) }),
+  component: ({ props, renderNode }) => (
+    <DisclosureView title={props.title}>{compose(props.children, renderNode)}</DisclosureView>
   ),
 });
 // The application titles the section from trusted source metadata. Every alias inside it
@@ -138,10 +294,7 @@ const SourceSection = defineComponent({
   description: "Findings from one numbered source only. The application supplies its title.",
   props: z.object({
     source: z.number().int().min(1).max(4),
-    children: z
-      .array(z.union([leaf, Grid.ref]))
-      .min(1)
-      .max(24),
+    children: z.array(block).min(1).max(24),
   }),
   component: ({ props, renderNode }) => (
     <section>
@@ -170,10 +323,10 @@ const Tabs = defineComponent({
 });
 const Stack = defineComponent({
   name: "Stack",
-  description: "Root, a vertical sequence of content.",
+  description: "Root, a vertical sequence of content. Start with Hero when introducing a subject.",
   props: z.object({
     children: z
-      .array(z.union([leaf, Grid.ref, Section.ref, SourceSection.ref, Tabs.ref]))
+      .array(z.union([block, Hero.ref, Section.ref, Disclosure.ref, SourceSection.ref, Tabs.ref]))
       .min(1)
       .max(32),
   }),
@@ -184,5 +337,28 @@ const Stack = defineComponent({
 export const library = createLibrary({
   id: libraryVersion,
   root: "Stack",
-  components: [Stack, Grid, Section, SourceSection, Tabs, ...leaves],
+  components: [
+    Stack,
+    Hero,
+    Section,
+    Disclosure,
+    SourceSection,
+    Tabs,
+    Grid,
+    MediaText,
+    Gallery,
+    Process,
+    Explorer,
+    Cards,
+    Relations,
+    Insight,
+    Facts,
+    Figure,
+    Coverage,
+    Step,
+    Topic,
+    Fact,
+    Relation,
+    ...leaves,
+  ],
 });

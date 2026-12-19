@@ -1,0 +1,572 @@
+import { type Item, resolveItem } from "@morph/action-engine";
+import type { MediaAsset, MediaResult } from "@morph/contracts";
+import {
+  type KeyboardEvent,
+  type ReactNode,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { fieldsOf, titleOf } from "./presentation.js";
+import { Cite, Fields, sourceIndex, useSurface } from "./surface.js";
+
+/*
+ * Experience components (P14D). Synthesized text arrives already validated against its cited
+ * evidence. Images come only from the trusted registry and are resolved by main into re-encoded
+ * data URLs. Every component keeps evidence one click away.
+ */
+
+function useItems(ids: readonly string[]) {
+  const { records, collections } = useSurface();
+  return useMemo(
+    () => ids.map((id) => resolveItem(records, id, collections)),
+    [ids, records, collections],
+  );
+}
+function Cites({ items }: { items: readonly Item[] }) {
+  return (
+    <span className="mu-cites">
+      {items.map((item) => (
+        <Cite key={item.alias} item={item} />
+      ))}
+    </span>
+  );
+}
+/** The captured passages behind a synthesized summary, collapsed by default. */
+function Evidence({ items, open = false }: { items: readonly Item[]; open?: boolean }) {
+  if (!items.length) return null;
+  return (
+    <details className="mu-evidence" open={open}>
+      <summary>
+        From the page · {items.length} {items.length === 1 ? "passage" : "passages"}
+      </summary>
+      {items.map((item) => (
+        <p key={item.alias}>
+          <Fields item={item} /> <Cite item={item} />
+        </p>
+      ))}
+    </details>
+  );
+}
+
+// ---------------------------------------------------------------- media
+type MediaState =
+  | { state: "loading" }
+  | { state: "ready"; src: string; width: number; height: number }
+  | { state: "unavailable"; reason: string };
+function useAsset(id: string | undefined): { asset: MediaAsset | undefined; status: MediaState } {
+  const { assets, media } = useSurface();
+  const asset = id ? assets?.find((a) => a.id === id) : undefined;
+  const [status, setStatus] = useState<MediaState>({ state: "loading" });
+  useEffect(() => {
+    let live = true;
+    if (!asset || !media) {
+      setStatus({ state: "unavailable", reason: asset ? "unsupported" : "unregistered" });
+      return;
+    }
+    setStatus({ state: "loading" });
+    media(asset.id)
+      .then((result: MediaResult) => {
+        if (!live) return;
+        setStatus(
+          result.status === "ready"
+            ? { state: "ready", src: result.dataUrl, width: result.width, height: result.height }
+            : { state: "unavailable", reason: result.reason },
+        );
+      })
+      .catch(() => live && setStatus({ state: "unavailable", reason: "network" }));
+    return () => {
+      live = false;
+    };
+  }, [asset, media]);
+  return { asset, status };
+}
+const ratio = (asset: MediaAsset | undefined) => {
+  const w = asset?.media.naturalWidth || asset?.media.width || 4;
+  const h = asset?.media.naturalHeight || asset?.media.height || 3;
+  return Math.min(2.4, Math.max(0.6, w / h));
+};
+/** One registered image, with honest loading and failure states and an inspector. */
+function MediaFrame({
+  id,
+  fit = "cover",
+  inspectable = true,
+  aspect,
+}: {
+  id: string;
+  fit?: "cover" | "contain";
+  inspectable?: boolean;
+  /** A fixed frame ratio for thumbnails and cards; otherwise the image's own ratio. */
+  aspect?: number;
+}) {
+  const { asset, status } = useAsset(id);
+  const { open } = useSurface();
+  const [zoom, setZoom] = useState(false);
+  const label = asset?.media.alt || asset?.media.caption || "Source image";
+  const style = { aspectRatio: String(aspect ?? ratio(asset)) };
+  if (status.state === "ready")
+    return (
+      <>
+        <button
+          type="button"
+          className="mu-media"
+          data-fit={fit}
+          style={style}
+          disabled={!inspectable}
+          aria-label={`Inspect image: ${label}`}
+          onClick={() => setZoom(true)}
+        >
+          <img src={status.src} alt={asset?.media.alt ?? ""} draggable={false} />
+        </button>
+        {zoom && asset && (
+          <Lightbox asset={asset} src={status.src} onClose={() => setZoom(false)} />
+        )}
+      </>
+    );
+  return (
+    <div
+      className="mu-media"
+      data-state={status.state}
+      style={status.state === "loading" ? style : undefined}
+      role="img"
+      aria-label={label}
+    >
+      {status.state === "unavailable" && (
+        <span>
+          Image unavailable here
+          {asset && (
+            <button type="button" onClick={() => open(asset.alias)}>
+              View in source ↗
+            </button>
+          )}
+        </span>
+      )}
+    </div>
+  );
+}
+function Caption({ asset }: { asset: MediaAsset }) {
+  const { records, collections } = useSurface();
+  const item = resolveItem(records, asset.alias, collections);
+  const { caption, credit } = asset.media;
+  return (
+    <figcaption className="mu-caption">
+      {caption && <span>{caption}</span>}
+      {credit && <small>{credit}</small>}
+      <Cite item={item} />
+    </figcaption>
+  );
+}
+function Lightbox({
+  asset,
+  src,
+  onClose,
+}: {
+  asset: MediaAsset;
+  src: string;
+  onClose: () => void;
+}) {
+  const close = useRef<HTMLButtonElement>(null);
+  const { open } = useSurface();
+  useEffect(() => {
+    const previous = document.activeElement as HTMLElement | null;
+    close.current?.focus();
+    const key = (e: globalThis.KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", key);
+    return () => {
+      window.removeEventListener("keydown", key);
+      previous?.focus();
+    };
+  }, [onClose]);
+  return (
+    <div className="mu-lightbox" role="dialog" aria-modal="true" aria-label="Image inspection">
+      <button type="button" className="mu-lightbox-scrim" aria-label="Close" onClick={onClose} />
+      <figure>
+        <img src={src} alt={asset.media.alt ?? ""} />
+        <Caption asset={asset} />
+        <div className="mu-lightbox-actions">
+          <button type="button" onClick={() => open(asset.alias)}>
+            View in source ↗
+          </button>
+          <button type="button" ref={close} onClick={onClose}>
+            Close
+          </button>
+        </div>
+      </figure>
+    </div>
+  );
+}
+export function FigureView({ media }: { media: string }) {
+  const { asset } = useAsset(media);
+  return (
+    <figure className="mu-figure">
+      <MediaFrame id={media} fit="contain" />
+      {asset && <Caption asset={asset} />}
+    </figure>
+  );
+}
+export function GalleryView({ media }: { media: string[] }) {
+  const [index, setIndex] = useState(0);
+  const current = media[index] ?? media[0] ?? "";
+  const { asset } = useAsset(current);
+  return (
+    <div className="mu-gallery">
+      <figure className="mu-figure">
+        <MediaFrame id={current} fit="contain" key={current} />
+        {asset && <Caption asset={asset} />}
+      </figure>
+      <div className="mu-thumbs" role="tablist" aria-label="Source images">
+        {media.map((id, i) => (
+          <button
+            type="button"
+            role="tab"
+            key={id}
+            aria-selected={i === index}
+            aria-label={`Image ${i + 1} of ${media.length}`}
+            onClick={() => setIndex(i)}
+          >
+            <MediaFrame id={id} inspectable={false} aspect={4 / 3} />
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+export function MediaTextView({ media, children }: { media: string; children: ReactNode }) {
+  const { asset } = useAsset(media);
+  return (
+    <div className="mu-mediatext">
+      <figure className="mu-figure">
+        <MediaFrame id={media} fit="contain" />
+        {asset && <Caption asset={asset} />}
+      </figure>
+      <div className="mu-mediatext-body">{children}</div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- editorial
+export function HeroView({
+  title,
+  summary,
+  ids,
+  media,
+}: {
+  title: string;
+  summary: string;
+  ids: string[];
+  media?: string | undefined;
+}) {
+  const items = useItems(ids);
+  const { sources } = useSurface();
+  const first = items[0];
+  const source = (first && sources[sourceIndex(sources, first.record) - 1]) || sources[0];
+  return (
+    <header className="mu-hero" data-media={media ? "" : undefined}>
+      <div className="mu-hero-text">
+        {source && <small className="mu-eyebrow">{source.host}</small>}
+        <h1>{title}</h1>
+        <p>
+          {summary} <Cites items={items} />
+        </p>
+      </div>
+      {media && (
+        <div className="mu-hero-media">
+          <FigureView media={media} />
+        </div>
+      )}
+    </header>
+  );
+}
+const toneLabel = { note: "Note", key: "Key point", caution: "Caution" } as const;
+export function InsightView({
+  text,
+  ids,
+  tone,
+}: {
+  text: string;
+  ids: string[];
+  tone: keyof typeof toneLabel;
+}) {
+  const items = useItems(ids);
+  return (
+    <aside className="mu-insight" data-tone={tone}>
+      <small>{toneLabel[tone]}</small>
+      <p>
+        {text} <Cites items={items} />
+      </p>
+    </aside>
+  );
+}
+export function FactsView({
+  title,
+  facts,
+}: {
+  title: string;
+  facts: { label: string; id: string }[];
+}) {
+  const items = useItems(facts.map((f) => f.id));
+  return (
+    <section className="mu-facts">
+      <h3>{title}</h3>
+      <dl>
+        {facts.map((fact, i) => {
+          const item = items[i];
+          if (!item) return null;
+          const value = fieldsOf(item).length === 1 ? fieldsOf(item)[0]?.text : titleOf(item)?.text;
+          return (
+            <div key={fact.id}>
+              <dt>{fact.label}</dt>
+              <dd>
+                {value ?? item.text} <Cite item={item} />
+              </dd>
+            </div>
+          );
+        })}
+      </dl>
+    </section>
+  );
+}
+export function DisclosureView({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <details className="mu-disclosure">
+      <summary>{title}</summary>
+      <div>{children}</div>
+    </details>
+  );
+}
+
+// ---------------------------------------------------------------- interactive structures
+type Topic = { title: string; summary: string; ids: string[]; media?: string | undefined };
+function TopicDetail({ topic, index }: { topic: Topic; index?: number }) {
+  const items = useItems(topic.ids);
+  return (
+    <div className="mu-detail">
+      {topic.media && <FigureView media={topic.media} />}
+      <div>
+        <h4>
+          {index !== undefined && <span className="mu-step-index">{index + 1}</span>}
+          {topic.title}
+        </h4>
+        <p>
+          {topic.summary} <Cites items={items} />
+        </p>
+        <Evidence items={items} />
+      </div>
+    </div>
+  );
+}
+/** Roving focus for a list of tabs: arrows move, Home and End jump. */
+function roving(count: number, index: number, set: (n: number) => void) {
+  return (e: KeyboardEvent<HTMLElement>) => {
+    const next =
+      e.key === "ArrowRight" || e.key === "ArrowDown"
+        ? (index + 1) % count
+        : e.key === "ArrowLeft" || e.key === "ArrowUp"
+          ? (index - 1 + count) % count
+          : e.key === "Home"
+            ? 0
+            : e.key === "End"
+              ? count - 1
+              : -1;
+    if (next < 0) return;
+    e.preventDefault();
+    set(next);
+    const list = e.currentTarget.closest('[role="tablist"]');
+    (list?.querySelectorAll<HTMLElement>('[role="tab"]')[next] as HTMLElement | undefined)?.focus();
+  };
+}
+export function ProcessView({ title, steps }: { title: string; steps: Topic[] }) {
+  const [index, setIndex] = useState(0);
+  const id = useId();
+  const step = steps[index] ?? steps[0];
+  return (
+    <section className="mu-process" style={{ ["--steps" as string]: steps.length }}>
+      <h3>{title}</h3>
+      <div className="mu-rail" role="tablist" aria-label={title}>
+        {steps.map((s, i) => (
+          <button
+            type="button"
+            role="tab"
+            key={`${s.title}|${s.ids.join()}`}
+            id={`${id}-tab-${i}`}
+            aria-selected={i === index}
+            aria-controls={`${id}-panel`}
+            tabIndex={i === index ? 0 : -1}
+            data-done={i < index || undefined}
+            data-accent={(i % 5) + 2}
+            onClick={() => setIndex(i)}
+            onKeyDown={roving(steps.length, index, setIndex)}
+          >
+            <span className="mu-step-index">{i + 1}</span>
+            <span>{s.title}</span>
+          </button>
+        ))}
+      </div>
+      {step && (
+        <div
+          className="mu-process-panel"
+          role="tabpanel"
+          id={`${id}-panel`}
+          aria-labelledby={`${id}-tab-${index}`}
+          data-accent={(index % 5) + 2}
+          key={index}
+        >
+          <TopicDetail topic={step} index={index} />
+          <div className="mu-process-nav">
+            <button type="button" disabled={index === 0} onClick={() => setIndex(index - 1)}>
+              ← Previous
+            </button>
+            <small>
+              Stage {index + 1} of {steps.length}
+            </small>
+            <button
+              type="button"
+              disabled={index === steps.length - 1}
+              onClick={() => setIndex(index + 1)}
+            >
+              Next →
+            </button>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+export function ExplorerView({ title, topics }: { title: string; topics: Topic[] }) {
+  const [index, setIndex] = useState(0);
+  const id = useId();
+  const topic = topics[index] ?? topics[0];
+  return (
+    <section className="mu-explorer">
+      <h3>{title}</h3>
+      <div className="mu-explorer-body">
+        <div
+          className="mu-explorer-list"
+          role="tablist"
+          aria-label={title}
+          aria-orientation="vertical"
+        >
+          {topics.map((t, i) => (
+            <button
+              type="button"
+              role="tab"
+              key={`${t.title}|${t.ids.join()}`}
+              id={`${id}-tab-${i}`}
+              aria-selected={i === index}
+              aria-controls={`${id}-panel`}
+              tabIndex={i === index ? 0 : -1}
+              onClick={() => setIndex(i)}
+              onKeyDown={roving(topics.length, index, setIndex)}
+            >
+              <b>{t.title}</b>
+              <small>{t.summary}</small>
+            </button>
+          ))}
+        </div>
+        {topic && (
+          <div
+            className="mu-explorer-panel"
+            role="tabpanel"
+            id={`${id}-panel`}
+            aria-labelledby={`${id}-tab-${index}`}
+            key={index}
+          >
+            <TopicDetail topic={topic} />
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+function Card({ topic }: { topic: Topic }) {
+  const items = useItems(topic.ids);
+  return (
+    <article className="mu-topic-card">
+      {topic.media && <MediaFrame id={topic.media} aspect={16 / 10} />}
+      <div>
+        <h4>{topic.title}</h4>
+        <p>
+          {topic.summary} <Cites items={items} />
+        </p>
+      </div>
+    </article>
+  );
+}
+export function CardsView({ title, topics }: { title: string; topics: Topic[] }) {
+  return (
+    <section className="mu-cards">
+      <h3>{title}</h3>
+      <div className="mu-cards-grid">
+        {topics.map((t) => (
+          <Card key={`${t.title}|${t.ids.join()}`} topic={t} />
+        ))}
+      </div>
+    </section>
+  );
+}
+type Relation = { from: string; link: string; to: string; ids: string[] };
+function RelationRow({ relation }: { relation: Relation }) {
+  const items = useItems(relation.ids);
+  return (
+    <li>
+      <span className="mu-node">{relation.from}</span>
+      <span className="mu-edge">
+        <small>{relation.link}</small>
+      </span>
+      <span className="mu-node">{relation.to}</span>
+      <Cites items={items} />
+    </li>
+  );
+}
+export function RelationsView({ title, relations }: { title: string; relations: Relation[] }) {
+  return (
+    <section className="mu-relations">
+      <h3>{title}</h3>
+      <ul>
+        {relations.map((r) => (
+          <RelationRow key={`${r.from}|${r.link}|${r.to}`} relation={r} />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------- objective coverage
+const statusLabel = {
+  supported: "Covered",
+  partial: "Partly covered",
+  unsupported: "Not in the captured page",
+} as const;
+/** The user's own requirements with the plan's validated coverage. No model text. */
+export function CoverageView() {
+  const { intent, requirements, records, collections } = useSurface();
+  if (!requirements?.length) return null;
+  return (
+    <section className="mu-coverage" aria-label="Objective coverage">
+      <h3>What this page answers</h3>
+      <ul>
+        {requirements.map((r) => {
+          const plan = intent?.coverage?.find((c) => c.requirement === r.id);
+          const status = plan?.status ?? (r.matched ? "partial" : "unsupported");
+          const items = (plan?.evidence ?? []).flatMap((alias) => {
+            try {
+              return [resolveItem(records, alias, collections)];
+            } catch {
+              return [];
+            }
+          });
+          return (
+            <li key={r.id} data-status={status}>
+              <span className="mu-status-dot" aria-hidden="true" />
+              <span>{r.text}</span>
+              <small>{statusLabel[status]}</small>
+              <Cites items={items.slice(0, 3)} />
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}

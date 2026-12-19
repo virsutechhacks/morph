@@ -2,44 +2,108 @@
   "root": "Stack",
   "components": {
     "Stack": {
-      "signature": "Stack(children: (Heading | Paragraph | Citation | SourcePreview | OpenSource | Metric | Article | Accordion | RecordList | CardCollection | DataTable | ComparisonTable | BarChart | LineChart | Timeline | Selection | Search | RecordFilter | RecordSort | LoadMore | Grid | Section | SourceSection | Tabs)[])",
-      "description": "Root, a vertical sequence of content."
+      "signature": "Stack(children: (Heading | Paragraph | Citation | SourcePreview | OpenSource | Metric | Article | Accordion | RecordList | CardCollection | DataTable | ComparisonTable | BarChart | LineChart | Timeline | Selection | Search | RecordFilter | RecordSort | LoadMore | Insight | Facts | Figure | Coverage | Grid | MediaText | Gallery | Process | Explorer | Cards | Relations | Hero | Section | Disclosure | SourceSection | Tabs)[])",
+      "description": "Root, a vertical sequence of content. Start with Hero when introducing a subject."
     },
-    "Grid": {
-      "signature": "Grid(children: (Heading | Paragraph | Citation | SourcePreview | OpenSource | Metric | Article | Accordion | RecordList | CardCollection | DataTable | ComparisonTable | BarChart | LineChart | Timeline | Selection | Search | RecordFilter | RecordSort | LoadMore)[])",
-      "description": "Responsive columns of content."
+    "Hero": {
+      "signature": "Hero(title: string, summary: string, ids: string[], media?: string)",
+      "description": "Editorial introduction: a concise title (2-8 words, never a sentence), a summary of one to three sentences synthesized only from the cited ids, and an optional lead media id."
     },
     "Section": {
-      "signature": "Section(label: \"Overview\" | \"Details\" | \"Highlights\" | \"Records\" | \"Sources\" | \"Explore\" | \"Comparison\" | \"Timeline\" | \"Reading\" | \"Selection\" | \"More\" | \"Context\" | \"Summary\" | \"History\" | \"Resources\" | \"Related\" | \"Contents\" | \"Links\" | \"Shared\" | \"Differences\" | \"Complementary\" | \"Possible conflicts\" | \"Gaps\" | \"Findings\", children: (Heading | Paragraph | Citation | SourcePreview | OpenSource | Metric | Article | Accordion | RecordList | CardCollection | DataTable | ComparisonTable | BarChart | LineChart | Timeline | Selection | Search | RecordFilter | RecordSort | LoadMore | Grid)[])",
-      "description": "Group related content with a short interface label."
+      "signature": "Section(label: string, children: (Heading | Paragraph | Citation | SourcePreview | OpenSource | Metric | Article | Accordion | RecordList | CardCollection | DataTable | ComparisonTable | BarChart | LineChart | Timeline | Selection | Search | RecordFilter | RecordSort | LoadMore | Insight | Facts | Figure | Coverage | Grid | MediaText | Gallery | Process | Explorer | Cards | Relations)[])",
+      "description": "Group related content under a short specific label (1-5 words, e.g. 'Where it happens'), never a generic word."
+    },
+    "Disclosure": {
+      "signature": "Disclosure(title: string, children: (Heading | Paragraph | Citation | SourcePreview | OpenSource | Metric | Article | Accordion | RecordList | CardCollection | DataTable | ComparisonTable | BarChart | LineChart | Timeline | Selection | Search | RecordFilter | RecordSort | LoadMore | Insight | Facts | Figure | Coverage | Grid | MediaText | Gallery | Process | Explorer | Cards | Relations)[])",
+      "description": "Expandable secondary detail under a short specific title, collapsed at first."
     },
     "SourceSection": {
-      "signature": "SourceSection(source: number, children: (Heading | Paragraph | Citation | SourcePreview | OpenSource | Metric | Article | Accordion | RecordList | CardCollection | DataTable | ComparisonTable | BarChart | LineChart | Timeline | Selection | Search | RecordFilter | RecordSort | LoadMore | Grid)[])",
+      "signature": "SourceSection(source: number, children: (Heading | Paragraph | Citation | SourcePreview | OpenSource | Metric | Article | Accordion | RecordList | CardCollection | DataTable | ComparisonTable | BarChart | LineChart | Timeline | Selection | Search | RecordFilter | RecordSort | LoadMore | Insight | Facts | Figure | Coverage | Grid | MediaText | Gallery | Process | Explorer | Cards | Relations)[])",
       "description": "Findings from one numbered source only. The application supplies its title."
     },
     "Tabs": {
       "signature": "Tabs(children: (Section | SourceSection)[])",
       "description": "Distinctly labelled Sections or distinct SourceSections as switchable panels."
     },
+    "Grid": {
+      "signature": "Grid(children: (Heading | Paragraph | Citation | SourcePreview | OpenSource | Metric | Article | Accordion | RecordList | CardCollection | DataTable | ComparisonTable | BarChart | LineChart | Timeline | Selection | Search | RecordFilter | RecordSort | LoadMore | Insight | Facts | Figure | Coverage)[])",
+      "description": "Responsive columns of short inline content."
+    },
+    "MediaText": {
+      "signature": "MediaText(media: string, children: (Heading | Paragraph | Citation | SourcePreview | OpenSource | Metric | Article | Accordion | RecordList | CardCollection | DataTable | ComparisonTable | BarChart | LineChart | Timeline | Selection | Search | RecordFilter | RecordSort | LoadMore | Insight | Facts | Figure | Coverage)[])",
+      "description": "A registered source image beside related inline content."
+    },
+    "Gallery": {
+      "signature": "Gallery(media: string[])",
+      "description": "Two to eight registered source images, browsable, with captions."
+    },
+    "Process": {
+      "signature": "Process(title: string, steps: Step[])",
+      "description": "An interactive process explorer: ordered Steps the user can step through. Only for stages the evidence orders."
+    },
+    "Explorer": {
+      "signature": "Explorer(title: string, topics: Topic[])",
+      "description": "A selectable concept navigator: Topics listed beside a detail panel showing the selected Topic, its evidence and media."
+    },
+    "Cards": {
+      "signature": "Cards(title: string, topics: Topic[])",
+      "description": "Comparable Topics as cards, with images when media ids are given."
+    },
+    "Relations": {
+      "signature": "Relations(title: string, relations: Relation[])",
+      "description": "A small relationship diagram of Relation items stated by the evidence."
+    },
+    "Insight": {
+      "signature": "Insight(text: string, ids: string[], tone: \"note\" | \"key\" | \"caution\")",
+      "description": "One concise takeaway synthesized only from the cited ids. tone: note, key or caution."
+    },
+    "Facts": {
+      "signature": "Facts(title: string, facts: Fact[])",
+      "description": "A compact attribute or specification table of Fact items."
+    },
+    "Figure": {
+      "signature": "Figure(media: string)",
+      "description": "One registered source image with its captured caption and inspection."
+    },
+    "Coverage": {
+      "signature": "Coverage()",
+      "description": "How the evidence covers each part of the objective, from the validated plan. No arguments."
+    },
+    "Step": {
+      "signature": "Step(title: string, summary: string, ids: string[], media?: string)",
+      "description": "One stage of a process: a short title (2-6 words) and a one or two sentence summary synthesized only from the cited ids, optional media id."
+    },
+    "Topic": {
+      "signature": "Topic(title: string, summary: string, ids: string[], media?: string)",
+      "description": "One concept or item: a short title and a one or two sentence summary synthesized only from the cited ids, optional media id."
+    },
+    "Fact": {
+      "signature": "Fact(label: string, id: string)",
+      "description": "A short attribute label (1-4 words) and one evidence alias whose captured text is the value."
+    },
+    "Relation": {
+      "signature": "Relation(from: string, link: string, to: string, ids: string[])",
+      "description": "A relationship stated by the cited evidence: from, link (a short verb phrase) and to, each 1-4 words."
+    },
     "Heading": {
       "signature": "Heading(id: string)",
-      "description": "Display one captured evidence alias, e.g. e1 or e2.0. Never supply text or URLs."
+      "description": "A short captured heading alias. Prefer Hero or a Section label for titles."
     },
     "Paragraph": {
       "signature": "Paragraph(id: string)",
-      "description": "Display one captured evidence alias, e.g. e1 or e2.0. Never supply text or URLs."
+      "description": "Display one captured evidence alias exactly, e.g. e1 or e2.0."
     },
     "Citation": {
       "signature": "Citation(id: string)",
-      "description": "Display one captured evidence alias, e.g. e1 or e2.0. Never supply text or URLs."
+      "description": "Display one captured evidence alias exactly, e.g. e1 or e2.0."
     },
     "SourcePreview": {
       "signature": "SourcePreview(id: string)",
-      "description": "Display one captured evidence alias, e.g. e1 or e2.0. Never supply text or URLs."
+      "description": "Display one captured evidence alias exactly, e.g. e1 or e2.0."
     },
     "OpenSource": {
       "signature": "OpenSource(id: string)",
-      "description": "Display one captured evidence alias, e.g. e1 or e2.0. Never supply text or URLs."
+      "description": "Display one captured evidence alias exactly, e.g. e1 or e2.0."
     },
     "Metric": {
       "signature": "Metric(id: string)",
@@ -47,7 +111,7 @@
     },
     "Article": {
       "signature": "Article(ids: string[])",
-      "description": "An ordered array of distinct evidence aliases. Use whole record IDs for lists and tables."
+      "description": "Captured passages in reading order, shown exactly. Use for detail, not as the whole page."
     },
     "Accordion": {
       "signature": "Accordion(ids: string[])",
@@ -109,17 +173,65 @@
       "Stack": {
         "$ref": "#/$defs/Stack"
       },
-      "Grid": {
-        "$ref": "#/$defs/Grid"
+      "Hero": {
+        "$ref": "#/$defs/Hero"
       },
       "Section": {
         "$ref": "#/$defs/Section"
+      },
+      "Disclosure": {
+        "$ref": "#/$defs/Disclosure"
       },
       "SourceSection": {
         "$ref": "#/$defs/SourceSection"
       },
       "Tabs": {
         "$ref": "#/$defs/Tabs"
+      },
+      "Grid": {
+        "$ref": "#/$defs/Grid"
+      },
+      "MediaText": {
+        "$ref": "#/$defs/MediaText"
+      },
+      "Gallery": {
+        "$ref": "#/$defs/Gallery"
+      },
+      "Process": {
+        "$ref": "#/$defs/Process"
+      },
+      "Explorer": {
+        "$ref": "#/$defs/Explorer"
+      },
+      "Cards": {
+        "$ref": "#/$defs/Cards"
+      },
+      "Relations": {
+        "$ref": "#/$defs/Relations"
+      },
+      "Insight": {
+        "$ref": "#/$defs/Insight"
+      },
+      "Facts": {
+        "$ref": "#/$defs/Facts"
+      },
+      "Figure": {
+        "$ref": "#/$defs/Figure"
+      },
+      "Coverage": {
+        "$ref": "#/$defs/Coverage"
+      },
+      "Step": {
+        "$ref": "#/$defs/Step"
+      },
+      "Topic": {
+        "$ref": "#/$defs/Topic"
+      },
+      "Fact": {
+        "$ref": "#/$defs/Fact"
+      },
+      "Relation": {
+        "$ref": "#/$defs/Relation"
       },
       "Heading": {
         "$ref": "#/$defs/Heading"
@@ -184,10 +296,26 @@
     },
     "required": [
       "Stack",
-      "Grid",
+      "Hero",
       "Section",
+      "Disclosure",
       "SourceSection",
       "Tabs",
+      "Grid",
+      "MediaText",
+      "Gallery",
+      "Process",
+      "Explorer",
+      "Cards",
+      "Relations",
+      "Insight",
+      "Facts",
+      "Figure",
+      "Coverage",
+      "Step",
+      "Topic",
+      "Fact",
+      "Relation",
       "Heading",
       "Paragraph",
       "Citation",
@@ -281,14 +409,50 @@
                     },
                     {
                       "$ref": "#/$defs/LoadMore"
+                    },
+                    {
+                      "$ref": "#/$defs/Insight"
+                    },
+                    {
+                      "$ref": "#/$defs/Facts"
+                    },
+                    {
+                      "$ref": "#/$defs/Figure"
+                    },
+                    {
+                      "$ref": "#/$defs/Coverage"
+                    },
+                    {
+                      "$ref": "#/$defs/Grid"
+                    },
+                    {
+                      "$ref": "#/$defs/MediaText"
+                    },
+                    {
+                      "$ref": "#/$defs/Gallery"
+                    },
+                    {
+                      "$ref": "#/$defs/Process"
+                    },
+                    {
+                      "$ref": "#/$defs/Explorer"
+                    },
+                    {
+                      "$ref": "#/$defs/Cards"
+                    },
+                    {
+                      "$ref": "#/$defs/Relations"
                     }
                   ]
                 },
                 {
-                  "$ref": "#/$defs/Grid"
+                  "$ref": "#/$defs/Hero"
                 },
                 {
                   "$ref": "#/$defs/Section"
+                },
+                {
+                  "$ref": "#/$defs/Disclosure"
                 },
                 {
                   "$ref": "#/$defs/SourceSection"
@@ -304,7 +468,7 @@
           "children"
         ],
         "additionalProperties": false,
-        "description": "Root, a vertical sequence of content."
+        "description": "Root, a vertical sequence of content. Start with Hero when introducing a subject."
       },
       "Heading": {
         "type": "object",
@@ -318,7 +482,7 @@
           "id"
         ],
         "additionalProperties": false,
-        "description": "Display one captured evidence alias, e.g. e1 or e2.0. Never supply text or URLs."
+        "description": "A short captured heading alias. Prefer Hero or a Section label for titles."
       },
       "Paragraph": {
         "type": "object",
@@ -332,7 +496,7 @@
           "id"
         ],
         "additionalProperties": false,
-        "description": "Display one captured evidence alias, e.g. e1 or e2.0. Never supply text or URLs."
+        "description": "Display one captured evidence alias exactly, e.g. e1 or e2.0."
       },
       "Citation": {
         "type": "object",
@@ -346,7 +510,7 @@
           "id"
         ],
         "additionalProperties": false,
-        "description": "Display one captured evidence alias, e.g. e1 or e2.0. Never supply text or URLs."
+        "description": "Display one captured evidence alias exactly, e.g. e1 or e2.0."
       },
       "SourcePreview": {
         "type": "object",
@@ -360,7 +524,7 @@
           "id"
         ],
         "additionalProperties": false,
-        "description": "Display one captured evidence alias, e.g. e1 or e2.0. Never supply text or URLs."
+        "description": "Display one captured evidence alias exactly, e.g. e1 or e2.0."
       },
       "OpenSource": {
         "type": "object",
@@ -374,7 +538,7 @@
           "id"
         ],
         "additionalProperties": false,
-        "description": "Display one captured evidence alias, e.g. e1 or e2.0. Never supply text or URLs."
+        "description": "Display one captured evidence alias exactly, e.g. e1 or e2.0."
       },
       "Metric": {
         "type": "object",
@@ -407,7 +571,7 @@
           "ids"
         ],
         "additionalProperties": false,
-        "description": "An ordered array of distinct evidence aliases. Use whole record IDs for lists and tables."
+        "description": "Captured passages in reading order, shown exactly. Use for detail, not as the whole page."
       },
       "Accordion": {
         "type": "object",
@@ -636,6 +800,104 @@
         "additionalProperties": false,
         "description": "Request bounded scrolling on the source page."
       },
+      "Insight": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 240
+          },
+          "ids": {
+            "minItems": 1,
+            "maxItems": 6,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^e[1-9]\\d?(?:\\.(?:0|[1-9]\\d?))?$"
+            }
+          },
+          "tone": {
+            "type": "string",
+            "enum": [
+              "note",
+              "key",
+              "caution"
+            ]
+          }
+        },
+        "required": [
+          "text",
+          "ids",
+          "tone"
+        ],
+        "additionalProperties": false,
+        "description": "One concise takeaway synthesized only from the cited ids. tone: note, key or caution."
+      },
+      "Facts": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 48
+          },
+          "facts": {
+            "minItems": 1,
+            "maxItems": 12,
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Fact"
+            }
+          }
+        },
+        "required": [
+          "title",
+          "facts"
+        ],
+        "additionalProperties": false,
+        "description": "A compact attribute or specification table of Fact items."
+      },
+      "Fact": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^e[1-9]\\d?(?:\\.(?:0|[1-9]\\d?))?$"
+          }
+        },
+        "required": [
+          "label",
+          "id"
+        ],
+        "additionalProperties": false,
+        "description": "A short attribute label (1-4 words) and one evidence alias whose captured text is the value."
+      },
+      "Figure": {
+        "type": "object",
+        "properties": {
+          "media": {
+            "type": "string",
+            "pattern": "^m(?:[1-9]|1[0-2])$"
+          }
+        },
+        "required": [
+          "media"
+        ],
+        "additionalProperties": false,
+        "description": "One registered source image with its captured caption and inspection."
+      },
+      "Coverage": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false,
+        "description": "How the evidence covers each part of the objective, from the validated plan. No arguments."
+      },
       "Grid": {
         "type": "object",
         "properties": {
@@ -704,6 +966,18 @@
                 },
                 {
                   "$ref": "#/$defs/LoadMore"
+                },
+                {
+                  "$ref": "#/$defs/Insight"
+                },
+                {
+                  "$ref": "#/$defs/Facts"
+                },
+                {
+                  "$ref": "#/$defs/Figure"
+                },
+                {
+                  "$ref": "#/$defs/Coverage"
                 }
               ]
             }
@@ -713,39 +987,368 @@
           "children"
         ],
         "additionalProperties": false,
-        "description": "Responsive columns of content."
+        "description": "Responsive columns of short inline content."
+      },
+      "MediaText": {
+        "type": "object",
+        "properties": {
+          "media": {
+            "type": "string",
+            "pattern": "^m(?:[1-9]|1[0-2])$"
+          },
+          "children": {
+            "minItems": 1,
+            "maxItems": 8,
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Heading"
+                },
+                {
+                  "$ref": "#/$defs/Paragraph"
+                },
+                {
+                  "$ref": "#/$defs/Citation"
+                },
+                {
+                  "$ref": "#/$defs/SourcePreview"
+                },
+                {
+                  "$ref": "#/$defs/OpenSource"
+                },
+                {
+                  "$ref": "#/$defs/Metric"
+                },
+                {
+                  "$ref": "#/$defs/Article"
+                },
+                {
+                  "$ref": "#/$defs/Accordion"
+                },
+                {
+                  "$ref": "#/$defs/RecordList"
+                },
+                {
+                  "$ref": "#/$defs/CardCollection"
+                },
+                {
+                  "$ref": "#/$defs/DataTable"
+                },
+                {
+                  "$ref": "#/$defs/ComparisonTable"
+                },
+                {
+                  "$ref": "#/$defs/BarChart"
+                },
+                {
+                  "$ref": "#/$defs/LineChart"
+                },
+                {
+                  "$ref": "#/$defs/Timeline"
+                },
+                {
+                  "$ref": "#/$defs/Selection"
+                },
+                {
+                  "$ref": "#/$defs/Search"
+                },
+                {
+                  "$ref": "#/$defs/RecordFilter"
+                },
+                {
+                  "$ref": "#/$defs/RecordSort"
+                },
+                {
+                  "$ref": "#/$defs/LoadMore"
+                },
+                {
+                  "$ref": "#/$defs/Insight"
+                },
+                {
+                  "$ref": "#/$defs/Facts"
+                },
+                {
+                  "$ref": "#/$defs/Figure"
+                },
+                {
+                  "$ref": "#/$defs/Coverage"
+                }
+              ]
+            }
+          }
+        },
+        "required": [
+          "media",
+          "children"
+        ],
+        "additionalProperties": false,
+        "description": "A registered source image beside related inline content."
+      },
+      "Gallery": {
+        "type": "object",
+        "properties": {
+          "media": {
+            "minItems": 2,
+            "maxItems": 8,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^m(?:[1-9]|1[0-2])$"
+            }
+          }
+        },
+        "required": [
+          "media"
+        ],
+        "additionalProperties": false,
+        "description": "Two to eight registered source images, browsable, with captions."
+      },
+      "Process": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 60
+          },
+          "steps": {
+            "minItems": 2,
+            "maxItems": 8,
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Step"
+            }
+          }
+        },
+        "required": [
+          "title",
+          "steps"
+        ],
+        "additionalProperties": false,
+        "description": "An interactive process explorer: ordered Steps the user can step through. Only for stages the evidence orders."
+      },
+      "Step": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 48
+          },
+          "summary": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 280
+          },
+          "ids": {
+            "minItems": 1,
+            "maxItems": 6,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^e[1-9]\\d?(?:\\.(?:0|[1-9]\\d?))?$"
+            }
+          },
+          "media": {
+            "type": "string",
+            "pattern": "^m(?:[1-9]|1[0-2])$"
+          }
+        },
+        "required": [
+          "title",
+          "summary",
+          "ids"
+        ],
+        "additionalProperties": false,
+        "description": "One stage of a process: a short title (2-6 words) and a one or two sentence summary synthesized only from the cited ids, optional media id."
+      },
+      "Explorer": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 60
+          },
+          "topics": {
+            "minItems": 2,
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Topic"
+            }
+          }
+        },
+        "required": [
+          "title",
+          "topics"
+        ],
+        "additionalProperties": false,
+        "description": "A selectable concept navigator: Topics listed beside a detail panel showing the selected Topic, its evidence and media."
+      },
+      "Topic": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 48
+          },
+          "summary": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 280
+          },
+          "ids": {
+            "minItems": 1,
+            "maxItems": 6,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^e[1-9]\\d?(?:\\.(?:0|[1-9]\\d?))?$"
+            }
+          },
+          "media": {
+            "type": "string",
+            "pattern": "^m(?:[1-9]|1[0-2])$"
+          }
+        },
+        "required": [
+          "title",
+          "summary",
+          "ids"
+        ],
+        "additionalProperties": false,
+        "description": "One concept or item: a short title and a one or two sentence summary synthesized only from the cited ids, optional media id."
+      },
+      "Cards": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 60
+          },
+          "topics": {
+            "minItems": 2,
+            "maxItems": 12,
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Topic"
+            }
+          }
+        },
+        "required": [
+          "title",
+          "topics"
+        ],
+        "additionalProperties": false,
+        "description": "Comparable Topics as cards, with images when media ids are given."
+      },
+      "Relations": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 60
+          },
+          "relations": {
+            "minItems": 1,
+            "maxItems": 8,
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Relation"
+            }
+          }
+        },
+        "required": [
+          "title",
+          "relations"
+        ],
+        "additionalProperties": false,
+        "description": "A small relationship diagram of Relation items stated by the evidence."
+      },
+      "Relation": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "link": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32
+          },
+          "to": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "ids": {
+            "minItems": 1,
+            "maxItems": 4,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^e[1-9]\\d?(?:\\.(?:0|[1-9]\\d?))?$"
+            }
+          }
+        },
+        "required": [
+          "from",
+          "link",
+          "to",
+          "ids"
+        ],
+        "additionalProperties": false,
+        "description": "A relationship stated by the cited evidence: from, link (a short verb phrase) and to, each 1-4 words."
+      },
+      "Hero": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 72
+          },
+          "summary": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 360
+          },
+          "ids": {
+            "minItems": 1,
+            "maxItems": 6,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^e[1-9]\\d?(?:\\.(?:0|[1-9]\\d?))?$"
+            }
+          },
+          "media": {
+            "type": "string",
+            "pattern": "^m(?:[1-9]|1[0-2])$"
+          }
+        },
+        "required": [
+          "title",
+          "summary",
+          "ids"
+        ],
+        "additionalProperties": false,
+        "description": "Editorial introduction: a concise title (2-8 words, never a sentence), a summary of one to three sentences synthesized only from the cited ids, and an optional lead media id."
       },
       "Section": {
         "type": "object",
         "properties": {
           "label": {
             "type": "string",
-            "enum": [
-              "Overview",
-              "Details",
-              "Highlights",
-              "Records",
-              "Sources",
-              "Explore",
-              "Comparison",
-              "Timeline",
-              "Reading",
-              "Selection",
-              "More",
-              "Context",
-              "Summary",
-              "History",
-              "Resources",
-              "Related",
-              "Contents",
-              "Links",
-              "Shared",
-              "Differences",
-              "Complementary",
-              "Possible conflicts",
-              "Gaps",
-              "Findings"
-            ]
+            "minLength": 2,
+            "maxLength": 48
           },
           "children": {
             "minItems": 1,
@@ -754,71 +1357,97 @@
             "items": {
               "anyOf": [
                 {
-                  "anyOf": [
-                    {
-                      "$ref": "#/$defs/Heading"
-                    },
-                    {
-                      "$ref": "#/$defs/Paragraph"
-                    },
-                    {
-                      "$ref": "#/$defs/Citation"
-                    },
-                    {
-                      "$ref": "#/$defs/SourcePreview"
-                    },
-                    {
-                      "$ref": "#/$defs/OpenSource"
-                    },
-                    {
-                      "$ref": "#/$defs/Metric"
-                    },
-                    {
-                      "$ref": "#/$defs/Article"
-                    },
-                    {
-                      "$ref": "#/$defs/Accordion"
-                    },
-                    {
-                      "$ref": "#/$defs/RecordList"
-                    },
-                    {
-                      "$ref": "#/$defs/CardCollection"
-                    },
-                    {
-                      "$ref": "#/$defs/DataTable"
-                    },
-                    {
-                      "$ref": "#/$defs/ComparisonTable"
-                    },
-                    {
-                      "$ref": "#/$defs/BarChart"
-                    },
-                    {
-                      "$ref": "#/$defs/LineChart"
-                    },
-                    {
-                      "$ref": "#/$defs/Timeline"
-                    },
-                    {
-                      "$ref": "#/$defs/Selection"
-                    },
-                    {
-                      "$ref": "#/$defs/Search"
-                    },
-                    {
-                      "$ref": "#/$defs/RecordFilter"
-                    },
-                    {
-                      "$ref": "#/$defs/RecordSort"
-                    },
-                    {
-                      "$ref": "#/$defs/LoadMore"
-                    }
-                  ]
+                  "$ref": "#/$defs/Heading"
+                },
+                {
+                  "$ref": "#/$defs/Paragraph"
+                },
+                {
+                  "$ref": "#/$defs/Citation"
+                },
+                {
+                  "$ref": "#/$defs/SourcePreview"
+                },
+                {
+                  "$ref": "#/$defs/OpenSource"
+                },
+                {
+                  "$ref": "#/$defs/Metric"
+                },
+                {
+                  "$ref": "#/$defs/Article"
+                },
+                {
+                  "$ref": "#/$defs/Accordion"
+                },
+                {
+                  "$ref": "#/$defs/RecordList"
+                },
+                {
+                  "$ref": "#/$defs/CardCollection"
+                },
+                {
+                  "$ref": "#/$defs/DataTable"
+                },
+                {
+                  "$ref": "#/$defs/ComparisonTable"
+                },
+                {
+                  "$ref": "#/$defs/BarChart"
+                },
+                {
+                  "$ref": "#/$defs/LineChart"
+                },
+                {
+                  "$ref": "#/$defs/Timeline"
+                },
+                {
+                  "$ref": "#/$defs/Selection"
+                },
+                {
+                  "$ref": "#/$defs/Search"
+                },
+                {
+                  "$ref": "#/$defs/RecordFilter"
+                },
+                {
+                  "$ref": "#/$defs/RecordSort"
+                },
+                {
+                  "$ref": "#/$defs/LoadMore"
+                },
+                {
+                  "$ref": "#/$defs/Insight"
+                },
+                {
+                  "$ref": "#/$defs/Facts"
+                },
+                {
+                  "$ref": "#/$defs/Figure"
+                },
+                {
+                  "$ref": "#/$defs/Coverage"
                 },
                 {
                   "$ref": "#/$defs/Grid"
+                },
+                {
+                  "$ref": "#/$defs/MediaText"
+                },
+                {
+                  "$ref": "#/$defs/Gallery"
+                },
+                {
+                  "$ref": "#/$defs/Process"
+                },
+                {
+                  "$ref": "#/$defs/Explorer"
+                },
+                {
+                  "$ref": "#/$defs/Cards"
+                },
+                {
+                  "$ref": "#/$defs/Relations"
                 }
               ]
             }
@@ -829,7 +1458,125 @@
           "children"
         ],
         "additionalProperties": false,
-        "description": "Group related content with a short interface label."
+        "description": "Group related content under a short specific label (1-5 words, e.g. 'Where it happens'), never a generic word."
+      },
+      "Disclosure": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 60
+          },
+          "children": {
+            "minItems": 1,
+            "maxItems": 16,
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Heading"
+                },
+                {
+                  "$ref": "#/$defs/Paragraph"
+                },
+                {
+                  "$ref": "#/$defs/Citation"
+                },
+                {
+                  "$ref": "#/$defs/SourcePreview"
+                },
+                {
+                  "$ref": "#/$defs/OpenSource"
+                },
+                {
+                  "$ref": "#/$defs/Metric"
+                },
+                {
+                  "$ref": "#/$defs/Article"
+                },
+                {
+                  "$ref": "#/$defs/Accordion"
+                },
+                {
+                  "$ref": "#/$defs/RecordList"
+                },
+                {
+                  "$ref": "#/$defs/CardCollection"
+                },
+                {
+                  "$ref": "#/$defs/DataTable"
+                },
+                {
+                  "$ref": "#/$defs/ComparisonTable"
+                },
+                {
+                  "$ref": "#/$defs/BarChart"
+                },
+                {
+                  "$ref": "#/$defs/LineChart"
+                },
+                {
+                  "$ref": "#/$defs/Timeline"
+                },
+                {
+                  "$ref": "#/$defs/Selection"
+                },
+                {
+                  "$ref": "#/$defs/Search"
+                },
+                {
+                  "$ref": "#/$defs/RecordFilter"
+                },
+                {
+                  "$ref": "#/$defs/RecordSort"
+                },
+                {
+                  "$ref": "#/$defs/LoadMore"
+                },
+                {
+                  "$ref": "#/$defs/Insight"
+                },
+                {
+                  "$ref": "#/$defs/Facts"
+                },
+                {
+                  "$ref": "#/$defs/Figure"
+                },
+                {
+                  "$ref": "#/$defs/Coverage"
+                },
+                {
+                  "$ref": "#/$defs/Grid"
+                },
+                {
+                  "$ref": "#/$defs/MediaText"
+                },
+                {
+                  "$ref": "#/$defs/Gallery"
+                },
+                {
+                  "$ref": "#/$defs/Process"
+                },
+                {
+                  "$ref": "#/$defs/Explorer"
+                },
+                {
+                  "$ref": "#/$defs/Cards"
+                },
+                {
+                  "$ref": "#/$defs/Relations"
+                }
+              ]
+            }
+          }
+        },
+        "required": [
+          "title",
+          "children"
+        ],
+        "additionalProperties": false,
+        "description": "Expandable secondary detail under a short specific title, collapsed at first."
       },
       "SourceSection": {
         "type": "object",
@@ -846,71 +1593,97 @@
             "items": {
               "anyOf": [
                 {
-                  "anyOf": [
-                    {
-                      "$ref": "#/$defs/Heading"
-                    },
-                    {
-                      "$ref": "#/$defs/Paragraph"
-                    },
-                    {
-                      "$ref": "#/$defs/Citation"
-                    },
-                    {
-                      "$ref": "#/$defs/SourcePreview"
-                    },
-                    {
-                      "$ref": "#/$defs/OpenSource"
-                    },
-                    {
-                      "$ref": "#/$defs/Metric"
-                    },
-                    {
-                      "$ref": "#/$defs/Article"
-                    },
-                    {
-                      "$ref": "#/$defs/Accordion"
-                    },
-                    {
-                      "$ref": "#/$defs/RecordList"
-                    },
-                    {
-                      "$ref": "#/$defs/CardCollection"
-                    },
-                    {
-                      "$ref": "#/$defs/DataTable"
-                    },
-                    {
-                      "$ref": "#/$defs/ComparisonTable"
-                    },
-                    {
-                      "$ref": "#/$defs/BarChart"
-                    },
-                    {
-                      "$ref": "#/$defs/LineChart"
-                    },
-                    {
-                      "$ref": "#/$defs/Timeline"
-                    },
-                    {
-                      "$ref": "#/$defs/Selection"
-                    },
-                    {
-                      "$ref": "#/$defs/Search"
-                    },
-                    {
-                      "$ref": "#/$defs/RecordFilter"
-                    },
-                    {
-                      "$ref": "#/$defs/RecordSort"
-                    },
-                    {
-                      "$ref": "#/$defs/LoadMore"
-                    }
-                  ]
+                  "$ref": "#/$defs/Heading"
+                },
+                {
+                  "$ref": "#/$defs/Paragraph"
+                },
+                {
+                  "$ref": "#/$defs/Citation"
+                },
+                {
+                  "$ref": "#/$defs/SourcePreview"
+                },
+                {
+                  "$ref": "#/$defs/OpenSource"
+                },
+                {
+                  "$ref": "#/$defs/Metric"
+                },
+                {
+                  "$ref": "#/$defs/Article"
+                },
+                {
+                  "$ref": "#/$defs/Accordion"
+                },
+                {
+                  "$ref": "#/$defs/RecordList"
+                },
+                {
+                  "$ref": "#/$defs/CardCollection"
+                },
+                {
+                  "$ref": "#/$defs/DataTable"
+                },
+                {
+                  "$ref": "#/$defs/ComparisonTable"
+                },
+                {
+                  "$ref": "#/$defs/BarChart"
+                },
+                {
+                  "$ref": "#/$defs/LineChart"
+                },
+                {
+                  "$ref": "#/$defs/Timeline"
+                },
+                {
+                  "$ref": "#/$defs/Selection"
+                },
+                {
+                  "$ref": "#/$defs/Search"
+                },
+                {
+                  "$ref": "#/$defs/RecordFilter"
+                },
+                {
+                  "$ref": "#/$defs/RecordSort"
+                },
+                {
+                  "$ref": "#/$defs/LoadMore"
+                },
+                {
+                  "$ref": "#/$defs/Insight"
+                },
+                {
+                  "$ref": "#/$defs/Facts"
+                },
+                {
+                  "$ref": "#/$defs/Figure"
+                },
+                {
+                  "$ref": "#/$defs/Coverage"
                 },
                 {
                   "$ref": "#/$defs/Grid"
+                },
+                {
+                  "$ref": "#/$defs/MediaText"
+                },
+                {
+                  "$ref": "#/$defs/Gallery"
+                },
+                {
+                  "$ref": "#/$defs/Process"
+                },
+                {
+                  "$ref": "#/$defs/Explorer"
+                },
+                {
+                  "$ref": "#/$defs/Cards"
+                },
+                {
+                  "$ref": "#/$defs/Relations"
                 }
               ]
             }
@@ -950,5 +1723,5 @@
       }
     }
   },
-  "id": "morph-v2"
+  "id": "morph-v3"
 }
