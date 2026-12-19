@@ -375,7 +375,10 @@ test("P12 live workspace acceptance", async () => {
         s.last = now;
       }, 5);
       Object.assign(globalThis, {
-        stopLoop: () => (clearInterval(timer), { maxGapMs: Math.round(s.max), over50ms: s.slow }),
+        stopLoop: () => {
+          clearInterval(timer);
+          return { maxGapMs: Math.round(s.max), over50ms: s.slow };
+        },
       });
     });
     await page.evaluate(() => {
@@ -388,7 +391,10 @@ test("P12 live workspace acceptance", async () => {
       };
       requestAnimationFrame(tick);
       Object.assign(window, {
-        stopFrames: () => ((s.on = false), { maxGapMs: Math.round(s.max), over50ms: s.slow }),
+        stopFrames: () => {
+          s.on = false;
+          return { maxGapMs: Math.round(s.max), over50ms: s.slow };
+        },
       });
     });
     await composer.getByRole("button", { name: "Create workspace" }).click();
