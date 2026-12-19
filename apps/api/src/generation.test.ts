@@ -344,3 +344,50 @@ test("a packaged build given a benchmark ledger spends its restart-safe claims, 
   expect(calls).toEqual([1, 2, 3]);
   expect(readdirSync(dir).sort()).toEqual(["1", "2", "3"]);
 });
+
+test("cancelling during streaming aborts the upstream request promptly (P13-04)", async () => {
+  const sessionToken = crypto.randomUUID();
+  const controller = new AbortController();
+  vi.mocked(gateway).mockReturnValue(async () => ({
+    text: JSON.stringify(draft),
+    finish: "stop",
+    usage: null,
+  }));
+  let cancelledAt = 0;
+  let upstreamAt = 0;
+  vi.mocked(streamingGateway).mockReturnValue(async (_m, _p, signal, delta) => {
+    delta('root = Stack([Heading("e1")])\n');
+    // A stream that never ends on its own: only cancellation releases it.
+    await new Promise<void>((resolve) =>
+      signal.addEventListener("abort", () => {
+        upstreamAt = performance.now();
+        resolve();
+      }),
+    );
+    throw signal.reason;
+  });
+  const app = buildServer({ config: loadConfig({ env: {}, gatewayKey: "fixture" }), sessionToken });
+  const base = await app.listen({ host: "127.0.0.1", port: 0 });
+  try {
+    const pending = generationClient(Number(new URL(base).port), sessionToken)(
+      { ...(await fixture()), collections: [] },
+      controller.signal,
+      async (frame) => {
+        if (frame.state === "streaming" && !cancelledAt) {
+          cancelledAt = performance.now();
+          controller.abort();
+        }
+      },
+    );
+    await expect(pending).rejects.toBeDefined();
+    const clientMs = performance.now() - cancelledAt;
+    await vi.waitFor(() => expect(upstreamAt).toBeGreaterThan(0));
+    const upstreamMs = upstreamAt - cancelledAt;
+    console.info("cancellation", JSON.stringify({ clientMs, upstreamMs }));
+    expect(clientMs).toBeLessThan(250);
+    expect(upstreamMs).toBeLessThan(250);
+  } finally {
+    controller.abort();
+    await app.close();
+  }
+});
