@@ -3,7 +3,8 @@
 import { applyResolvedTheme } from "@morph/design-system";
 import { useEffect } from "react";
 import { getBridge } from "./bridge";
-import { updatePreferences, useShell } from "./store";
+import { activeTab, updatePreferences, useShell } from "./store";
+import { useWorkspaces } from "./workspaces";
 
 /** Subscribes the presentation store to main's authoritative state and native menu commands. */
 export function useShellSync(): void {
@@ -21,9 +22,11 @@ export function useShellSync(): void {
       bridge.theme.get(),
       bridge.app.getInfo(),
       bridge.api.getState(),
-    ]).then(([snapshot, prefs, theme, info, api]) => {
+      bridge.workspace.list(),
+    ]).then(([snapshot, prefs, theme, info, api, workspaces]) => {
       if (!active) return;
       if (snapshot.ok) store.receiveSnapshot(snapshot.value);
+      if (workspaces.ok) useWorkspaces.getState().hydrate(workspaces.value);
       if (prefs.ok) store.setPreferences(prefs.value);
       if (theme.ok) {
         store.setTheme(theme.value);
@@ -43,6 +46,13 @@ export function useShellSync(): void {
         applyResolvedTheme(theme.resolved);
       }),
       bridge.api.onStateChanged((api) => useShell.getState().setConnection({ api })),
+      bridge.workspace.onProgress((event) => useWorkspaces.getState().receive(event)),
+      // Choosing a tab returns to browsing; the workspace stays available in the sidebar.
+      useShell.subscribe((state, previous) => {
+        const next = activeTab(state.snapshot)?.id;
+        if (next !== activeTab(previous.snapshot)?.id && previous.snapshot)
+          useWorkspaces.getState().show(null);
+      }),
       bridge.ui.onCommand(({ command, spaceId }) => {
         const s = useShell.getState();
         switch (command) {
@@ -80,30 +90,41 @@ export function useShellSync(): void {
   // Coordinate native-view layering: any shell overlay detaches the website view (DESIGN.md §6).
   // Opening over a live page first paints a still frame of it beneath the overlay, then detaches
   // the view, so the page stays visible (dimmed) instead of flashing away.
+  // The workspace view also replaces the canvas, without a still frame of the page beneath it.
   useEffect(() => {
     let sequence = 0;
-    return useShell.subscribe((state, previous) => {
-      const kind = state.overlay?.kind ?? null;
-      const before = previous.overlay?.kind ?? null;
+    let previous: { kind: string | null; workspace: boolean } = { kind: null, workspace: false };
+    const sync = () => {
+      const kind = useShell.getState().overlay?.kind ?? null;
+      const workspace = useWorkspaces.getState().view !== null;
+      const before = previous;
+      previous = { kind, workspace };
       const bridge = getBridge();
-      if (kind === before || !bridge) return;
+      if ((kind === before.kind && workspace === before.workspace) || !bridge) return;
       const run = ++sequence;
-      if (kind && !before) {
+      const overlays = [...(kind ? [kind] : []), ...(workspace ? (["workspace"] as const) : [])];
+      if (workspace) {
+        void bridge.view.setOverlays(overlays);
+      } else if (kind && !before.kind && !before.workspace) {
         void (async () => {
           const frame = await bridge.view.captureBackdrop();
           if (run !== sequence) return;
           useShell.getState().setBackdrop(frame.ok ? frame.value : null);
           await nextPaint();
-          if (run === sequence) await bridge.view.setOverlays([kind]);
+          if (run === sequence) await bridge.view.setOverlays(overlays);
         })();
       } else if (kind) {
-        void bridge.view.setOverlays([kind]);
+        void bridge.view.setOverlays(overlays);
       } else {
         void bridge.view.setOverlays([]).then(() => {
           if (run === sequence) useShell.getState().setBackdrop(null);
         });
       }
-    });
+    };
+    const offs = [useShell.subscribe(sync), useWorkspaces.subscribe(sync)];
+    return () => {
+      for (const off of offs) off();
+    };
   }, []);
 
   // ⌘K is page-first in main's menu; the trusted shell handles it whenever it has focus.

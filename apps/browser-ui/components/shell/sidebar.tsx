@@ -2,11 +2,12 @@
 
 import type { BrowserSnapshot, SpaceSnapshot, TabSnapshot } from "@morph/contracts";
 import { cn, Icon, IconButton, Kbd, Tooltip } from "@morph/design-system";
-import { PanelLeftClose, Plus, Settings } from "lucide-react";
+import { Layers, PanelLeftClose, Plus, Settings } from "lucide-react";
 import { type DragEvent, type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import { getBridge } from "../../lib/bridge";
 import { runCommand, tabsById, useShell } from "../../lib/store";
 import { toggleSidebar } from "../../lib/use-shell-sync";
+import { useWorkspaces } from "../../lib/workspaces";
 import { Favicon } from "./favicon";
 import { TAB_DRAG_TYPE, TabRow } from "./tab-row";
 
@@ -40,6 +41,7 @@ export function Sidebar({ snapshot, width }: { snapshot: BrowserSnapshot; width:
       <SpaceHeader space={space} />
       <Favorites snapshot={snapshot} dragging={dragging} />
       <TabList space={space} tabs={tabs} dragging={dragging} />
+      <Workspaces />
       <div className="px-2 pb-1">
         <button
           type="button"
@@ -54,6 +56,55 @@ export function Sidebar({ snapshot, width }: { snapshot: BrowserSnapshot; width:
       </div>
       <SpacesFooter snapshot={snapshot} />
     </aside>
+  );
+}
+
+const workspaceState: Record<string, string> = {
+  capturing: "Reading sources",
+  analyzing: "Comparing",
+  generating: "Composing",
+  streaming: "Building",
+  completed: "Ready",
+  cancelled: "Stopped",
+  failed: "Failed",
+  stale: "Sources changed",
+};
+/** Session workspaces. They are not tabs or spaces and are not restored after quitting. */
+function Workspaces() {
+  const items = useWorkspaces((s) => s.items);
+  const order = useWorkspaces((s) => s.order);
+  const view = useWorkspaces((s) => s.view);
+  const show = useWorkspaces((s) => s.show);
+  if (!order.length) return null;
+  return (
+    <section aria-label="Workspaces" className="px-2 pb-1" data-testid="workspace-list">
+      <h2 className="flex h-7 items-center px-2.5 text-meta-strong text-text-secondary-chrome">
+        Workspaces
+      </h2>
+      {order.map((id) => {
+        const item = items[id];
+        if (!item) return null;
+        const current = view?.kind === "workspace" && view.workspaceId === id;
+        return (
+          <button
+            key={id}
+            type="button"
+            aria-current={current ? "page" : undefined}
+            onClick={() => show({ kind: "workspace", workspaceId: id })}
+            className={cn(
+              "morph-focusable flex h-9 w-full items-center gap-2 rounded-control px-2.5 text-left text-ui text-text-primary transition-colors duration-(--morph-duration-press) ease-standard hover:bg-hover",
+              current && "bg-selected",
+            )}
+          >
+            <Icon icon={Layers} size={16} className="shrink-0 text-text-secondary-chrome" />
+            <span className="min-w-0 flex-1 truncate">{item.title}</span>
+            <span className="shrink-0 text-meta text-text-secondary-chrome">
+              {workspaceState[item.state]}
+            </span>
+          </button>
+        );
+      })}
+    </section>
   );
 }
 

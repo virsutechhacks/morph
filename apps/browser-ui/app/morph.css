@@ -319,6 +319,7 @@
 }
 .mu table {
   width: 100%;
+  overflow-wrap: break-word;
   font-size: 14px;
   line-height: 20px;
   text-align: left;
@@ -358,6 +359,7 @@
 }
 .mu-source-index {
   align-self: center;
+  white-space: nowrap;
   border: 1px solid var(--morph-border);
   border-radius: 6px;
   padding: 0 6px;
@@ -427,5 +429,198 @@
   .mv-switch button {
     animation: none;
     transition: none;
+  }
+}
+/* P10 workspaces: the layer replaces the canvas while main detaches the website view. */
+.ws-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: var(--morph-canvas);
+}
+.ws-objective {
+  white-space: normal;
+}
+.ws .mv-title span.ws-objective {
+  font: 400 12px / 18px var(--morph-font-sans);
+}
+.ws-compose {
+  display: grid;
+  gap: 20px;
+  max-width: 720px;
+}
+.ws fieldset {
+  border: 0;
+  min-width: 0;
+}
+.ws legend {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-weight: 500;
+}
+.ws-tabs,
+.ws-chips,
+.ws-strip {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.ws-tabs {
+  border: 1px solid var(--morph-border);
+  border-radius: 8px;
+  max-height: 320px;
+  overflow: auto;
+}
+.ws-tabs > :not(:first-child) {
+  border-top: 1px solid var(--morph-border);
+}
+.ws .ws-tabs label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  cursor: pointer;
+  color: var(--morph-text-primary);
+}
+.ws .ws-tabs input[type="checkbox"] {
+  margin-top: 0;
+}
+.ws-tabs li[data-ineligible] label {
+  cursor: default;
+  opacity: 0.6;
+}
+.ws-tab-text {
+  display: grid;
+  min-width: 0;
+}
+.ws-tab-text > * {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ws-tab-text b {
+  font-weight: 500;
+}
+.ws-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.ws-chips li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  border: 1px solid var(--morph-border);
+  border-radius: 8px;
+  padding: 2px 2px 2px 6px;
+  background: var(--morph-elevated);
+  font-size: 13px;
+}
+.ws-chips li > span:nth-child(2) {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  max-width: 240px;
+}
+.ws .ws-remove {
+  min-height: 24px;
+  padding: 2px 4px;
+  border-color: transparent;
+  background: transparent;
+}
+.ws-field {
+  display: grid;
+  gap: 6px;
+  font-weight: 500;
+}
+.ws textarea {
+  border: 1px solid var(--morph-border);
+  border-radius: 6px;
+  padding: 8px 12px;
+  background: var(--morph-canvas);
+  font: 400 14px / 20px var(--morph-font-sans);
+  resize: vertical;
+}
+.ws textarea:focus-visible {
+  outline: 2px solid var(--morph-focus-ring);
+  outline-offset: 2px;
+}
+.ws .mv-form label:not(.ws-field) {
+  font-weight: 400;
+}
+.ws-empty,
+.ws-note {
+  color: var(--morph-text-secondary);
+}
+.ws button.mv-primary {
+  background: var(--morph-accent);
+  color: var(--morph-accent-foreground);
+  border-color: transparent;
+}
+.ws-strip {
+  display: flex;
+  gap: 8px;
+  padding: 10px 24px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--morph-border);
+}
+.ws-strip li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 0;
+  min-width: 200px;
+  max-width: 360px;
+  border: 1px solid var(--morph-border);
+  border-radius: 8px;
+  padding: 6px 10px;
+  background: var(--morph-elevated);
+}
+.ws-strip small {
+  font-size: 12px;
+  line-height: 18px;
+}
+.ws-strip
+  li:where(
+    [data-status="excluded"],
+    [data-status="closed"],
+    [data-status="navigated"],
+    [data-status="updated"]
+  )
+  small {
+  color: var(--morph-warning);
+}
+.ws aside section + section {
+  margin-top: 16px;
+}
+.ws aside h3 {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+}
+.ws-meta {
+  padding-block: 6px;
+}
+@container (max-width: 880px) {
+  .ws .mv-body {
+    flex-direction: column;
+  }
+  .ws aside {
+    width: auto;
+    max-height: 45%;
+    border-left: 0;
+    border-top: 1px solid var(--morph-border);
+  }
+}
+@container (max-width: 680px) {
+  .ws-strip {
+    padding: 8px 16px;
+  }
+  .ws-strip li {
+    min-width: 168px;
   }
 }

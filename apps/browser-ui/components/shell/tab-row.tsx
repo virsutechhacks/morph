@@ -7,6 +7,7 @@ import type { DragEvent, KeyboardEvent } from "react";
 import { getBridge } from "../../lib/bridge";
 import { runCommand } from "../../lib/store";
 import { tabLabel } from "../../lib/url";
+import { useWorkspaces } from "../../lib/workspaces";
 import { Favicon } from "./favicon";
 
 export const TAB_DRAG_TYPE = "application/x-morph-tab";
@@ -43,7 +44,10 @@ export function TabRow({
       data-testid="tab-row"
       title={tab.url ? `${label}\n${tab.url}` : label}
       draggable
-      onClick={() => void runCommand({ type: "tab.select", tabId: tab.id })}
+      onClick={() => {
+        useWorkspaces.getState().show(null);
+        void runCommand({ type: "tab.select", tabId: tab.id });
+      }}
       onAuxClick={(event) => {
         if (event.button === 1) void runCommand({ type: "tab.close", tabId: tab.id });
       }}

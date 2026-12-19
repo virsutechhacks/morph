@@ -2,11 +2,20 @@
 
 import type { TabSnapshot } from "@morph/contracts";
 import { cn, Icon, IconButton } from "@morph/design-system";
-import { ArrowLeft, ArrowRight, PanelLeftOpen, RotateCw, ShieldAlert, X } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Layers,
+  PanelLeftOpen,
+  RotateCw,
+  ShieldAlert,
+  X,
+} from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { runCommand, useShell } from "../../lib/store";
 import { splitUrl } from "../../lib/url";
 import { toggleSidebar } from "../../lib/use-shell-sync";
+import { useWorkspaces } from "../../lib/workspaces";
 import { switchView } from "./morph-view";
 
 /** Navigation toolbar (44 px). Controls are enabled only when main reports they can act. */
@@ -83,6 +92,13 @@ export function Toolbar({
           ))}
         </div>
       )}
+      <IconButton
+        icon={Layers}
+        label="New workspace from tabs"
+        data-testid="workspace-button"
+        className="morph-no-drag text-text-secondary-chrome"
+        onClick={() => useWorkspaces.getState().show({ kind: "compose" })}
+      />
       <Notice tab={tab} />
       {loading ? (
         <div
@@ -169,7 +185,7 @@ function AddressField({ tab }: { tab: TabSnapshot | null }) {
         {!editing && parts ? (
           <span
             aria-hidden
-            className="pointer-events-none absolute inset-0 flex min-w-0 items-center font-mono text-ui"
+            className="pointer-events-none absolute inset-0 flex min-w-0 items-center overflow-hidden font-mono text-ui"
           >
             <span className="shrink-0 text-text-primary">{parts.host}</span>
             <span className="truncate text-text-secondary-chrome">{parts.rest}</span>

@@ -1,0 +1,253 @@
+import { mkdirSync } from "node:fs";
+import { resolve } from "node:path";
+import type { ContextPack, LocalCollection, WorkspaceEvent } from "@morph/contracts";
+import { expect, type Page, test } from "@playwright/test";
+import { startFixtureServer } from "../fixtures/server";
+import { captureWindow, launch, snapshot, views } from "./helpers";
+
+const shots = resolve(import.meta.dirname, "../../docs/design/screenshots");
+
+async function open(page: Page, url: string, first: boolean) {
+  if (first) {
+    await page.getByTestId("new-tab-input").fill(url);
+    await page.getByTestId("new-tab-input").press("Enter");
+  } else {
+    await page.getByTestId("new-tab-button").click();
+    await page.getByTestId("new-tab-input").fill(url);
+    await page.getByTestId("new-tab-input").press("Enter");
+  }
+  await expect
+    .poll(async () => (await snapshot(page)).tabs.find((t) => t.url === url)?.lifecycle)
+    .toBe("ready");
+  const tab = (await snapshot(page)).tabs.find((t) => t.url === url);
+  if (!tab) throw new Error(`Missing ${url}`);
+  return tab;
+}
+
+test("listing tabs reads nothing; a synthetic two-source workspace renders, inspects and goes stale", async () => {
+  test.setTimeout(90_000);
+  const fx = await startFixtureServer();
+  const { app, page } = await launch(undefined, { MORPH_CAPTURE_ALLOW_LOOPBACK: "1" });
+  try {
+    const a = await open(page, `${fx.origin}/capture/records`, true);
+    const b = await open(page, `${fx.origin}/capture/infinite`, false);
+    const unrelated = await open(page, `${fx.origin}/b`, false);
+
+    // The composer lists every tab but reads none of them, and detaches the website view.
+    await page.getByTestId("workspace-button").click();
+    const composer = page.getByTestId("workspace-composer");
+    await expect(composer).toBeVisible();
+    await expect.poll(async () => (await views(app)).attached.length).toBe(0);
+    await expect(composer.getByRole("checkbox")).toHaveCount(3);
+    for (const box of await composer.getByRole("checkbox").all()) await expect(box).toBeDisabled();
+    await expect(composer).toContainText("Only public HTTPS pages");
+    const status = await page.evaluate(() => window.morph?.context.status());
+    expect(status?.ok && status.value.snapshots).toEqual([]);
+    await composer.getByRole("button", { name: "Close workspace composer" }).click();
+    await expect.poll(async () => (await views(app)).attached.length).toBe(1);
+
+    // With generation paused, main refuses the start before reading any selected tab. Unknown
+    // generations and oversized selections are rejected.
+    const progress = page.evaluate(
+      () =>
+        new Promise<unknown>((done) => {
+          const off = window.morph?.workspace.onProgress((event) => {
+            if (event.state === "failed") {
+              off?.();
+              done(event);
+            }
+          });
+        }),
+    );
+    const refusals = await page.evaluate(
+      async (ref) => {
+        const workspaceId = crypto.randomUUID();
+        const bridge = window.morph?.workspace;
+        const start = await bridge?.command({
+          type: "start",
+          workspaceId,
+          generationId: crypto.randomUUID(),
+          title: "Paused",
+          objective: "stories",
+          sources: [ref],
+          consent: true,
+        });
+        const cancel = await bridge?.command({
+          type: "cancel",
+          workspaceId,
+          generationId: crypto.randomUUID(),
+        });
+        const many = await bridge?.command({
+          type: "start",
+          workspaceId,
+          generationId: crypto.randomUUID(),
+          title: "T",
+          objective: "stories",
+          sources: Array.from({ length: 5 }, (_, i) => ({ ...ref, tabId: `tab_abcdefg${i}` })),
+          consent: true,
+        } as never);
+        return [start, cancel, many].map((r) => (r?.ok ? "ok" : r?.error.code));
+      },
+      { tabId: a.id, pageInstanceId: a.pageInstanceId, navigationEpoch: a.navigationEpoch },
+    );
+    expect(refusals).toEqual(["ok", "browser.invalid_operation", "ipc.invalid_payload"]);
+    expect(await progress).toMatchObject({ message: "Workspace generation is paused." });
+    const after = await page.evaluate(() => window.morph?.context.status());
+    expect(after?.ok && after.value.snapshots).toEqual([]);
+
+    // Evidence from both fixtures through the real capture, index and context engine.
+    const pack: ContextPack = await page.evaluate(
+      async (tabs) => {
+        for (const t of tabs) await window.morph?.capture.page(t);
+        const state = await window.morph?.context.status();
+        if (!state?.ok) throw new Error("Missing status");
+        const sources = tabs.map(
+          (t) => state.value.snapshots.find((s) => s.key.tabId === t.tabId)?.key,
+        );
+        const data = await window.morph?.context.inspect({
+          objective: "stories points",
+          sources: sources as never,
+        });
+        if (!data?.ok) throw new Error("Missing context");
+        return data.value.pack;
+      },
+      [a, b].map((t) => ({ tabId: t.id, pageInstanceId: t.pageInstanceId })),
+    );
+    expect(pack.mode).toBe("multi");
+    const aliasesOf = (n: number) =>
+      pack.records.flatMap((r, i) =>
+        r.reference.snapshotId === pack.sources[n]?.key.snapshotId ? [`e${i + 1}`] : [],
+      );
+    const [first, second] = [aliasesOf(0), aliasesOf(1)];
+    expect(first.length).toBeGreaterThan(0);
+    expect(second.length).toBeGreaterThan(0);
+    const anchor = pack.records.find(
+      (r) =>
+        r.reference.snapshotId === pack.sources[0]?.key.snapshotId && r.reference.unit !== "block",
+    );
+    if (!anchor) throw new Error("Missing record container");
+    const members = pack.records
+      .filter(
+        (r) =>
+          r.reference.blockId === anchor.reference.blockId &&
+          r.reference.snapshotId === anchor.reference.snapshotId,
+      )
+      .map(({ lexical, headingMatches, rank, score, ...evidence }) => evidence);
+    const collection: LocalCollection = {
+      alias: "c1",
+      key: pack.sources[0]?.key as LocalCollection["key"],
+      host: anchor.reference.blockId,
+      records: members as LocalCollection["records"],
+      limited: false,
+    };
+    const workspaceId = crypto.randomUUID();
+    const source = (t: typeof a, i: number) => ({
+      tabId: t.id,
+      pageInstanceId: t.pageInstanceId,
+      navigationEpoch: t.navigationEpoch,
+      title: pack.sources[i]?.title ?? "",
+      url: pack.sources[i]?.url ?? "",
+      status: "captured" as const,
+      reason: null,
+      key: pack.sources[i]?.key ?? null,
+      evidence: i ? second.length : first.length,
+      local: i ? second.length : first.length,
+    });
+    const base = {
+      workspaceId,
+      generationId: crypto.randomUUID(),
+      title: "Story sources",
+      objective: "stories points",
+      message: "",
+      sources: [source(a, 0), source(b, 1)],
+      library: "morph-v2" as const,
+    };
+    const send = (event: WorkspaceEvent) =>
+      app.evaluate(
+        ({ BrowserWindow }, data) =>
+          BrowserWindow.getAllWindows()[0]?.webContents.send("workspace:progress", data),
+        event,
+      );
+    await send({ ...base, sequence: 1, state: "capturing", message: "Reading sources…" });
+    await send({ ...base, sequence: 2, state: "generating", pack, collections: [collection] });
+    const program = `root = Stack([Section("Shared",[ComparisonTable(["${first[0]}","${second[0]}"])]),SourceSection(1,[Grid([Search(),RecordSort()]),RecordList(["c1"])]),SourceSection(2,[RecordList(${JSON.stringify(second.slice(0, 3))})])])`;
+    await send({ ...base, sequence: 3, state: "completed", program });
+
+    // The sidebar lists the session workspace; opening it shows the source set and app.
+    await page
+      .getByTestId("workspace-list")
+      .getByRole("button", { name: /Story sources/ })
+      .click();
+    const view = page.getByTestId("workspace-view");
+    await expect(view).toBeVisible();
+    await expect(view).toHaveAttribute("data-state", "completed");
+    await expect.poll(async () => (await views(app)).attached.length).toBe(0);
+    const strip = view.getByRole("list", { name: "Sources" });
+    await expect(strip.getByRole("listitem")).toHaveCount(2);
+    await expect(strip).toContainText("sent to model");
+    await expect(strip).not.toContainText("Fixture B");
+    await expect(view.locator(".mu .mu-source")).toHaveCount(2);
+    await expect(view.locator(".mu-RecordList").first().locator("article")).toHaveCount(
+      members.length,
+    );
+    await expect(view.locator("table")).toContainText(/Not in captured evidence|S1|S2/);
+
+    // Local interactions: search and sort change only the rendered records.
+    const search = view.getByRole("searchbox");
+    await search.fill("zzzz-no-match");
+    await expect(view.locator(".mu-RecordList").first().locator("article")).toHaveCount(0);
+    await search.fill("");
+    await expect(view.locator(".mu-RecordList").first().locator("article")).toHaveCount(
+      members.length,
+    );
+
+    // Citations open the evidence panel grouped by source.
+    await view.locator(".mu-cite").first().click();
+    const aside = view.getByLabel("Evidence by source");
+    await expect(aside).toBeVisible();
+    await aside.getByRole("button", { name: "All evidence" }).click();
+    await expect(aside.getByRole("region")).toHaveCount(2);
+
+    mkdirSync(shots, { recursive: true });
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(1280, 800));
+    await page.evaluate(() => window.morph?.theme.set("light"));
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+    await page.waitForTimeout(400); // let colour transitions settle
+    await captureWindow(app, resolve(shots, "p10-fixture-workspace-light.png"));
+    await page.evaluate(() => window.morph?.theme.set("dark"));
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    await page.waitForTimeout(400); // let colour transitions settle
+    await captureWindow(app, resolve(shots, "p10-fixture-workspace-dark.png"));
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(820, 760));
+    await expect(aside).toBeVisible();
+    await page.waitForTimeout(400); // let colour transitions settle
+    await captureWindow(app, resolve(shots, "p10-fixture-workspace-narrow.png"));
+    await page.evaluate(() => window.morph?.theme.set("system"));
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(1280, 800));
+
+    // A changed source keeps the last app visible, labels the source and offers Refresh.
+    await send({
+      ...base,
+      sequence: 4,
+      state: "stale",
+      message: "Capture Records changed. Refresh to use current content.",
+      sources: [
+        { ...source(a, 0), status: "updated", key: null, reason: "The page changed." },
+        source(b, 1),
+      ],
+    });
+    await expect(view).toHaveAttribute("data-state", "stale");
+    await expect(view.getByRole("status")).toContainText("Refresh");
+    await expect(view.locator(".mu")).toHaveAttribute("inert", "");
+    await expect(strip).toContainText("Changed");
+
+    // Choosing a tab returns to browsing and reattaches its live view.
+    await page.locator(`[data-tab-id="${unrelated.id}"]`).click();
+    await expect(view).toBeHidden();
+    await expect.poll(async () => (await views(app)).attached[0]?.url).toBe(unrelated.url);
+    expect(fx.hits.get("/b")).toBe(1);
+  } finally {
+    await app.close();
+    await fx.close();
+  }
+});

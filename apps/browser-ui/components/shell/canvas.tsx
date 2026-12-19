@@ -7,6 +7,8 @@ import { type ReactNode, useLayoutEffect, useRef } from "react";
 import { getBridge } from "../../lib/bridge";
 import { runCommand, useShell } from "../../lib/store";
 import { isCertificateError, tabLabel } from "../../lib/url";
+import { useWorkspaces } from "../../lib/workspaces";
+import { WorkspaceLayer } from "../workspace/workspace-view";
 import { Favicon } from "./favicon";
 import { MorphViews } from "./morph-view";
 import { NewTabPage } from "./new-tab-page";
@@ -19,6 +21,8 @@ export function Canvas({ tab }: { tab: TabSnapshot | null }) {
   const ref = useRef<HTMLDivElement>(null);
   const overlay = useShell((s) => s.overlay);
   const backdrop = useShell((s) => s.backdrop);
+  // A workspace replaces the canvas content; main detaches the website view meanwhile.
+  const workspace = useWorkspaces((s) => s.view !== null);
 
   useLayoutEffect(() => {
     const element = ref.current;
@@ -60,10 +64,11 @@ export function Canvas({ tab }: { tab: TabSnapshot | null }) {
       data-testid="canvas"
       className="relative mr-2 mb-2 min-h-0 min-w-0 flex-1 overflow-hidden rounded-canvas border border-border bg-canvas"
     >
-      {tab?.viewMode !== "morph" && (
+      {tab?.viewMode !== "morph" && !workspace && (
         <CanvasContent tab={tab} covered={overlay !== null} backdrop={backdrop} />
       )}
-      <MorphViews active={tab} />
+      <MorphViews active={workspace ? null : tab} />
+      <WorkspaceLayer />
     </main>
   );
 }
