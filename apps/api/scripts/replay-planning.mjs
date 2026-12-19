@@ -1,10 +1,17 @@
 // AD-48: replays retained planning rejections offline against the current validator. No network.
-// Usage: pnpm --filter @morph/api run replay:planning [--text]
-import { readFileSync } from "node:fs";
+// AD-49: `--clear` removes every retained record and the directory once the diagnosis is done.
+// Usage: pnpm --filter @morph/api run replay:planning [--text | --clear]
+import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { explain } from "@morph/ai-orchestrator";
 
-const file = join(import.meta.dirname, "..", ".planning-diagnostics", "rejections.jsonl");
+const directory = join(import.meta.dirname, "..", ".planning-diagnostics");
+const file = join(directory, "rejections.jsonl");
+if (process.argv.includes("--clear")) {
+  rmSync(directory, { recursive: true, force: true });
+  console.log("Retained planning rejections removed.");
+  process.exit(0);
+}
 let lines;
 try {
   lines = readFileSync(file, "utf8").split("\n").filter(Boolean);
