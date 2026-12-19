@@ -1,6 +1,14 @@
-import { existsSync, realpathSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  statSync,
+  symlinkSync,
+} from "node:fs";
 import { homedir } from "node:os";
-import { resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { _electron as electron, expect, test } from "@playwright/test";
 import { startFixtureServer } from "../fixtures/server";
 import { keychainArgs, offlineArgs, tempProfile, views } from "./helpers";
@@ -170,5 +178,83 @@ test("packaged app accepts, keeps across restarts and removes a user-configured 
     await expect.poll(async () => (await health(page))?.gatewayCredential).toBe("missing");
   } finally {
     await app.close();
+  }
+});
+
+// AD-49: an operator benchmark ledger makes the packaged API count requests in the restart-safe
+// ledger. A missing ledger directory or a symbolic link is ignored, and health says so before any
+// request could be spent. No Morph is started here, so nothing can reach the Gateway.
+test("packaged benchmark accounting uses a valid operator ledger and reports it", async () => {
+  const root = realpathSync(tempProfile());
+  const accounting = async (ledger: string | null) => {
+    const env: Record<string, string> = {};
+    for (const [k, v] of Object.entries(process.env)) if (v !== undefined) env[k] = v;
+    if (ledger) env.MORPH_BENCHMARK_LEDGER = ledger;
+    else delete env.MORPH_BENCHMARK_LEDGER;
+    const app = await electron.launch({
+      executablePath,
+      args: [...keychainArgs, ...offlineArgs, `--user-data-dir=${realpathSync(tempProfile())}`],
+      env,
+    });
+    try {
+      const page = await app.firstWindow();
+      await expect(page.getByTestId("sidebar")).toBeVisible();
+      let health: {
+        accounting?: string | undefined;
+        generationPaused?: boolean | undefined;
+      } | null = null;
+      await expect
+        .poll(async () => {
+          health = await page.evaluate(async () => {
+            const state = await window.morph?.api.getState();
+            return state?.ok && state.value.state === "ready" ? state.value.health : null;
+          });
+          return health?.accounting;
+        })
+        .toBeDefined();
+      return health;
+    } finally {
+      await app.close();
+    }
+  };
+  expect(await accounting(null)).toMatchObject({ accounting: "session" });
+  // A root without a P13 ledger directory is not a ledger.
+  expect(await accounting(root)).toMatchObject({ accounting: "session" });
+  mkdirSync(join(root, ".p13-budget"));
+  expect(await accounting(root)).toMatchObject({ accounting: "ledger", generationPaused: false });
+  const link = `${root}-link`;
+  symlinkSync(root, link);
+  expect(await accounting(link)).toMatchObject({ accounting: "session" });
+  expect(await accounting("relative/ledger")).toMatchObject({ accounting: "session" });
+  // Nothing was claimed by launching.
+  expect(readdirSync(join(root, ".p13-budget"))).toEqual([]);
+});
+
+// AD-26: the package carries no development environment, ledger, diagnostics, workspace
+// sources or key-shaped token. Linked workspace packages are copied whole unless excluded, which
+// once bundled apps/api/.env.local; this guards the exclusions in electron-builder.yml.
+test("the packaged application bundles no credentials, ledgers or diagnostics", () => {
+  const resources = resolve(executablePath, "../../Resources");
+  const names: string[] = [];
+  const walk = (dir: string) => {
+    for (const name of readdirSync(dir)) {
+      const path = join(dir, name);
+      names.push(name);
+      if (statSync(path).isDirectory() && !path.endsWith(".lproj")) walk(path);
+    }
+  };
+  walk(resources);
+  const forbidden = /^\.env|-budget$|^\.planning-diagnostics$|^rejections\.jsonl$/;
+  expect(names.filter((n) => forbidden.test(n))).toEqual([]);
+  for (const name of readdirSync(resources).filter((n) => n.endsWith(".asar"))) {
+    // The archive header lists every entry name as a JSON key.
+    const archive = readFileSync(join(resources, name)).toString("latin1");
+    const entries = [
+      ...archive.matchAll(/"([^"/\\]{1,80})":\{"(?:files|size|offset|link|unpacked)/g),
+    ].map((m) => m[1] ?? "");
+    expect(entries.length).toBeGreaterThan(100);
+    expect(entries.filter((n) => forbidden.test(n))).toEqual([]);
+    // A key-shaped token: the Gateway prefix followed by key characters. Never printed.
+    expect(/sk-th-[A-Za-z0-9_-]{16,}/.test(archive)).toBe(false);
   }
 });
