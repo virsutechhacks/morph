@@ -137,26 +137,20 @@ export function explain(text: string, context: PlanningContext): RejectionReason
  */
 export function repairFeedback(reasons: readonly RejectionReason[]): string[] {
   const code = (detail: string) => /^[a-z_]+/.exec(detail)?.[0] ?? "invalid";
-  const lines = reasons.map((r) => {
-    switch (r.kind) {
-      case "too-large":
-        return "The response exceeded the size limit.";
-      case "markdown-fence":
-        return "The response was wrapped in a markdown code fence. Return the raw JSON object only.";
-      case "json":
-        return "The response was not one valid JSON object.";
-      case "schema":
-        return `Field ${r.path} does not match the schema (${code(r.detail)}).`;
-      case "unknown-alias":
-        return `${r.path} cites an id that was not supplied.`;
-      case "relationship-self":
-        return `${r.path} relates an id to itself.`;
-      case "relationship-ungrouped":
-        return `${r.path} names an id that no group cites. Cite it in a group or remove that relationship.`;
-      case "role-span":
-        return `${r.path} uses a role that does not span the sources it requires.`;
-    }
-  });
+  // One fixed sentence per kind. The Record type keeps the set exhaustive.
+  const sentence: Record<RejectionReason["kind"], (r: RejectionReason) => string> = {
+    "too-large": () => "The response exceeded the size limit.",
+    "markdown-fence": () =>
+      "The response was wrapped in a markdown code fence. Return the raw JSON object only.",
+    json: () => "The response was not one valid JSON object.",
+    schema: (r) => `Field ${r.path} does not match the schema (${code(r.detail)}).`,
+    "unknown-alias": (r) => `${r.path} cites an id that was not supplied.`,
+    "relationship-self": (r) => `${r.path} relates an id to itself.`,
+    "relationship-ungrouped": (r) =>
+      `${r.path} names an id that no group cites. Cite it in a group or remove that relationship.`,
+    "role-span": (r) => `${r.path} uses a role that does not span the sources it requires.`,
+  };
+  const lines = reasons.map((r) => sentence[r.kind](r));
   return [...new Set(lines)].slice(0, 6);
 }
 
