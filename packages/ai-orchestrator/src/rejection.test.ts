@@ -83,8 +83,42 @@ test("relationship intents misplaced under interactions are dropped; other value
   expect(() => parseOutput(plan({ interactions: ["zoom"] }))).toThrow();
 });
 
-test("the policy states what interactions may contain", () => {
+test("the policy separates presentation, relationships and local interactions", () => {
   const system = prompt("objective", { aliases: new Map(), evidence: 0, content: "{}" })
     .messages[0];
+  expect(system?.content).toContain("Presentation names the overall layout intent only.");
+  expect(system?.content).toContain(
+    "compare links points from different sources about the same attribute",
+  );
   expect(system?.content).toContain("Interactions list only local controls");
+  expect(system?.content).toContain("never as interactions");
+});
+
+// The exact first-attempt response Flash returned in the AD-48 workspace verification. It holds
+// only schema enum values and evidence ids, no page text, so it is kept as a regression fixture;
+// the diagnostic record it came from is never committed.
+const ad48Rejected =
+  '{"pageKind":"article","presentation":"comparison","groups":[{"role":"topic","evidence":["e1","e7"]},{"role":"entity","evidence":["e1","e2","e3","e4","e5","e6"]},{"role":"entity","evidence":["e7","e8","e9","e10","e11","e12","e13"]},{"role":"complementary","evidence":["e1","e2","e3","e4","e5","e6","e7","e8","e9","e10","e11","e12","e13"]}],"interactions":["compare","inspect-source"],"relationships":[{"intent":"compare","left":"e1","right":"e7"},{"intent":"compare","left":"e3","right":"e12"},{"intent":"compare","left":"e5","right":"e8"}],"uncertainty":["incomplete"],"unsupported":[]}';
+const ad48Context: PlanningContext = {
+  sources: 2,
+  aliases: Object.fromEntries(Array.from({ length: 13 }, (_, i) => [`e${i + 1}`, i < 6 ? 1 : 2])),
+  collections: [],
+};
+
+test("the exact AD-48 rejected response now validates, grounds and keeps its pairings", () => {
+  expect(explain(ad48Rejected, ad48Context)).toEqual([]);
+  const intent = parseOutput(ad48Rejected);
+  expect(intent.interactions).toEqual(["inspect-source"]);
+  expect(intent.relationships).toEqual([
+    { intent: "compare", left: "e1", right: "e7" },
+    { intent: "compare", left: "e3", right: "e12" },
+    { intent: "compare", left: "e5", right: "e8" },
+  ]);
+  expect(groundingIssues(intent, ad48Context)).toEqual([]);
+  // The same response with an unknown capability in its place is still rejected.
+  const unknown = ad48Rejected.replace('["compare","inspect-source"]', '["navigate"]');
+  expect(explain(unknown, ad48Context).map((r) => [r.kind, r.path])).toEqual([
+    ["schema", "interactions.0"],
+  ]);
+  expect(() => parseOutput(unknown)).toThrow();
 });
