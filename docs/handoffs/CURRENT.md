@@ -1,52 +1,86 @@
-# Phase 12 handoff, 2026-12-20
+# Phase 13 handoff, 2026-12-20
 
-**Phase 12 is complete and awaits final review.** The core implementation is approved. P12-07 is verified: Wikipedia and Hacker News passed under AD-47, and the Electron and Tauri workspace passed under AD-48. The recurring first-attempt planning rejection is diagnosed and fixed. [Report and commands](../engineering/P12_ACCEPTANCE.md) · [Decision](../decisions/LOCK.md) · [Open items](../decisions/OPEN_ITEMS.md) · [Registry](../tasks/REGISTRY.md)
+**Phase 13 (AD-49) is complete and awaits review.**
 
-## Live workspace result (AD-48)
+- **Verified:** P13-01 to P13-06 and P13-08.
+- **P13-07:** the live workspace run was made once and failed in planning. Generation was never dispatched.
 
-- **Fresh run.** No validated plan could be reused, because plans and snapshots are session-only. Fresh analysis and generation ran against the probe-confirmed pack.
-- **Planning.** Flash's first plan was rejected and retained, and the single repair was verified.
-- **Generation.** Hydrogen generated the workspace first time. Completion came 28.299 s after the first capture event.
-- **Components.** A ComparisonTable with search and a filter, then Tabs with one SourceSection per source, each with search, sort and selection.
-- **Evidence.** All 13 records sent were cited: 6 from Electron and 7 from Tauri. Evidence grouped by source, View source opened the approved address, and local interactions added no claims.
-- **Comparison.** It made no false absence claims, but it aligned no rows. Each source's points sit side by side, because their headings differ. The plan's compare pairs are not used for alignment. That is open for decision.
-- **Packaged path.** It was not used. A real key must be entered by the user, and packaged builds spend an in-memory allowance rather than the restart-safe ledger.
+[Report](../engineering/P13_REPORT.md) · [Decision](../decisions/LOCK.md) · [Open items](../decisions/OPEN_ITEMS.md) · [Registry](../tasks/REGISTRY.md)
 
-[Light](../design/screenshots/p12-live/workspace-light.png) · [Dark](../design/screenshots/p12-live/workspace-dark.png) · [Evidence light](../design/screenshots/p12-live/workspace-evidence-light.png) · [Evidence dark](../design/screenshots/p12-live/workspace-evidence-dark.png)
+## Results
 
-## Planning diagnosis
+- **Comparison.**
+  - **Input.** Validated plan `compare` pairs now feed deterministic alignment.
+  - **Related rows.** A pair becomes a related row, marked not proven equivalent, only when a shared distinctive term corroborates it. Unmatched and ambiguous points stay separate.
+  - **Verification.** Offline only.
+- **Planning.**
+  - **AD-48 fix.** Kept and pinned.
+  - **Field jobs.** Each plan field's job is now stated separately.
+  - **Repairs.** A repair now names the rule that was broken, without model or page text.
+- **Compatibility.**
+  - **Coverage.** Wikipedia, Hacker News, GitHub, MDN, arXiv, Electron, Tauri and a public infinite-scroll site, all in Electron with no Gateway requests.
+  - **Evidence.** 47 of 50 records matched exactly. The 3 partials are the documented Hacker News glue fields.
+- **Performance.**
+  - **Timings.** Tab switch 5 ms median. API ready 393 ms median. 800 streamed records completed in 1.1 s with no frame gap over 50 ms.
+  - **Changes.** None needed, so no improvement is claimed.
+- **Security.**
+  - **Critical issue, fixed.** Local macOS packages bundled `apps/api/.env.local`, ledgers and sources. They are now excluded and covered by a test.
+  - **Owner action.** If any earlier packaged build left this machine, rotate the key.
+- **Packaged.**
+  - **Benchmark accounting.** An operator ledger (`MORPH_BENCHMARK_LEDGER`) gives packaged builds restart-safe benchmark accounting, and health reports the mode.
+  - **Checks.** All 4 packaged checks pass.
+- **Visual audit.**
+  - **Gallery.** 22 captures in [`p13-audit`](../design/screenshots/p13-audit/).
+  - **Findings.** Listed by component in the report, for Phase 14.
 
-- **Cause.** The retained rejection had one violation: `interactions.0` held `"compare"`, a relationship intent, where only local controls are allowed. The rest of the plan was grounded.
-- **Fix.** The policy now defines interactions, and the parser drops relationship intents misplaced there. Other unknown values still fail.
-- **Replay.** The exact retained response validates offline with `pnpm --filter @morph/api run replay:planning`.
-- **Not yet checked.** The fix is not verified live, and earlier rejections were not retained.
-- **Retention.** Retained diagnostics stay in the Git-ignored, mode-600 `apps/api/.planning-diagnostics/` and are never committed.
+## Live run and ledger
 
-## Ledger and execution boundary
+- **Attempt 1 (P13-1).** Rejected for a markdown fence around an otherwise valid, grounded plan.
+- **Repair (P13-2).** Related id e11, which no group cites.
 
-Preserve the ignored empty markers:
+Preserve the ignored empty markers in `apps/api/`:
 
-- `apps/api/.p8-budget/` (1–3);
+- `.p8-budget/` (1–3);
 - `.p9-budget/` (1–11);
 - `.p10-budget/` (1–3);
 - `.p12-budget/` (1–7);
-- `.p12v-budget/` (1–3).
+- `.p12v-budget/` (1–3);
+- `.p13-budget/` (1–2).
 
-Combined use is **27/28**, and the protected reserve is unused. `MORPH_P12V_AUTHORIZED` was present only during the verification run and has been removed. There were no implicit retries, no BYOK, no paid model and no credential exposure. No additional dispatch is authorized.
+Combined use is **29/31**, and the protected reserve is unused.
+
+- **Authorization.** `MORPH_P13_AUTHORIZED` is removed.
+- **Diagnostics.** Cleared. The two retained texts are pinned as tests.
+- **Run conduct.** No implicit retries, BYOK, paid models or credential handling by the agent.
+
+## Owner decisions
+
+1. **The fence question.** Should a single outer JSON fence be accepted before strict validation (OPEN_ITEMS 37)?
+2. **A new live allocation.** One non-reserve attempt cannot cover a workspace's analysis and generation. Packaged path when authorized:
+   1. launch the packaged app with `MORPH_BENCHMARK_LEDGER=<repo>/apps/api`;
+   2. enter the key in Settings › API connection;
+   3. confirm `/v1/health` reports `accounting: "ledger"`.
 
 ## Repository and checks
 
-All work is local on `phase-7-context`, from `dde7585` through this documentation commit. Every commit is a small Conventional Commit with no attribution trailer. There was no push, merge, amend, remote change or dependency change.
+- **Branch.** All work is local on `phase-7-context`, from `99a6704` through this documentation commit.
+- **Commits.** Small Conventional Commits with no attribution trailer.
+- **Not done.** No push, merge, amend, remote change or dependency change.
 
-After the last code change, the following passed:
+Run after the last code change:
 
 - the build and the unsigned macOS arm64 package;
 - typecheck and lint;
-- 450 unit and integration tests in 40 files;
-- 68 Electron checks with 19 opt-in tests skipped;
-- `pnpm audit --prod`, with no known vulnerabilities;
-- the zero-Gateway workspace probe.
+- 474 unit and integration tests in 42 files;
+- 74 Electron checks, with 28 opt-in tests skipped;
+- 11 of 11 public smoke tests;
+- 4 of 4 packaged checks;
+- `pnpm audit --prod`, with no known vulnerabilities.
+
+The compatibility and visual-audit suites passed separately. The live Gateway tests did not run without authorization.
 
 ## Next
 
-The Phase 13 and 14 requirements are recorded in LOCK.md and are not authorized. **Next authorized action is none.** Do not begin Phase 13.
+Phase 14 requirements are recorded in LOCK.md and are not authorized.
+
+**Next authorized action: none.** Do not begin Phase 14.
