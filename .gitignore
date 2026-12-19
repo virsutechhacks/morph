@@ -85,3 +85,6 @@ Thumbs.db
 # --- Local agent state (shared skills under .agents/ and .claude/skills/ stay tracked) ---
 .claude/settings.local.json
 .claude/worktrees/
+
+# P8 backend-only benchmark attempt and stop markers
+/apps/api/.p8-budget/

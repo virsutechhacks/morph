@@ -120,3 +120,7 @@ export const analysisEventSchema = z.discriminatedUnion("state", [
   }),
 ]);
 export type AnalysisEvent = z.infer<typeof analysisEventSchema>;
+
+// A repair needs a fresh main-process eligibility check over the same immutable scope.
+export const repairCheckSchema = z.strictObject({ ...identity, check: z.literal("repair") });
+export const analysisFrameSchema = z.union([analysisEventSchema, repairCheckSchema]);

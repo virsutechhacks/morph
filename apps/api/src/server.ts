@@ -6,12 +6,14 @@ import {
   type MorphErrorPayload,
 } from "@morph/contracts";
 import Fastify, { type FastifyInstance } from "fastify";
+import { registerAnalysis } from "./analysis.js";
 
 export const API_VERSION = "0.0.0";
 
 export interface ServerOptions {
   sessionToken: string;
   config: ApiEnvironment;
+  devEnvFile?: string | undefined;
 }
 
 function tokenMatches(header: string | undefined, expected: string): boolean {
@@ -22,9 +24,9 @@ function tokenMatches(header: string | undefined, expected: string): boolean {
 
 /**
  * Builds the API server. Every route requires the per-session bearer token (AD-08).
- * No inference routes exist yet; the Gateway is never called by this foundation.
+ * Analysis routes exist only in the development utility process.
  */
-export function buildServer({ sessionToken, config }: ServerOptions): FastifyInstance {
+export function buildServer({ sessionToken, config, devEnvFile }: ServerOptions): FastifyInstance {
   const app = Fastify({ logger: false, bodyLimit: 1_048_576, trustProxy: false });
 
   app.addHook("onRequest", async (request, reply) => {
@@ -38,6 +40,8 @@ export function buildServer({ sessionToken, config }: ServerOptions): FastifyIns
       return reply.code(401).send({ ok: false, error });
     }
   });
+
+  if (devEnvFile) registerAnalysis(app, config, devEnvFile);
 
   app.get(
     "/v1/health",

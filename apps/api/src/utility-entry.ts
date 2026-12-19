@@ -32,8 +32,8 @@ async function start(
   devEnvFile?: string,
 ): Promise<void> {
   try {
-    const config = loadConfig({ env: process.env, gatewayKey, devEnvFile });
-    const app = buildServer({ sessionToken, config });
+    const config = loadConfig({ env: {}, gatewayKey, devEnvFile });
+    const app = buildServer({ sessionToken, config, devEnvFile });
     await app.listen({ host: "127.0.0.1", port: 0 });
     const address = app.server.address();
     if (!address || typeof address === "string") throw new Error("Unexpected listen address");
@@ -41,8 +41,8 @@ async function start(
     const shutdown = () => void app.close().finally(() => process.exit(0));
     process.once("SIGTERM", shutdown);
     process.once("SIGINT", shutdown);
-  } catch (error) {
-    const reason = error instanceof Error ? error.message : "API failed to start";
+  } catch {
+    const reason = "API failed to start. Check backend configuration.";
     port.postMessage({ type: "fatal", reason });
   }
 }

@@ -1,4 +1,5 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { parseEnv } from "node:util";
 import { type ApiEnvironment, apiEnvironmentSchema, MorphError } from "@morph/contracts";
 
 /** Approved initial free-model candidates (AD-14); overridable via backend-only env (AD-12). */
@@ -16,11 +17,16 @@ export interface LoadConfigInput {
 
 /** Validates the backend environment. Never logs or returns secret values in errors. */
 export function loadConfig({ env, gatewayKey, devEnvFile }: LoadConfigInput): ApiEnvironment {
-  if (devEnvFile && existsSync(devEnvFile)) process.loadEnvFile(devEnvFile);
+  // Read only the approved development file. Never export credentials to process.env.
+  const local =
+    devEnvFile && existsSync(devEnvFile) ? parseEnv(readFileSync(devEnvFile, "utf8")) : {};
+  const values = devEnvFile ? local : env;
   const parsed = apiEnvironmentSchema.safeParse({
-    THESYS_API_KEY: gatewayKey ?? (env.THESYS_API_KEY || undefined),
-    MORPH_ANALYSIS_MODEL: env.MORPH_ANALYSIS_MODEL || defaultModels.MORPH_ANALYSIS_MODEL,
-    MORPH_GENERATION_MODEL: env.MORPH_GENERATION_MODEL || defaultModels.MORPH_GENERATION_MODEL,
+    MORPH_P8_AUTHORIZED: local.MORPH_P8_AUTHORIZED,
+    MORPH_P8_VERIFIED_FREE_MODEL: local.MORPH_P8_VERIFIED_FREE_MODEL,
+    THESYS_API_KEY: gatewayKey ?? (values.THESYS_API_KEY || undefined),
+    MORPH_ANALYSIS_MODEL: values.MORPH_ANALYSIS_MODEL || defaultModels.MORPH_ANALYSIS_MODEL,
+    MORPH_GENERATION_MODEL: values.MORPH_GENERATION_MODEL || defaultModels.MORPH_GENERATION_MODEL,
   });
   if (!parsed.success) {
     const fields = parsed.error.issues.map((i) => i.path.join(".")).join(", ");
