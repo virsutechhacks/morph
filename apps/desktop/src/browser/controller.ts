@@ -75,6 +75,8 @@ export class BrowserController {
   private canvas: CanvasBounds | null = null;
   private overlays: ShellOverlay[] = [];
   private fullscreenTabId: TabId | null = null;
+  private readonly morphViews = new Map<TabId, number>();
+  private modeRevision = 0;
   private snapshotQueued = false;
   private saveTimer: NodeJS.Timeout | null = null;
 
@@ -115,7 +117,29 @@ export class BrowserController {
   }
 
   snapshot(): BrowserSnapshot {
-    return this.model.snapshot();
+    const snapshot = this.model.snapshot();
+    snapshot.revision += this.modeRevision;
+    for (const tab of snapshot.tabs) tab.viewMode = this.isMorph(tab.id) ? "morph" : "original";
+    return snapshot;
+  }
+
+  isMorph(tabId: TabId) {
+    return (
+      this.morphViews.has(tabId) &&
+      this.morphViews.get(tabId) === this.model.document(tabId)?.navigationEpoch
+    );
+  }
+
+  setMorph(tabId: TabId, enabled: boolean) {
+    if (tabId !== this.activeTabId)
+      return fail("browser.invalid_operation", "Select the source tab first.");
+    const tab = this.tabInfo(tabId);
+    if (enabled && (tab.lifecycle !== "ready" || this.fullscreenTabId === tabId))
+      return fail("capture.not_ready", "Wait for the page to finish loading and leave fullscreen.");
+    if (enabled) this.morphViews.set(tabId, tab.navigationEpoch);
+    else this.morphViews.delete(tabId);
+    this.modeRevision++;
+    this.changed();
   }
 
   get activeTabId(): TabId | null {
@@ -277,7 +301,7 @@ export class BrowserController {
     }
     this.changed();
     if (focusPage) this.focusActivePage();
-    return { revision: m.currentRevision, createdId };
+    return { revision: m.currentRevision + this.modeRevision, createdId };
   }
 
   /** Native confirmation before deleting a space that still has tabs. */
@@ -418,6 +442,7 @@ export class BrowserController {
   private destroyView(tabId: TabId): void {
     const view = this.views.get(tabId);
     if (!view) return;
+    this.morphViews.delete(tabId);
     this.views.delete(tabId);
     this.popupTimes.delete(tabId);
     if (this.attached === view) {
@@ -584,6 +609,8 @@ export class BrowserController {
     const fullscreen = tabId !== null && this.fullscreenTabId === tabId;
     const showable =
       tab !== null &&
+      tabId !== null &&
+      !this.isMorph(tabId) &&
       view !== undefined &&
       (tab.lifecycle === "loading" || tab.lifecycle === "ready") &&
       (fullscreen ||
@@ -623,7 +650,7 @@ export class BrowserController {
       this.snapshotQueued = true;
       setImmediate(() => {
         this.snapshotQueued = false;
-        this.deps.onSnapshot(this.model.snapshot());
+        this.deps.onSnapshot(this.snapshot());
       });
     }
     if (!this.saveTimer) {

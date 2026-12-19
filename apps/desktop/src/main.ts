@@ -9,6 +9,7 @@ import {
   targetedCaptureScript,
   urlEligibility,
 } from "@morph/capture-engine";
+import type { SnapshotInfo } from "@morph/contracts";
 import {
   type AppInfo,
   appInfoSchema,
@@ -34,6 +35,7 @@ import { NetworkOriginTracker } from "./capture/network-origin.js";
 import { LocalContext } from "./context.js";
 import { broadcast, handle, trustWebContents, untrustWebContents } from "./ipc.js";
 import { isTrustedUrl } from "./ipc-security.js";
+import { MorphCoordinator } from "./morph.js";
 import { APP_ORIGIN, devServerUrl, preloadPath, uiRoot } from "./paths.js";
 import { JsonPreferencesRepository, PreferencesService } from "./preferences.js";
 import { handleAppScheme, registerAppScheme } from "./protocol.js";
@@ -58,40 +60,42 @@ let browsingContents: Electron.Session;
 let networkOrigins: NetworkOriginTracker | null = null;
 let capture: CaptureService;
 let context: LocalContext;
+let morph: MorphCoordinator;
 const analysis = new AnalysisCoordinator({
   inspect: (request) => context.inspect(request),
   current: (key) => context.valid(key),
   resolve: (reference) => context.resolves(reference),
   analyze: api.analyze,
   progress: (event) => broadcast("analysis:progress", event),
-  eligible: async ({ key, url }) => {
-    const tab = controller.capturePage(key.tabId);
-    const contents = tab?.contents;
-    const strict = { allowLoopback: false };
-    if (
-      !contents ||
-      tab.url !== url ||
-      urlEligibility(url, strict).length ||
-      networkEligibility(networkOrigins?.facts(contents.id, url) ?? null, url, strict).length
-    )
-      return false;
-    // Zero targets reuses the isolated extractor's eligibility pass without reading blocks
-    // or replacing the captured revision or observation bindings.
-    const raw: unknown = await contents.executeJavaScriptInIsolatedWorld(
-      CAPTURE_WORLD_ID,
-      [{ code: targetedCaptureScript([]) }],
-      false,
-    );
-    if (typeof raw !== "string") return false;
-    const page = rawTargetedCaptureSchema.parse(JSON.parse(raw));
-    return (
-      page.url === url &&
-      !page.withheld &&
-      !page.limits.length &&
-      !documentEligibility(page.signals, page.contentType).length
-    );
-  },
+  eligible,
 });
+async function eligible({ key, url }: SnapshotInfo) {
+  const tab = controller.capturePage(key.tabId);
+  const contents = tab?.contents;
+  const strict = { allowLoopback: false };
+  if (
+    !contents ||
+    tab.url !== url ||
+    urlEligibility(url, strict).length ||
+    networkEligibility(networkOrigins?.facts(contents.id, url) ?? null, url, strict).length
+  )
+    return false;
+  // Zero targets reuses the isolated extractor's eligibility pass without reading blocks
+  // or replacing the captured revision or observation bindings.
+  const raw: unknown = await contents.executeJavaScriptInIsolatedWorld(
+    CAPTURE_WORLD_ID,
+    [{ code: targetedCaptureScript([]) }],
+    false,
+  );
+  if (typeof raw !== "string") return false;
+  const page = rawTargetedCaptureSchema.parse(JSON.parse(raw));
+  return (
+    page.url === url &&
+    !page.withheld &&
+    !page.limits.length &&
+    !documentEligibility(page.signals, page.contentType).length
+  );
+}
 
 function hardenTrustedSession(): void {
   // The trusted UI needs no web permissions.
@@ -175,6 +179,7 @@ function createWindow(): BrowserWindow {
   win.webContents.on("zoom-changed", () => win.webContents.setZoomLevel(0));
   win.on("closed", () => {
     untrustWebContents(id);
+    morph.close();
     analysis.cancel();
     capture?.dispose();
     controller.detachWindow();
@@ -201,8 +206,7 @@ const done = async (task: () => unknown) => {
 };
 
 /**
- * Page capture (AD-42). The capture IPC is enabled in development builds only until the Morph
- * surfaces that consume graphs are authorized (F04). Loopback fixtures are capturable only when a
+ * F04 uses main-owned capture. Raw inspector IPC remains development only. Loopback fixtures are capturable only when a
  * development or test run opts in, never in a packaged build.
  */
 function createCaptureService(): CaptureService {
@@ -237,6 +241,7 @@ function createCaptureService(): CaptureService {
       onRetained: (graph) => {
         context.retain(graph);
         analysis.prune();
+        morph?.prune();
       },
       onForgotten: (tabId) => context.forget(tabId),
       onUpdate: (event) => {
@@ -247,6 +252,7 @@ function createCaptureService(): CaptureService {
 }
 
 function registerIpc(): void {
+  handle("morph:command", (command) => done(() => morph.command(command)));
   handle("app:get-info", () => {
     const info: AppInfo = appInfoSchema.parse({
       name: "MORPH",
@@ -281,7 +287,7 @@ function registerIpc(): void {
     if (app.isPackaged)
       throw new MorphError({
         code: "capture.unavailable",
-        message: "Page capture is not available in this build yet.",
+        message: "The capture inspector is available only in development.",
         source: "desktop",
         retryable: false,
       });
@@ -354,6 +360,7 @@ void app.whenReady().then(() => {
     },
     (tabId) => {
       analysis.prune();
+      morph?.prune();
       if (!app.isPackaged) broadcast("context:changed", tabId);
     },
   );
@@ -366,8 +373,17 @@ void app.whenReady().then(() => {
       // Closed tabs, crashed renderers and changed documents end their captures in flight.
       capture.prune(snapshot.tabs.map(tabDocument));
       analysis.prune();
+      morph?.prune();
       broadcast("browser:state-changed", snapshot);
     },
+  });
+  morph = new MorphCoordinator({
+    browser: controller,
+    context,
+    capture,
+    api,
+    eligible,
+    emit: (event) => broadcast("morph:progress", event),
   });
   registerIpc();
   installApplicationMenu(menuDeps);

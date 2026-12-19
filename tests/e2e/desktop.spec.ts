@@ -30,6 +30,7 @@ test("renderer is isolated: no Node globals, only the narrow bridge", async () =
     process: typeof (globalThis as { process?: unknown }).process,
     bridgeKeys: Object.keys((window as unknown as { morph: object }).morph).sort(),
     captureKeys: Object.keys((window as unknown as { morph: { capture: object } }).morph.capture),
+    generationKeys: Object.keys(window.morph?.generation ?? {}),
     analysisKeys: Object.keys(window.morph?.analysis ?? {}),
     contextKeys: Object.keys(window.morph?.context ?? {}),
     frozen: Object.isFrozen((window as unknown as { morph: object }).morph),
@@ -37,6 +38,7 @@ test("renderer is isolated: no Node globals, only the narrow bridge", async () =
   expect(globals).toEqual({
     require: "undefined",
     process: "undefined",
+    generationKeys: ["command", "onProgress"],
     analysisKeys: ["start", "cancel", "onProgress"],
     bridgeKeys: [
       "analysis",
@@ -45,6 +47,7 @@ test("renderer is isolated: no Node globals, only the narrow bridge", async () =
       "browser",
       "capture",
       "context",
+      "generation",
       "menu",
       "preferences",
       "theme",
