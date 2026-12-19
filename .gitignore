@@ -88,3 +88,5 @@ Thumbs.db
 
 # P8 backend-only benchmark attempt and stop markers
 /apps/api/.p8-budget/
+# C29 keeps Phase 9 claims independent of the accepted P8 ledger.
+/apps/api/.p9-budget/

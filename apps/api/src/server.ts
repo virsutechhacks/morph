@@ -43,7 +43,7 @@ export function buildServer({ sessionToken, config, devEnvFile }: ServerOptions)
   });
 
   const generationPaused = !!devEnvFile && config.MORPH_P9_AUTHORIZED !== "yes";
-  if (!generationPaused) registerGeneration(app, config, !!devEnvFile);
+  if (!generationPaused) registerGeneration(app, config, devEnvFile);
   if (devEnvFile) registerAnalysis(app, config, devEnvFile);
 
   app.get(

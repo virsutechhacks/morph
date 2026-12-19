@@ -1,4 +1,4 @@
-import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { lstatSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { AnalysisMetrics, AnalysisModel } from "@morph/contracts";
 import { failure } from "./failure.js";
@@ -19,12 +19,37 @@ export function metrics(model: AnalysisModel): AnalysisMetrics {
 // Only six exclusive empty claims and a sticky refusal marker. An interrupted call stays charged.
 export class Budget {
   #stopped = false;
-  constructor(private readonly directory: string) {}
+  constructor(
+    private readonly directory: string,
+    private readonly phase: "p8" | "p9" = "p8",
+  ) {}
   #files() {
-    mkdirSync(this.directory, { recursive: true, mode: 0o700 });
+    if (this.phase === "p8") mkdirSync(this.directory, { recursive: true, mode: 0o700 });
+    // C29 is provisioned once. Never bootstrap a replacement ledger on restart.
+    if (this.phase === "p9") {
+      const previous = join(this.directory, "..", ".p8-budget");
+      if (
+        !lstatSync(this.directory).isDirectory() ||
+        !lstatSync(previous).isDirectory() ||
+        readdirSync(previous).sort().join() !== "1,2,3"
+      )
+        throw failure("gateway.budget_exhausted", "Cannot verify previous claims.");
+    }
     const names = readdirSync(this.directory);
     if (names.some((n) => !/^([1-6]|stop)$/.test(n)))
       throw failure("gateway.budget_exhausted", "Cannot verify the benchmark budget.");
+    if (this.phase === "p9") {
+      const attempts = names.filter((n) => n !== "stop").sort();
+      if (
+        attempts.length < 3 ||
+        attempts.some((n, i) => n !== String(i + 1)) ||
+        names.some((n) => {
+          const info = lstatSync(join(this.directory, n));
+          return !info.isFile() || info.size !== 0;
+        })
+      )
+        throw failure("gateway.budget_exhausted", "Cannot verify the Phase 9 budget.");
+    }
     return names;
   }
   get consumed() {
@@ -36,7 +61,13 @@ export class Budget {
       for (let n = 1; n <= 6; n++) {
         if (names.includes(String(n))) continue;
         try {
-          writeFileSync(join(this.directory, String(n)), "", { flag: "wx", mode: 0o600 });
+          writeFileSync(join(this.directory, String(n)), "", {
+            flag: "wx",
+            mode: 0o600,
+            flush: true,
+          });
+          if (this.phase === "p9" && this.#files().includes("stop"))
+            throw failure("gateway.budget_exhausted", "The benchmark is stopped.");
           return n;
         } catch (error) {
           if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
@@ -48,7 +79,7 @@ export class Budget {
   stop() {
     this.#stopped = true;
     try {
-      writeFileSync(join(this.directory, "stop"), "", { flag: "wx", mode: 0o600 });
+      writeFileSync(join(this.directory, "stop"), "", { flag: "wx", mode: 0o600, flush: true });
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
     }

@@ -1,4 +1,6 @@
+import { dirname, join } from "node:path";
 import {
+  Budget,
   GenerationService,
   gateway,
   SemanticService,
@@ -14,8 +16,7 @@ import {
 import type { FastifyInstance } from "fastify";
 
 class SessionBudget {
-  // Development benchmark starts after the three failed synthetic dispatches recorded in P9.
-  constructor(public consumed: number) {}
+  consumed = 0;
   stopped = false;
   claim() {
     if (this.stopped || this.consumed >= 6)
@@ -35,10 +36,12 @@ class SessionBudget {
 export function registerGeneration(
   app: FastifyInstance,
   config: ApiEnvironment,
-  benchmark: boolean,
+  devEnvFile: string | undefined,
 ) {
   const key = config.THESYS_API_KEY;
-  const budget = new SessionBudget(benchmark ? 3 : 0);
+  const budget = devEnvFile
+    ? new Budget(join(dirname(devEnvFile), ".p9-budget"), "p9")
+    : new SessionBudget();
   const service = key
     ? new GenerationService(
         new SemanticService({

@@ -1,0 +1,90 @@
+import { execFile } from "node:child_process";
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { promisify } from "node:util";
+import { expect, test } from "vitest";
+import { fixture } from "../test/fixture.js";
+import { Budget, SemanticService } from "./index.js";
+
+function setup(cleanup: (fn: () => void) => void) {
+  const dir = mkdtempSync(join(tmpdir(), "morph-c29-"));
+  cleanup(() => rmSync(dir, { recursive: true, force: true }));
+  const p8 = join(dir, ".p8-budget"),
+    p9 = join(dir, ".p9-budget");
+  for (const path of [p8, p9]) {
+    mkdirSync(path);
+    for (const claim of ["1", "2", "3"]) writeFileSync(join(path, claim), "", { flag: "wx" });
+  }
+  return { p8, p9, restart: () => new Budget(p9, "p9") };
+}
+
+test("independent processes racing for three P9 slots cannot spend the reserve", async ({
+  onTestFinished,
+}) => {
+  const { p8, p9, restart } = setup(onTestFinished);
+  const module = new URL("../dist/usage.js", import.meta.url).href;
+  const run = () =>
+    promisify(execFile)(
+      process.execPath,
+      [
+        "--input-type=module",
+        "-e",
+        `
+    import { Budget } from ${JSON.stringify(module)};
+    try { console.log(new Budget(process.argv[1],"p9").claim()); }
+    catch (error) { if (error.code !== "gateway.budget_exhausted") throw error; console.log("blocked"); }
+  `,
+        p9,
+      ],
+      { env: {} },
+    );
+  const results = await Promise.all(Array.from({ length: 8 }, run));
+  expect(results.map((r) => r.stdout.trim()).sort()).toEqual([
+    "4",
+    "5",
+    "6",
+    ...Array(5).fill("blocked"),
+  ]);
+  expect(restart().consumed).toBe(6);
+  expect(() => restart().claim()).toThrow();
+  expect(readdirSync(p8).sort()).toEqual(["1", "2", "3"]);
+  for (const file of readdirSync(p9)) expect(statSync(join(p9, file)).size).toBe(0);
+});
+
+test("reserve before dispatch, keep failed attempts and refusals across restarts", async ({
+  onTestFinished,
+}) => {
+  const { p9, restart } = setup(onTestFinished);
+  let reserved = false;
+  const service = new SemanticService({
+    budget: restart(),
+    model: "google/gemini-3.6-flash-free",
+    transport: async () => {
+      reserved = statSync(join(p9, "4")).size === 0;
+      throw new Error("Offline fixture");
+    },
+  });
+  const result = await service.run(
+    await fixture(),
+    new AbortController().signal,
+    () => {},
+    async () => {},
+  );
+  expect(result.state).toBe("failed");
+  expect(reserved).toBe(true);
+  expect(restart().consumed).toBe(4);
+  restart().stop();
+  expect(() => restart().claim()).toThrow();
+  expect(restart().consumed).toBe(4);
+});
+
+test("reject missing, inconsistent or changed prior claims", ({ onTestFinished }) => {
+  const { p8, p9, restart } = setup(onTestFinished);
+  expect(() => new Budget(join(p9, "missing"), "p9").claim()).toThrow();
+  writeFileSync(join(p9, "5"), "");
+  expect(() => restart().claim()).toThrow();
+  writeFileSync(join(p9, "4"), "");
+  writeFileSync(join(p8, "4"), "");
+  expect(() => restart().claim()).toThrow();
+});

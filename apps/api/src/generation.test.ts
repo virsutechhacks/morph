@@ -1,3 +1,6 @@
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { gateway, streamingGateway } from "@morph/ai-orchestrator";
 
 vi.mock("@morph/ai-orchestrator", async (importOriginal) => {
@@ -95,4 +98,42 @@ test("a development credential alone cannot resume a stopped benchmark", async (
   } finally {
     await app.close();
   }
+});
+
+test("P9 analysis, generation and repair share the same pre-dispatch claims across API restarts", async ({
+  onTestFinished,
+}) => {
+  const root = mkdtempSync(join(tmpdir(), "morph-c29-api-"));
+  onTestFinished(() => rmSync(root, { recursive: true, force: true }));
+  const dir = join(root, ".p9-budget");
+  for (const path of [dir, join(root, ".p8-budget")]) {
+    mkdirSync(path);
+    for (const slot of ["1", "2", "3"]) writeFileSync(join(path, slot), "", { flag: "wx" });
+  }
+  const claims: number[] = [];
+  vi.mocked(gateway).mockReturnValue(async () => {
+    claims.push(readdirSync(dir).length);
+    return { text: JSON.stringify(draft), finish: "stop", usage: null };
+  });
+  vi.mocked(streamingGateway).mockReturnValue(async (_m, _p, _s, delta) => {
+    claims.push(readdirSync(dir).length);
+    delta(claims.length === 2 ? "invalid" : 'root=Stack([Paragraph("e1")])');
+    return null;
+  });
+  async function run() {
+    const sessionToken = crypto.randomUUID();
+    const config = loadConfig({ env: {}, gatewayKey: "fixture" });
+    config.MORPH_P9_AUTHORIZED = "yes";
+    const app = buildServer({ sessionToken, config, devEnvFile: join(root, ".env.local") });
+    const url = await app.listen({ host: "127.0.0.1", port: 0 });
+    const client = generationClient(Number(new URL(url).port), sessionToken);
+    try {
+      await client(await fixture(), new AbortController().signal, async () => {});
+    } finally {
+      await app.close();
+    }
+  }
+  await run();
+  await expect(run()).rejects.toMatchObject({ code: "gateway.budget_exhausted" });
+  expect(claims).toEqual([4, 5, 6]);
 });
