@@ -20,6 +20,8 @@ export const morphErrorCodeSchema = z.enum([
   "browser.invalid_navigation",
   "browser.invalid_operation",
   "browser.window_unavailable",
+  "context.capacity",
+  "context.unavailable",
   "capture.unavailable",
   "capture.not_ready",
   "capture.stale",
