@@ -1,0 +1,122 @@
+import { z } from "zod";
+import {
+  contextPackSchema,
+  contextRequestSchema,
+  durableReferenceSchema,
+  snapshotInfoSchema,
+} from "./context.js";
+import { analysisModelSchema } from "./env.js";
+import { morphErrorPayloadSchema } from "./errors.js";
+import { pageTypeSchema } from "./page-graph.js";
+
+const digest = z.string().regex(/^[0-9a-f]{64}$/);
+const count = z.int().nonnegative();
+const alias = z.string().regex(/^e[1-9][0-9]{0,2}(?:\.[0-9]{1,2})?$/);
+const refs = z.array(alias).min(1).max(32);
+
+// The model may select captured values and suggest organization. No free text or executable fields.
+export const intentDraftSchema = z.strictObject({
+  pageKind: pageTypeSchema,
+  presentation: z.enum(["overview", "comparison", "exploration", "detail", "sequence"]),
+  groups: z
+    .array(
+      z.strictObject({
+        role: z.enum(["topic", "entity", "metric", "context", "qualification", "detail"]),
+        evidence: refs,
+      }),
+    )
+    .min(1)
+    .max(12),
+  interactions: z.array(z.enum(["filter", "sort", "select", "inspect-source"])).max(4),
+  relationships: z
+    .array(
+      z.strictObject({
+        intent: z.enum(["compare", "group", "order", "inspect-together"]),
+        left: alias,
+        right: alias,
+      }),
+    )
+    .max(24),
+  uncertainty: z
+    .array(z.enum(["incomplete", "ambiguous", "conflicting", "missing", "unknown"]))
+    .max(5),
+  unsupported: z
+    .array(
+      z.enum(["missing-evidence", "external-data", "write", "navigation", "calculation", "other"]),
+    )
+    .max(6),
+});
+export type IntentDraft = z.infer<typeof intentDraftSchema>;
+
+export const semanticPlanSchema = z.strictObject({
+  version: z.literal(1),
+  promptVersion: z.literal("semantic-v1"),
+  generationId: z.uuid(),
+  requestId: digest,
+  scopeFingerprint: digest,
+  objective: contextRequestSchema.shape.objective,
+  sources: z.array(snapshotInfoSchema).min(1).max(8),
+  truncated: z.boolean(),
+  limitations: contextPackSchema.shape.limitations,
+  excluded: contextPackSchema.shape.excluded,
+  intent: intentDraftSchema,
+  bindings: z
+    .array(
+      z.strictObject({
+        alias,
+        reference: durableReferenceSchema,
+        field: count.max(63).nullable(),
+      }),
+    )
+    .min(1)
+    .max(384),
+});
+export type SemanticPlan = z.infer<typeof semanticPlanSchema>;
+
+export const analysisRequestSchema = z.strictObject({
+  generationId: z.uuid(),
+  requestId: digest,
+  consent: z.literal(true),
+  context: contextRequestSchema,
+});
+export type AnalysisRequest = z.infer<typeof analysisRequestSchema>;
+export const analysisInputSchema = z.strictObject({
+  generationId: z.uuid(),
+  consent: z.literal(true),
+  pack: contextPackSchema,
+});
+export type AnalysisInput = z.infer<typeof analysisInputSchema>;
+export const tokenUsageSchema = z.strictObject({ prompt: count, completion: count, total: count });
+export type TokenUsage = z.infer<typeof tokenUsageSchema>;
+export const analysisMetricsSchema = z.strictObject({
+  model: analysisModelSchema,
+  cache: z.enum(["miss", "hit", "coalesced"]),
+  evidence: z.enum(["unchecked", "invalid", "verified"]),
+  attempts: count.max(2),
+  consumed: count.max(6),
+  durationMs: z.number().nonnegative(),
+  estimated: z.strictObject({ evidence: count, overhead: count, output: count }).nullable(),
+  usage: z.array(tokenUsageSchema).max(2),
+});
+export type AnalysisMetrics = z.infer<typeof analysisMetricsSchema>;
+const identity = { generationId: z.uuid(), requestId: digest };
+export const analysisEventSchema = z.discriminatedUnion("state", [
+  z.strictObject({
+    ...identity,
+    state: z.enum(["queued", "analyzing", "validating"]),
+    metrics: analysisMetricsSchema.nullable(),
+  }),
+  z.strictObject({
+    ...identity,
+    state: z.literal("completed"),
+    metrics: analysisMetricsSchema,
+    plan: semanticPlanSchema,
+  }),
+  z.strictObject({
+    ...identity,
+    state: z.enum(["cancelled", "stale", "failed"]),
+    metrics: analysisMetricsSchema.nullable(),
+    error: morphErrorPayloadSchema,
+  }),
+]);
+export type AnalysisEvent = z.infer<typeof analysisEventSchema>;

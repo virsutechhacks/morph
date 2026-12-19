@@ -1,16 +1,19 @@
 import { z } from "zod";
 
-/** Backend-only environment (apps/api). Validated at startup; values are never logged. */
-export const apiEnvironmentSchema = z.object({
-  THESYS_API_KEY: z.string().min(1).optional(),
-  MORPH_ANALYSIS_MODEL: z
-    .string()
-    .regex(/^[a-z0-9-]+\/[A-Za-z0-9.:_-]+$/, "expected {provider}/{model}"),
-  MORPH_GENERATION_MODEL: z
-    .string()
-    .regex(/^[a-z0-9-]+\/[A-Za-z0-9.:_-]+$/, "expected {provider}/{model}"),
+export const analysisModelSchema = z.enum([
+  "google/gemini-3.6-flash-free",
+  "google/gemini-4-hydrogen-free",
+]);
+export type AnalysisModel = z.infer<typeof analysisModelSchema>;
+
+/** Backend-only environment. A model name alone never authorizes dispatch. */
+export const apiEnvironmentSchema = z.strictObject({
+  THESYS_API_KEY: z.string().trim().min(1).optional(),
+  MORPH_ANALYSIS_MODEL: analysisModelSchema,
+  MORPH_GENERATION_MODEL: z.literal("google/gemini-4-hydrogen-free"),
+  MORPH_P8_AUTHORIZED: z.literal("yes").optional(),
+  MORPH_P8_VERIFIED_FREE_MODEL: analysisModelSchema.optional(),
 });
 export type ApiEnvironment = z.infer<typeof apiEnvironmentSchema>;
 
-/** Names of environment keys that are secret; used for redaction. */
 export const secretEnvironmentKeys = ["THESYS_API_KEY"] as const;
