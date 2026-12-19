@@ -15,7 +15,7 @@ import type { Transport } from "./gateway.js";
 import { ground } from "./planning.js";
 import { project } from "./projection.js";
 import { outputLimit, prompt, promptVersion } from "./prompt.js";
-import { explain, type PlanningRejection, planningContext } from "./rejection.js";
+import { explain, type PlanningRejection, planningContext, repairFeedback } from "./rejection.js";
 import { type Budget, metrics } from "./usage.js";
 import { parseOutput } from "./validation.js";
 
@@ -92,8 +92,9 @@ export class SemanticService {
       if (this.#active) throw failure("analysis.busy", "Another analysis is running.");
       this.#active = active = true;
       let repair: MorphErrorCode | undefined;
+      let feedback: string[] = [];
       for (;;) {
-        const request = prompt(input.pack.objective, view, repair);
+        const request = prompt(input.pack.objective, view, repair, feedback);
         signal.throwIfAborted();
         data.estimated = request.estimated;
         data.consumed = budget.claim();
@@ -126,9 +127,18 @@ export class SemanticService {
             trace.termination = "parser";
           }
           if (error.code === "analysis.invalid_evidence") data.evidence = "invalid";
-          if (this.options.rejections && repairable.has(error.code))
+          // Identifier-only reasons, used for the repair and for authorized diagnostics.
+          let reasons: ReturnType<typeof explain> = [];
+          let context: ReturnType<typeof planningContext> | undefined;
+          if (repairable.has(error.code))
             try {
-              const context = planningContext(input, view);
+              context = planningContext(input, view);
+              reasons = explain(answer.text, context);
+            } catch {
+              reasons = [];
+            }
+          if (this.options.rejections && context)
+            try {
               this.options.rejections({
                 at: new Date().toISOString(),
                 model,
@@ -140,13 +150,14 @@ export class SemanticService {
                 characters: answer.text.length,
                 text: answer.text.slice(0, 32768),
                 context,
-                reasons: explain(answer.text, context),
+                reasons,
               });
             } catch {
               // Diagnostics never change the outcome of a request.
             }
           if (repair || !repairable.has(error.code)) throw error;
           repair = error.code;
+          feedback = repairFeedback(reasons);
           if (data.consumed >= (budget.limit ?? 6)) throw error;
           await bounded(confirmRepair(signal), signal);
         }

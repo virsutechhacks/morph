@@ -206,3 +206,37 @@ test("a rejected plan reaches the diagnostic hook with its exact text and precis
   });
   expect(await run(failing, await fixture())).toMatchObject({ state: "completed" });
 });
+
+// AD-49: the live P13 run failed first on a fenced response, then on a relationship endpoint no
+// group cited. A repair now names the broken rule by path and code only, never by content.
+test.each([
+  {
+    name: "a markdown fence",
+    text: `\`\`\`json\n${JSON.stringify(draft)}\n\`\`\``,
+    expected: "wrapped in a markdown code fence. Return the raw JSON object only.",
+  },
+  {
+    name: "an ungrouped relationship endpoint",
+    text: JSON.stringify({
+      ...draft,
+      relationships: [{ intent: "compare", left: draft.groups[0]?.evidence[0], right: "e2" }],
+    }),
+    expected: "relationships.0.right names an id that no group cites.",
+  },
+])(
+  "a repair after $name states the broken rule without echoing content",
+  async ({ text, expected }) => {
+    const transport = vi
+      .fn<Transport>(async () => good)
+      .mockResolvedValueOnce({ ...good, text: `${text}` });
+    const input = await fixture();
+    const result = await run(setup(transport), input);
+    expect(result).toMatchObject({ state: "completed", metrics: { attempts: 2 } });
+    const repair = JSON.stringify(transport.mock.calls[1]?.[1]);
+    expect(repair).toContain(expected);
+    // The repair carries no more page content than the first request did.
+    const first = JSON.stringify(transport.mock.calls[0]?.[1]);
+    for (const record of input.pack.records)
+      expect(repair.split(record.text).length).toBe(first.split(record.text).length);
+  },
+);

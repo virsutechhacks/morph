@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { prompt } from "./prompt.js";
-import { explain, groundingIssues, type PlanningContext } from "./rejection.js";
+import { explain, groundingIssues, type PlanningContext, repairFeedback } from "./rejection.js";
 import { parseOutput } from "./validation.js";
 
 const context: PlanningContext = {
@@ -121,4 +121,72 @@ test("the exact AD-48 rejected response now validates, grounds and keeps its pai
     ["schema", "interactions.0"],
   ]);
   expect(() => parseOutput(unknown)).toThrow();
+});
+
+test("repair feedback names rules by path and code, never by offending value (AD-49)", () => {
+  // The two reasons the live P13 workspace run retained.
+  expect(
+    repairFeedback([
+      { kind: "markdown-fence", path: "(root)", detail: "wrapped in a code fence" },
+      { kind: "json", path: "(root)", detail: "Unexpected token '`', \"```json {\" is not valid" },
+      { kind: "relationship-ungrouped", path: "relationships.2.right", detail: "e11 is not cited" },
+    ]),
+  ).toEqual([
+    "The response was wrapped in a markdown code fence. Return the raw JSON object only.",
+    "The response was not one valid JSON object.",
+    "relationships.2.right names an id that no group cites. Cite it in a group or remove that relationship.",
+  ]);
+  const schema = explain(plan({ presentation: "secret page words" }), context);
+  const lines = repairFeedback(schema);
+  expect(lines).toEqual(["Field presentation does not match the schema (invalid_value)."]);
+  expect(lines.join(" ")).not.toContain("secret");
+});
+
+// The exact two responses the AD-49 live workspace run rejected (retained, then pinned here). Both
+// hold only schema enum values and evidence ids, no page text. The first was valid and grounded
+// inside a markdown fence; the repair named an id no group cites. Both stay rejected: accepting
+// a fenced object would relax the output format and awaits an owner decision.
+const ad49Context: PlanningContext = {
+  sources: 2,
+  aliases: {
+    e1: 1,
+    e2: 1,
+    e3: 1,
+    e4: 1,
+    e5: 1,
+    e6: 1,
+    e7: 2,
+    e8: 2,
+    e9: 2,
+    e10: 2,
+    e11: 2,
+    e12: 2,
+    e13: 2,
+  },
+  collections: [],
+};
+const ad49Fenced =
+  '```json\n{\n  "pageKind": "article",\n  "presentation": "comparison",\n  "groups": [\n    {\n      "role": "topic",\n      "evidence": [\n        "e1",\n        "e7"\n      ]\n    },\n    {\n      "role": "distinct",\n      "evidence": [\n        "e1",\n        "e2",\n        "e3",\n        "e4",\n        "e5",\n        "e6"\n      ]\n    },\n    {\n      "role": "distinct",\n      "evidence": [\n        "e7",\n        "e8",\n        "e9",\n        "e10",\n        "e11",\n        "e12",\n        "e13"\n      ]\n    }\n  ],\n  "interactions": [\n    "select",\n    "inspect-source"\n  ],\n  "relationships": [\n    {\n      "intent": "compare",\n      "left": "e1",\n      "right": "e7"\n    },\n    {\n      "intent": "compare",\n      "left": "e3",\n      "right": "e12"\n    },\n    {\n      "intent": "inspect-together",\n      "left": "e4",\n      "right": "e5"\n    },\n    {\n      "intent": "inspect-together",\n      "left": "e8",\n      "right": "e9"\n    }\n  ],\n  "uncertainty": [\n    "incomplete"\n  ],\n  "unsupported": []\n}\n```';
+const ad49Ungrouped =
+  '{"pageKind":"article","presentation":"comparison","groups":[{"role":"shared","evidence":["e1","e7"]},{"role":"shared","evidence":["e3","e12"]},{"role":"complementary","evidence":["e2","e8","e9","e10"]},{"role":"complementary","evidence":["e4","e5","e6","e13"]}],"interactions":["select","inspect-source"],"relationships":[{"intent":"compare","left":"e1","right":"e7"},{"intent":"compare","left":"e3","right":"e12"},{"intent":"inspect-together","left":"e7","right":"e11"}],"uncertainty":["incomplete"],"unsupported":[]}';
+
+test("the exact AD-49 rejections stay rejected and each repair names its rule", () => {
+  const fenced = explain(ad49Fenced, ad49Context);
+  expect(fenced.map((r) => r.kind)).toEqual(["markdown-fence", "json"]);
+  expect(() => parseOutput(ad49Fenced)).toThrow();
+  expect(repairFeedback(fenced)[0]).toContain("markdown code fence");
+  // Unwrapped, the first response is a valid, grounded plan that keeps interactions local.
+  const inner = ad49Fenced
+    .trim()
+    .replace(/^```json\s*/, "")
+    .replace(/```$/, "");
+  expect(explain(inner, ad49Context)).toEqual([]);
+  expect(parseOutput(inner).interactions).toEqual(["select", "inspect-source"]);
+  const ungrouped = explain(ad49Ungrouped, ad49Context);
+  expect(ungrouped.map((r) => [r.kind, r.path])).toEqual([
+    ["relationship-ungrouped", "relationships.2.right"],
+  ]);
+  expect(repairFeedback(ungrouped)).toEqual([
+    "relationships.2.right names an id that no group cites. Cite it in a group or remove that relationship.",
+  ]);
 });

@@ -130,6 +130,36 @@ export function explain(text: string, context: PlanningContext): RejectionReason
   return [...reasons, ...groundingIssues(parsed.data, context)];
 }
 
+/**
+ * What a repair is told about the rejected attempt (AD-49): fixed sentences built from the reason
+ * kind, the schema path and the validation code only. Never model text, offending values or page
+ * content, so the repair prompt carries nothing the first request did not.
+ */
+export function repairFeedback(reasons: readonly RejectionReason[]): string[] {
+  const code = (detail: string) => /^[a-z_]+/.exec(detail)?.[0] ?? "invalid";
+  const lines = reasons.map((r) => {
+    switch (r.kind) {
+      case "too-large":
+        return "The response exceeded the size limit.";
+      case "markdown-fence":
+        return "The response was wrapped in a markdown code fence. Return the raw JSON object only.";
+      case "json":
+        return "The response was not one valid JSON object.";
+      case "schema":
+        return `Field ${r.path} does not match the schema (${code(r.detail)}).`;
+      case "unknown-alias":
+        return `${r.path} cites an id that was not supplied.`;
+      case "relationship-self":
+        return `${r.path} relates an id to itself.`;
+      case "relationship-ungrouped":
+        return `${r.path} names an id that no group cites. Cite it in a group or remove that relationship.`;
+      case "role-span":
+        return `${r.path} uses a role that does not span the sources it requires.`;
+    }
+  });
+  return [...new Set(lines)].slice(0, 6);
+}
+
 /** One rejected planning response, retained only for authorized public benchmarks (AD-48). */
 export interface PlanningRejection {
   at: string;
