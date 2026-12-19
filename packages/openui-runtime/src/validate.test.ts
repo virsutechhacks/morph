@@ -1,4 +1,10 @@
 import { library } from "@morph/openui-library";
+import {
+  buildMessage,
+  createParser,
+  createStreamingParser,
+  parseMessage,
+} from "@openuidev/lang-core";
 import { expect, test } from "vitest";
 import { fixture } from "../../ai-orchestrator/test/fixture.js";
 import { specification, validateProgram } from "./validate.js";
@@ -110,10 +116,10 @@ test("report a bounded validation gate without reflecting program text", async (
     ["", "empty"],
     ["]]>openui:content\nprivate", "message-envelope"],
     ["```openui\nprivate", "fence"],
-    ["root=Stack([Paragraph('private')])", "character"],
+    ["root=Stack([Paragraph('private')])", "evidence"],
     ['root=Stack([Paragraph("private")]', "delimiter"],
     ['root=Stack([x])\nx=Paragraph("e1")\nx=Paragraph("private")', "identifier"],
-    ['root=Stack([Paragraph("e1") Paragraph("e2")])', "round-trip"],
+    ['root=Stack([Paragraph("e1")])\nignored', "syntax"],
     ['root=Stack([Section("private",[Paragraph("e1")])])', "section-label"],
     ['root=Stack([RecordList(["e1","e1"])])', "duplicate"],
     ['root=Stack([Paragraph("e99")])', "evidence"],
@@ -121,5 +127,99 @@ test("report a bounded validation gate without reflecting program text", async (
     expect(() => validateProgram(source, pack.records)).toThrow(
       expect.objectContaining({ issue, message: "Invalid OpenUI program" }),
     );
+  }
+});
+
+const official = createParser(specification.schema, specification.root);
+const example = 'root=Stack([Paragraph("e1")])';
+test("the official parser resolves static syntax before Morph validates its scoped values", async () => {
+  const { pack } = await fixture();
+  for (const text of [
+    "root=Stack([Paragraph('e1')])",
+    'root=Stack([Paragraph("e\\u0031")])',
+    'root=Stack([a,])\na=Paragraph("e1")',
+    '# notes\na=Paragraph("e1") // comment\nroot=Stack([a])',
+    'root=page\npage=Stack([Paragraph("e1")])',
+    'root=Stack([Paragraph(alias)])\nalias="e1"',
+    'page=Stack([Paragraph("e1")])',
+  ]) {
+    const parsed = official.parse(text);
+    expect(parsed.root?.typeName).toBe("Stack");
+    expect(parsed.meta.errors.filter((e) => e.severity !== "warning")).toEqual([]);
+    expect(validateProgram(text, pack.records)).toBe('root = Stack([Paragraph("e1")])');
+  }
+  for (const text of [
+    'root=Stack([Paragraph("e1") Paragraph("e2")])',
+    'root=Stack([Section("Records", [Grid([Search(), RecordList(ids)])])])\nids=["e1", "e2"]',
+    'root=Stack([\n  Heading("e1"),\n  Paragraph("e2")\n])',
+  ]) {
+    const safe = validateProgram(text, pack.records);
+    expect(official.parse(safe).root?.props).toBeDefined();
+    expect(validateProgram(safe, pack.records)).toBe(safe);
+  }
+});
+
+// Same Gateway framing as the diagnostic, with a different synthetic program.
+test("a split content marker, fenced statements and end marker survive chunked delivery", async () => {
+  const { pack } = await fixture();
+  const body = [
+    "```openui-lang",
+    "root=Stack([title,items])",
+    'title=Heading("e1")',
+    'items=RecordList(["e2"])',
+    "```",
+  ].join("\n");
+  const message = buildMessage({
+    attributes: { thesys: "true", libraryVersion: specification.id ?? "" },
+    content: body,
+    end: true,
+  });
+  const reference = createStreamingParser(specification.schema, specification.root);
+  for (let end = 1; end <= body.length; end++)
+    reference.set(body.slice(0, end), end === body.length);
+  expect(reference.getResult(true).meta.errors).toEqual([]);
+  expect(parseMessage(message).content).toBe(body);
+  expect(validateProgram(message, pack.records)).toBe(validateProgram(body, pack.records));
+  expect(validateProgram(message.replaceAll("\n", "\r\n"), pack.records)).toBe(
+    validateProgram(body, pack.records),
+  );
+  const prefix = message.slice(0, message.indexOf("items="));
+  expect(validateProgram(prefix, pack.records, false)).toBe('root = Stack([Heading("e1")])');
+  expect(() => validateProgram(prefix, pack.records)).toThrow();
+  for (const text of [
+    message.slice(0, -1),
+    `${message}\nignored`,
+    `${message}\n${message}`,
+    message.replace("morph-v1", "other"),
+    message.replace("e1", "e99"),
+    buildMessage({ content: example, context: { formState: {} }, end: true }),
+    buildMessage({ content: example, end: false }),
+    message.replace("openui-lang", "openui-js"),
+  ])
+    expect(() => validateProgram(text, pack.records)).toThrow();
+});
+test("recovery by the language parser cannot enable actions, tools, dynamic expressions or data invention", async () => {
+  const { pack } = await fixture();
+  for (const text of [
+    `${example}\ncall=Mutation("other",{})`,
+    `${example}\ncall=Query("other")`,
+    `${example}\n$count=1`,
+    `${example}\n@Run("other")`,
+    'root=Stack([Paragraph("e"+"1")])',
+    'root=Stack([Paragraph(@OpenUrl("e1"))])',
+    'root=Stack([@Paragraph("e1")])',
+    'root=Stack([Paragraph({id:"e1"})])',
+    'root=Stack([Paragraph("e1","e2")])',
+    'root=Stack([Paragraph("e1")])\nother=Paragraph("e2")',
+    'root=Stack([Paragraph(item)])\nitem="e99"',
+    'root=Stack([Paragraph("e1"),Mutation("x",{})])',
+    'root=Stack([a,a])\na=Paragraph("e1")',
+    'root=Stack([Grid([Section("Explore",[Paragraph("e1")])])])',
+    "root=Stack([x])\nx=root",
+    'root=Stack([Paragraph("e1")])\nroot=Stack([Paragraph("e2")])',
+    'root=Stack([Search(),RecordList(["e1","e99"])])',
+    `root=Stack([Paragraph("e1")])\n${Array.from({ length: 64 }, (_, i) => `x${i}=Search()`).join("\n")}`,
+  ]) {
+    expect(() => validateProgram(text, pack.records), text).toThrow();
   }
 });

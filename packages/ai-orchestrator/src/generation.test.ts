@@ -308,3 +308,25 @@ test("redacts provider details and stops on an authentication refusal", async ()
   });
   expect(JSON.stringify(frames)).not.toContain("private");
 });
+
+test("ordered Gateway envelope deltas emit only independently valid canonical previews", async () => {
+  const parts = [
+    "]]>open",
+    "ui:content?thesys=true&libraryVersion=morph-v1\n",
+    "```openui-lang\nroot=Stack([a,b])\na=Paragraph('e1')\n",
+    'b=RecordList(["e',
+    '2"])\n```\n',
+    "]]>openui:",
+    "end",
+  ];
+  vi.stubGlobal("fetch", async () =>
+    sdkStream(...parts.map((x) => chunk(x)), chunk(undefined, "stop"), usageFrame),
+  );
+  const { frames, ledger } = await run(streamingGateway("fixture"));
+  expect(ledger.consumed).toBe(2);
+  const outputs = frames.filter((f) => "program" in f).map((f) => f.program);
+  expect(outputs[0]).toBe('root = Stack([Paragraph("e1")])');
+  expect(outputs.at(-1)).toBe('root = Stack([Paragraph("e1"),RecordList(["e2"])])');
+  expect(outputs.join("")).not.toContain("]]>");
+  expect(frames.at(-1)).toMatchObject({ state: "completed", metrics: { usage: { total: 60 } } });
+});

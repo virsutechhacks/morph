@@ -1,124 +1,171 @@
 import { numeric, resolveItem } from "@morph/action-engine";
 import { type Evidence, type GatewayAttempt, maxProgram } from "@morph/contracts";
 import {
-  type ASTNode,
   createParser,
+  isElementNode,
   type LibrarySpec,
   parseExpression,
+  parseMessage,
   split,
   tokenize,
+  walkAST,
 } from "@openuidev/lang-core";
 import generated from "./library.spec.json" with { type: "json" };
+
 export const specification = generated as LibrarySpec;
 const parser = createParser(generated.schema, generated.root);
 const defs = generated.schema.$defs;
+
 export class ProgramError extends Error {
   constructor(readonly issue: NonNullable<GatewayAttempt["parserError"]>) {
     super("Invalid OpenUI program");
   }
 }
-const reject = (issue: ProgramError["issue"]): never => {
+function reject(issue: ProgramError["issue"]): never {
   throw new ProgramError(issue);
-};
-function literal(node: ASTNode | undefined) {
-  return node?.k === "Str" ? node.v : reject("argument");
 }
-function array(node: ASTNode | undefined, limit: number) {
-  return node?.k === "Arr" && node.els.length > 0 && node.els.length <= limit
-    ? node.els
-    : reject("argument");
-}
-function unique(ids: string[]) {
-  if (new Set(ids).size !== ids.length) reject("duplicate");
-}
-function compact(value: string) {
-  return value.replace(/"[^"]*"|\s+/g, (part) => (part.startsWith('"') ? part : ""));
-}
-// OpenUI accepts expressions and recovers malformed input. Require a lossless round trip
-// through its AST before the renderer sees even a provisional subtree.
-function serialize(node: ASTNode): string {
-  switch (node.k) {
-    case "Comp":
-      return `${node.name}(${node.args.map(serialize).join(",")})`;
-    case "Ref":
-      return node.n;
-    case "Arr":
-      return `[${node.els.map(serialize).join(",")}]`;
-    case "Str":
-      return JSON.stringify(node.v);
-    default:
-      return reject("expression");
-  }
-}
-export function validateProgram(raw: string, records: Evidence[], final = true) {
+
+// Accept one program only. OpenUI normally selects the last content section and
+// can restore context. Neither replacement nor model-supplied state is a Morph action.
+function content(raw: string, final: boolean) {
   if (raw.length > maxProgram) reject("limit");
-  let text = raw.trim().replace(/^\x60\x60\x60(?:openui(?:-lang)?)?\s*\n/i, "");
-  if (text !== raw.trim()) {
-    if (final && !text.endsWith("```")) reject("fence");
-    text = text.replace(/\n\s*\x60\x60\x60$/, "").trim();
+  const source = raw.trim();
+  const message = parseMessage(source, { streaming: !final });
+  if (source.includes("]]>openui:")) {
+    const markers = source.split("]]>openui:");
+    const version = message.attributes.libraryVersion;
+    if (
+      markers[0] ||
+      !/^content(?:\?[^\n]*)?\r?(?:\n|$)/.test(markers[1] ?? "") ||
+      markers.length > 3 ||
+      (markers.length === 3 && markers[2] !== "end") ||
+      (final && !message.end) ||
+      message.context !== null ||
+      (version !== undefined && version !== generated.id)
+    )
+      reject("message-envelope");
   }
-  if (!text) return final ? reject("empty") : "";
-  if (text.startsWith("]]>openui:")) reject("message-envelope");
-  if (text.includes("```")) reject("fence");
-  if (!/^[\w"=(),.[\]\s]+$/.test(text)) reject("character");
+  let body = message.content.trim();
+  if (body.startsWith("```")) {
+    const start = /^```(?:openui(?:-lang)?)?[ \t]*\r?\n/i.exec(body);
+    if (!start) return final ? reject("fence") : "";
+    body = body.slice(start[0].length);
+    const end = /\r?\n[ \t]*```$/.exec(body);
+    if (!end && final) reject("fence");
+    if (end) body = body.slice(0, end.index);
+  }
+  if (body.includes("```")) reject("fence");
+  return body;
+}
+
+// Bound work before the official parser resolves the graph. Inspect every
+// declaration, even those its error recovery would hide or overwrite.
+function checkDeclarations(body: string) {
+  // split/tokenize consume already preprocessed text. Keep comment markers
+  // inside literals intact, just as the official full parser does.
+  const source = body.replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\/\/[^\n]*|#[^\n]*/g, (part) =>
+    part.startsWith("/") || part.startsWith("#") ? "" : part,
+  );
+  const tokens = tokenize(source);
+  const statements = split(tokens);
+  if (statements.length > 64) reject("limit");
+  const ids = new Set<string>();
+  const references = new Set<string>();
+  let visited = 0;
   let depth = 0;
-  for (const c of text) {
+  for (const c of source) {
     if (c === "(" || c === "[") depth++;
     if (c === ")" || c === "]") depth--;
-    if (depth < 0) reject("delimiter");
     if (depth > 14) reject("limit");
+    if (depth < 0) reject("delimiter");
   }
-  if (depth) return final ? reject("delimiter") : "";
-  const statements = split(tokenize(text));
-  if (statements.length > 64) reject("limit");
-  if (statements[0]?.id !== "root") reject("structure");
-  const nodes = new Map<string, ASTNode>();
-  const lines = statements.map(({ id, tokens }) => {
-    if (!/^[a-z][a-zA-Z0-9_]{0,39}$/.test(id) || nodes.has(id) || id in Object.prototype)
+  let words = 0;
+  for (const statement of statements) {
+    const { id } = statement;
+    if (ids.has(id) || id in Object.prototype || id.startsWith("$") || id.length > 40)
       reject("identifier");
-    const node = parseExpression(tokens);
-    if (node.k !== "Comp" || !Object.hasOwn(defs, node.name)) reject("component");
-    nodes.set(id, node);
-    return `${id}=${serialize(node)}`;
-  });
-  if (compact(text) !== lines.join("")) reject("round-trip");
-  const used = new Set<string>();
-  let count = 0;
-  let facts = 0;
-  let query = false;
-  let queryTarget = false;
-  function expand(node: ASTNode, parent: string, level: number): string {
-    if (level > 6 || ++count > 128) return reject("limit");
-    if (node.k === "Ref") {
-      const target = nodes.get(node.n);
-      if (!target) return final ? reject("reference") : "";
-      if (used.has(node.n)) return reject("reference");
-      used.add(node.n);
-      return expand(target, parent, level);
-    }
-    if (node.k !== "Comp" || !Object.hasOwn(defs, node.name)) return reject("component");
-    const { name, args } = node;
-    const properties = defs[name as keyof typeof defs].properties;
-    if (args.length !== Object.keys(properties).length || (parent === "") !== (name === "Stack"))
+    ids.add(id);
+    words++;
+    walkAST(parseExpression(statement.tokens), (node) => {
+      if (node.k === "Arr") return;
+      words++;
+      if (node.k === "Str") return;
+      if (++visited > 128) reject("limit");
+      if (node.k === "Ref") {
+        if (references.has(node.n) || node.n in Object.prototype) reject("reference");
+        references.add(node.n);
+      } else if (node.k !== "Comp" || node.fn) reject("expression");
+      else if (!Object.hasOwn(defs, node.name)) reject("component");
+    });
+  }
+  // The SDK deliberately ignores stray lines and trailing tokens. Do not
+  // silently discard identifiers, calls or values in a generated program.
+  if (words !== tokens.filter((t) => t.v !== undefined).length) reject("syntax");
+  return statements.length;
+}
+function unique(values: string[]) {
+  if (new Set(values).size !== values.length) reject("duplicate");
+}
+
+export function validateProgram(raw: string, records: Evidence[], final = true) {
+  const body = content(raw, final);
+  if (!body) return final ? reject("empty") : "";
+  const count = checkDeclarations(body);
+  const parsed = parser.parse(body);
+  const { root, meta } = parsed;
+  if (meta.incomplete) return final ? reject("delimiter") : "";
+  if (
+    parsed.rootExpression ||
+    parsed.queryStatements.length ||
+    parsed.mutationStatements.length ||
+    Object.keys(parsed.stateDeclarations).length
+  )
+    reject("expression");
+  if (meta.statementCount !== count) reject("identifier");
+  if (final && (meta.unresolved.length || meta.orphaned.length)) reject("reference");
+  const error = meta.errors.find(
+    (e) => !(e.code === "no-root" && e.severity === "warning" && root?.typeName === generated.root),
+  );
+  if (error) {
+    if (!final && !root) return "";
+    if (error.component === "Section" && error.path === "/label") reject("section-label");
+    reject("lang-core");
+  }
+  if (!root) return final ? reject("structure") : "";
+  let facts = 0,
+    query = false,
+    queryTarget = false;
+  // Use the SDK's resolved, schema-mapped props. Emit only inert, verified
+  // component calls. No provider text, wrappers or expressions reach Renderer.
+  function emit(value: unknown, parent: string, level: number): string {
+    if (level > 6) reject("limit");
+    if (!isElementNode(value) || value.hasDynamicProps || value.partial) reject("expression");
+    const { typeName: name, props } = value;
+    if (!Object.hasOwn(defs, name) || (parent === "") !== (name === generated.root))
       reject("component");
     if (parent === "Tabs" && name !== "Section") reject("structure");
+    const properties = defs[name as keyof typeof defs].properties;
+    if (
+      Object.keys(props).length !== Object.keys(properties).length ||
+      Object.keys(props).some((key) => !Object.hasOwn(properties, key))
+    )
+      reject("argument");
     if ("children" in properties) {
       if (parent === "Grid" || (parent === "Section" && name !== "Grid")) reject("structure");
-      if (name === "Section" && !defs.Section.properties.label.enum.includes(literal(args[0])))
+      const children = props.children;
+      if (!Array.isArray(children) || children.length > properties.children.maxItems)
+        reject("argument");
+      if (
+        name === "Section" &&
+        (typeof props.label !== "string" ||
+          !defs.Section.properties.label.enum.includes(props.label))
+      )
         reject("section-label");
-      const children = array(args.at(-1), properties.children.maxItems)
-        .map((n) => expand(n, name, level + 1))
-        .filter(Boolean);
-      if (!children.length) return final ? reject("structure") : "";
-      if (name === "Tabs") unique(children.map((c) => c.split(",")[0] ?? ""));
-      return (
-        name +
-        "(" +
-        (name === "Section" ? `${JSON.stringify(literal(args[0]))},` : "") +
-        "[" +
-        children.join(",") +
-        "])"
-      );
+      const rendered = children.map((child) => emit(child, name, level + 1)).filter(Boolean);
+      if (!rendered.length) return final ? reject("structure") : "";
+      if (name === "Tabs") unique(children.map((child) => String(child.props.label)));
+      const label = name === "Section" ? `${JSON.stringify(props.label)},` : "";
+      return `${name}(${label}[${rendered.join(",")}])`;
     }
     if (["Search", "RecordSort", "RecordFilter"].includes(name)) query = true;
     if (
@@ -132,45 +179,38 @@ export function validateProgram(raw: string, records: Evidence[], final = true) 
       ].includes(name)
     )
       queryTarget = true;
-    if (args.length) {
-      const ids =
-        "ids" in properties
-          ? array(args[0], properties.ids.maxItems).map(literal)
-          : [literal(args[0])];
-      unique(ids);
-      const items = ids.map((id) => {
-        try {
-          return resolveItem(records, id);
-        } catch {
-          return reject("evidence");
-        }
-      });
-      if (name === "OpenSource" && items[0]?.record.reference.presence !== "present")
-        reject("evidence");
-      if (name === "Metric" || name.endsWith("Chart")) {
-        if (name !== "Metric" && items.length < 2) reject("numeric");
-        try {
-          numeric(items);
-        } catch {
-          reject("numeric");
-        }
+    if (!("id" in properties || "ids" in properties)) return `${name}()`;
+    const ids = "ids" in properties ? props.ids : [props.id];
+    if (
+      !Array.isArray(ids) ||
+      !ids.length ||
+      ("ids" in properties && ids.length > properties.ids.maxItems) ||
+      !ids.every((id) => typeof id === "string")
+    )
+      reject("argument");
+    unique(ids);
+    const items = ids.map((id) => {
+      try {
+        return resolveItem(records, id);
+      } catch {
+        return reject("evidence");
       }
-      if (name !== "OpenSource" && name !== "Citation") facts += items.length;
+    });
+    if (name === "OpenSource" && items[0]?.record.reference.presence !== "present")
+      reject("evidence");
+    if (name === "Metric" || name.endsWith("Chart")) {
+      if (name !== "Metric" && items.length < 2) reject("numeric");
+      try {
+        numeric(items);
+      } catch {
+        reject("numeric");
+      }
     }
-    return serialize(node);
+    if (name !== "OpenSource" && name !== "Citation") facts += items.length;
+    return `${name}(${JSON.stringify("ids" in properties ? ids : ids[0])})`;
   }
-  const program = `root = ${expand({ k: "Ref", n: "root" }, "", 0)}`;
-  if (final && used.size !== nodes.size) reject("reference");
+  const program = `root = ${emit(root, "", 0)}`;
   if (!facts || (query && !queryTarget)) return final ? reject("structure") : "";
   if (program.length > maxProgram) reject("limit");
-  const { root, meta } = parser.parse(program);
-  if (
-    !root ||
-    meta.errors.length ||
-    meta.unresolved.length ||
-    meta.incomplete ||
-    meta.orphaned.length
-  )
-    reject("lang-core");
   return program;
 }
