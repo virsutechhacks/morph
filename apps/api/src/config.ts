@@ -26,6 +26,16 @@ export function loadConfig({ env, gatewayKey, devEnvFile }: LoadConfigInput): Ap
     MORPH_P12V_AUTHORIZED: local.MORPH_P12V_AUTHORIZED,
     // AD-50 is scoped to the invoking development process, never persisted with a key.
     MORPH_P14_AUTHORIZED: devEnvFile ? env.MORPH_P14_AUTHORIZED : undefined,
+    // AD-51 authorization, model choice and benchmark candidate are process-scoped too.
+    MORPH_P14D_AUTHORIZED: devEnvFile ? env.MORPH_P14D_AUTHORIZED : undefined,
+    MORPH_P14D_GENERATION_MODEL:
+      devEnvFile && env.MORPH_P14D_AUTHORIZED === "yes"
+        ? env.MORPH_P14D_GENERATION_MODEL || undefined
+        : undefined,
+    MORPH_P14D_CANDIDATE:
+      devEnvFile && env.MORPH_P14D_AUTHORIZED === "yes"
+        ? env.MORPH_P14D_CANDIDATE || undefined
+        : undefined,
     MORPH_P13_AUTHORIZED: local.MORPH_P13_AUTHORIZED,
     MORPH_P10_AUTHORIZED: local.MORPH_P10_AUTHORIZED,
     MORPH_P9_AUTHORIZED: local.MORPH_P9_AUTHORIZED,
@@ -44,5 +54,10 @@ export function loadConfig({ env, gatewayKey, devEnvFile }: LoadConfigInput): Ap
       retryable: false,
     });
   }
-  return parsed.data;
+  const data = parsed.data;
+  // A process-scoped P14D model replaces the configured generation model for this process only.
+  if (data.MORPH_P14D_GENERATION_MODEL)
+    data.MORPH_GENERATION_MODEL = data.MORPH_P14D_GENERATION_MODEL;
+  if (data.MORPH_P14D_CANDIDATE === data.MORPH_GENERATION_MODEL) delete data.MORPH_P14D_CANDIDATE;
+  return data;
 }

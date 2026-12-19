@@ -213,3 +213,32 @@ test("P13 allows three attempts only after P12 verification claims 1-3", ({ onTe
   const all = [p8, p9, dirs.p10[0], dirs.p12[0], dirs.p12v[0], p13];
   expect(all.reduce((n, d) => n + readdirSync(d).length, 0)).toBe(30);
 });
+
+test("P14D allows six attempts only after all 36 earlier claims, keeping the 43rd in reserve", ({
+  onTestFinished,
+}) => {
+  const { p8, p9 } = setup(onTestFinished);
+  for (const claim of ["9", "10", "11"]) writeFileSync(join(p9, claim), "", { flag: "wx" });
+  const dirs = {
+    p10: [join(p9, "..", ".p10-budget"), 3],
+    p12: [join(p9, "..", ".p12-budget"), 7],
+    p12v: [join(p9, "..", ".p12v-budget"), 3],
+    p13: [join(p9, "..", ".p13-budget"), 2],
+    p14: [join(p9, "..", ".p14-budget"), 6],
+  } as const;
+  for (const [dir, count] of Object.values(dirs)) {
+    mkdirSync(dir, { mode: 0o700 });
+    for (let n = 1; n <= count; n++) writeFileSync(join(dir, String(n)), "", { flag: "wx" });
+  }
+  const p14d = join(p9, "..", ".p14d-budget");
+  const ledger = () => new Budget(p14d, "p14d");
+  expect(() => ledger().claim()).toThrow(); // The P14D ledger must be provisioned.
+  mkdirSync(p14d, { mode: 0o700 });
+  expect(() => ledger().claim()).toThrow(); // Six P14 claims are not the recorded seven.
+  writeFileSync(join(dirs.p14[0], "7"), "", { flag: "wx" });
+  expect(Array.from({ length: 6 }, () => ledger().claim())).toEqual([1, 2, 3, 4, 5, 6]);
+  expect(() => ledger().claim()).toThrow();
+  // 3 + 11 + 3 + 7 + 3 + 2 + 7 + 6 = 42 of 43 combined: the reserve stays unclaimed.
+  const all = [p8, p9, ...Object.values(dirs).map(([d]) => d), p14d];
+  expect(all.reduce((n, d) => n + readdirSync(d).length, 0)).toBe(42);
+});

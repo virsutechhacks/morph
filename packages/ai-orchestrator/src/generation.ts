@@ -1,5 +1,6 @@
 import {
   type AnalysisInput,
+  type Benchmark,
   type CollectionSummary,
   type GatewayAttempt,
   type GenerationFrame,
@@ -89,7 +90,68 @@ export class GenerationService {
     private model: GenerationModel,
     private transport: StreamTransport,
     private budget: Accounting,
+    /** AD-51: a second free model generated from the identical plan and messages. */
+    private candidate?: GenerationModel,
   ) {}
+  /**
+   * One candidate generation for the benchmark: same validated plan, messages, library and media
+   * registry as the primary, one claim, no repair. Any failure is reported, never thrown.
+   */
+  async #benchmark(
+    model: GenerationModel,
+    messages: ReturnType<typeof generationMessages>,
+    records: AnalysisInput["pack"]["records"],
+    scope: Parameters<typeof validateProgram>[3],
+    signal: AbortSignal,
+  ): Promise<Benchmark> {
+    const start = performance.now();
+    const trace = attempt("generation", model, messages, generationOutputLimit);
+    let raw = "",
+      consumed = 0;
+    try {
+      consumed = this.budget.claim();
+      const usage = await this.transport(
+        model,
+        messages,
+        signal,
+        (delta) => {
+          raw += delta;
+          if (raw.length > maxProgram) {
+            trace.termination = "output-limit";
+            throw failure("generation.invalid", "The candidate interface exceeds the size limit.");
+          }
+        },
+        trace,
+      );
+      let program: string | null = null;
+      try {
+        program = validateProgram(raw, records, true, scope);
+      } catch (error) {
+        trace.parserError = error instanceof ProgramError ? error.issue : "syntax";
+        trace.termination = "parser";
+      }
+      return {
+        model,
+        program,
+        usage,
+        consumed,
+        durationMs: performance.now() - start,
+        diagnostics: [trace],
+        error: program ? null : "generation.invalid",
+      };
+    } catch (error) {
+      if (error instanceof MorphError && stopCodes.has(error.code)) this.budget.stop();
+      return {
+        model,
+        program: null,
+        usage: trace.usage,
+        consumed,
+        durationMs: performance.now() - start,
+        diagnostics: [trace],
+        error: error instanceof MorphError ? error.code : "gateway.provider_error",
+      };
+    }
+  }
   async run(input: Input, external: AbortSignal, emit: Emit) {
     const start = performance.now();
     const diagnostics: GatewayAttempt[] = [];
@@ -136,6 +198,17 @@ export class GenerationService {
       if (result.state !== "completed")
         throw failure("analysis.invalid_output", "Analysis did not complete.");
       await check({ state: "review", plan: result.plan });
+      // The candidate starts from exactly the messages the primary's first attempt receives.
+      const benchmark =
+        this.candidate && this.candidate !== this.model
+          ? this.#benchmark(
+              this.candidate,
+              generationMessages(result.plan, input, repair),
+              pack.records,
+              scope,
+              signal,
+            )
+          : undefined;
       let usage: TokenUsage | null = { prompt: 0, completion: 0, total: 0 };
       for (;;) {
         const messages = generationMessages(result.plan, input, repair);
@@ -211,9 +284,11 @@ export class GenerationService {
           await check({ state: "repair" });
           continue;
         }
+        const candidate = benchmark ? await benchmark : undefined;
         await check({
           state: "completed",
           diagnostics,
+          ...(candidate ? { benchmark: candidate } : {}),
           program,
           metrics: {
             analysis: result.metrics,

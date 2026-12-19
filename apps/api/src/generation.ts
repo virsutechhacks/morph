@@ -65,6 +65,7 @@ function service(
           config.MORPH_GENERATION_MODEL,
           streamingGateway(key),
           budget,
+          config.MORPH_P14D_CANDIDATE,
         ),
       };
     return current.service;

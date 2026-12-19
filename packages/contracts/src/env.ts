@@ -25,6 +25,12 @@ function backendSchema() {
     /** AD-48: the final P12 workspace verification spends only P12 verification claims. */
     MORPH_P12V_AUTHORIZED: z.literal("yes").optional(),
     MORPH_P14_AUTHORIZED: z.literal("yes").optional(),
+    /** AD-51: Phase 14D development dispatch, scoped to the invoking process. */
+    MORPH_P14D_AUTHORIZED: z.literal("yes").optional(),
+    /** AD-51: process-scoped generation model for P14D, never persisted beside a key. */
+    MORPH_P14D_GENERATION_MODEL: generationModelSchema.optional(),
+    /** AD-51: a second free generation model benchmarked on the same validated plan. */
+    MORPH_P14D_CANDIDATE: generationModelSchema.optional(),
     /** AD-49: Phase 13 development dispatch spends only P13 claims. */
     MORPH_P13_AUTHORIZED: z.literal("yes").optional(),
     MORPH_P8_AUTHORIZED: z.literal("yes").optional(),

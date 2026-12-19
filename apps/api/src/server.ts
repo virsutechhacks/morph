@@ -61,12 +61,13 @@ export function buildServer({
   // spends that same restart-safe ledger. Only these authorized benchmarks retain rejected plans,
   // in a restricted ignored file. Other packaged builds keep one in-memory allowance per API
   // session, shared by Morph and workspaces, and never retain responses.
-  const paused = !!devEnvFile && config.MORPH_P14_AUTHORIZED !== "yes";
+  // AD-51 supersedes AD-50: development dispatch spends only the six P14D claims.
+  const paused = !!devEnvFile && config.MORPH_P14D_AUTHORIZED !== "yes";
   const generationPaused = paused;
   const workspacePaused = paused;
   const ledger = devEnvFile ? dirname(devEnvFile) : benchmarkLedger;
   if (!paused) {
-    const budget = ledger ? new Budget(join(ledger, ".p14-budget"), "p14") : new SessionBudget();
+    const budget = ledger ? new Budget(join(ledger, ".p14d-budget"), "p14d") : new SessionBudget();
     const rejections = ledger ? planningLog(join(ledger, ".planning-diagnostics")) : undefined;
     registerGeneration(app, config, budget, credential, rejections);
     registerWorkspace(app, config, budget, credential, rejections);

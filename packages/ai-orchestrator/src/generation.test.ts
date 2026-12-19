@@ -358,3 +358,79 @@ test("the prompt omits components a request cannot use and saves measured bytes"
   expect(full - bytes(promptLibrary(1))).toBeGreaterThan(900);
   expect(full - bytes(promptLibrary(2))).toBeGreaterThan(150);
 });
+
+test("an authorized candidate model generates from the identical plan and messages with its own claim", async () => {
+  const ledger = budget();
+  const seen: { model: string; messages: string }[] = [];
+  const transport: StreamTransport = async (m, messages, _signal, onDelta, trace) => {
+    seen.push({ model: m, messages: JSON.stringify(messages) });
+    onDelta(m === model ? response : 'root = Stack([a])\na=Paragraph("e1")');
+    trace.termination = "stop";
+    return { prompt: 10, completion: 5, total: 15 };
+  };
+  const service = new GenerationService(
+    new SemanticService({
+      model: semantic,
+      budget: ledger,
+      transport: async () => ({ text: JSON.stringify(draft), finish: "stop", usage: null }),
+    }),
+    model,
+    transport,
+    ledger,
+    "google/gemini-4-neon-free",
+  );
+  const frames: GenerationFrame[] = [];
+  await service.run(await fixture(), new AbortController().signal, async (f) => {
+    frames.push(f);
+  });
+  const done = frames.at(-1);
+  expect(done?.state).toBe("completed");
+  if (done?.state !== "completed") throw new Error("Expected completion");
+  expect(seen.map((s) => s.model).sort()).toEqual([model, "google/gemini-4-neon-free"].sort());
+  expect(seen[0]?.messages).toBe(seen[1]?.messages);
+  expect(done.benchmark).toMatchObject({
+    model: "google/gemini-4-neon-free",
+    program: 'root = Stack([Paragraph("e1")])',
+    error: null,
+    usage: { total: 15 },
+  });
+  expect(ledger.consumed).toBe(3); // analysis, primary and candidate
+});
+
+test("an invalid or refused candidate never affects the primary result", async () => {
+  for (const outcome of ["invalid", "refused"] as const) {
+    const ledger = budget();
+    const transport: StreamTransport = async (m, _messages, _signal, onDelta, trace) => {
+      if (m !== model && outcome === "refused")
+        throw failure("gateway.promotion_blocked", "Promotion unavailable.");
+      onDelta(m === model ? response : 'root = Stack([Paragraph("e99")])');
+      trace.termination = "stop";
+      return null;
+    };
+    const service = new GenerationService(
+      new SemanticService({
+        model: semantic,
+        budget: ledger,
+        transport: async () => ({ text: JSON.stringify(draft), finish: "stop", usage: null }),
+      }),
+      model,
+      transport,
+      ledger,
+      "google/gemini-4-neon-free",
+    );
+    const frames: GenerationFrame[] = [];
+    await service.run(await fixture(), new AbortController().signal, async (f) => {
+      frames.push(f);
+    });
+    const done = frames.at(-1);
+    expect(done?.state).toBe("completed");
+    if (done?.state !== "completed") throw new Error("Expected completion");
+    expect(done.program).toContain("Heading");
+    expect(done.benchmark?.program).toBeNull();
+    expect(done.benchmark?.error).toBe(
+      outcome === "refused" ? "gateway.promotion_blocked" : "generation.invalid",
+    );
+    // A promotion refusal stops further claims for the benchmark.
+    expect(ledger.stop).toHaveBeenCalledTimes(outcome === "refused" ? 1 : 0);
+  }
+});

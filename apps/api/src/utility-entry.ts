@@ -49,7 +49,12 @@ async function start(
 ): Promise<void> {
   try {
     const config = loadConfig({
-      env: { MORPH_P14_AUTHORIZED: process.env.MORPH_P14_AUTHORIZED },
+      env: {
+        MORPH_P14_AUTHORIZED: process.env.MORPH_P14_AUTHORIZED,
+        MORPH_P14D_AUTHORIZED: process.env.MORPH_P14D_AUTHORIZED,
+        MORPH_P14D_GENERATION_MODEL: process.env.MORPH_P14D_GENERATION_MODEL,
+        MORPH_P14D_CANDIDATE: process.env.MORPH_P14D_CANDIDATE,
+      },
       devEnvFile,
     });
     credential = new GatewayCredential(config.THESYS_API_KEY, gatewayKey);

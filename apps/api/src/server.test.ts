@@ -1,4 +1,7 @@
 import { randomBytes } from "node:crypto";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { apiHealthSchema } from "@morph/contracts";
 import { afterEach, describe, expect, test } from "vitest";
 import { defaultModels, loadConfig } from "./config.js";
@@ -100,4 +103,49 @@ describe("managed local API", () => {
       /MORPH_ANALYSIS_MODEL/,
     );
   });
+});
+
+test("P14D model choice and benchmark candidate are process-scoped, authorized and free only", () => {
+  const dir = mkdtempSync(join(tmpdir(), "morph-p14d-config-"));
+  const devEnvFile = join(dir, ".env.local");
+  writeFileSync(devEnvFile, "MORPH_GENERATION_MODEL=google/gemini-4-hydrogen-free\n");
+  try {
+    const neon = "google/gemini-4-neon-free";
+    const hydrogen = "google/gemini-4-hydrogen-free";
+    const authorized = loadConfig({
+      env: {
+        MORPH_P14D_AUTHORIZED: "yes",
+        MORPH_P14D_GENERATION_MODEL: neon,
+        MORPH_P14D_CANDIDATE: hydrogen,
+      },
+      devEnvFile,
+    });
+    expect(authorized.MORPH_GENERATION_MODEL).toBe(neon);
+    expect(authorized.MORPH_P14D_CANDIDATE).toBe(hydrogen);
+    // Without the process authorization, or in a packaged build, both are ignored.
+    const unauthorized = loadConfig({ env: { MORPH_P14D_CANDIDATE: neon }, devEnvFile });
+    expect(unauthorized.MORPH_P14D_CANDIDATE).toBeUndefined();
+    expect(unauthorized.MORPH_GENERATION_MODEL).toBe(hydrogen);
+    const packaged = loadConfig({
+      env: { MORPH_P14D_AUTHORIZED: "yes", MORPH_P14D_CANDIDATE: neon },
+      gatewayKey: "fixture-key-0000",
+    });
+    expect(packaged.MORPH_P14D_CANDIDATE).toBeUndefined();
+    // A candidate equal to the primary is not a comparison.
+    expect(
+      loadConfig({
+        env: { MORPH_P14D_AUTHORIZED: "yes", MORPH_P14D_CANDIDATE: hydrogen },
+        devEnvFile,
+      }).MORPH_P14D_CANDIDATE,
+    ).toBeUndefined();
+    // Only approved free model identifiers are accepted.
+    expect(() =>
+      loadConfig({
+        env: { MORPH_P14D_AUTHORIZED: "yes", MORPH_P14D_CANDIDATE: "google/gemini-4-pro" },
+        devEnvFile,
+      }),
+    ).toThrow(/Invalid API environment/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

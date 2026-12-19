@@ -247,6 +247,21 @@ const stats = z.strictObject({
   consumed: count.max(12),
   durationMs: z.number().nonnegative(),
 });
+/**
+ * AD-51 benchmark: a candidate generation model run on the same validated plan, messages,
+ * library and media registry as the primary. Its program is validated like any other; a failed
+ * or invalid candidate never affects the primary result.
+ */
+export const benchmarkSchema = z.strictObject({
+  model: generationModelSchema,
+  program: z.string().min(1).max(maxProgram).nullable(),
+  usage: tokenUsageSchema.nullable(),
+  consumed: count.max(12),
+  durationMs: z.number().nonnegative(),
+  diagnostics: z.array(gatewayAttemptSchema).max(1),
+  error: morphErrorPayloadSchema.shape.code.nullable(),
+});
+export type Benchmark = z.infer<typeof benchmarkSchema>;
 export const generationFrameSchema = z.discriminatedUnion("state", [
   z.strictObject({ ...operation, state: z.literal("analyzing") }),
   z.strictObject({ ...operation, state: z.literal("review"), plan: semanticPlanSchema }),
@@ -262,6 +277,7 @@ export const generationFrameSchema = z.discriminatedUnion("state", [
     program: z.string().min(1).max(maxProgram),
     metrics: stats,
     diagnostics,
+    benchmark: benchmarkSchema.optional(),
   }),
   z.strictObject({
     ...operation,
@@ -299,6 +315,7 @@ export const morphEventSchema = z.strictObject({
   intent: semanticPlanSchema.shape.intent.optional(),
   metrics: stats.optional(),
   diagnostics,
+  benchmark: benchmarkSchema.optional(),
   library: z.literal(libraryVersion),
 });
 export type MorphEvent = z.infer<typeof morphEventSchema>;

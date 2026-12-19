@@ -50,16 +50,17 @@ export class Budget {
   #stopped = false;
   constructor(
     private readonly directory: string,
-    private readonly phase: "p8" | "p9" | "p10" | "p12" | "p12v" | "p13" | "p14" = "p8",
+    private readonly phase: "p8" | "p9" | "p10" | "p12" | "p12v" | "p13" | "p14" | "p14d" = "p8",
   ) {}
   get limit() {
-    return { p8: 6, p9: 12, p10: 3, p12: 7, p12v: 3, p13: 3, p14: 8 }[this.phase];
+    return { p8: 6, p9: 12, p10: 3, p12: 7, p12v: 3, p13: 3, p14: 8, p14d: 6 }[this.phase];
   }
   #files() {
     if (this.phase === "p8") mkdirSync(this.directory, { recursive: true, mode: 0o700 });
     const earlier = (name: string, count: number) =>
       exactly(join(this.directory, "..", name), count);
-    // AD-50 freezes 29 prior claims, leaving eight spendable slots and one reserve.
+    // AD-50 froze 29 prior claims for P14. AD-51 freezes 36 (P14 used 7 of 8) and allows six
+    // P14D claims under a ceiling of 43, leaving the 43rd attempt as the protected reserve.
     const history = [
       ["p8", 3],
       ["p9", 11],
@@ -67,7 +68,8 @@ export class Budget {
       ["p12", 7],
       ["p12v", 3],
       ["p13", 2],
-      ["p14", 0],
+      ["p14", 7],
+      ["p14d", 0],
     ] as const;
     const index = history.findIndex(([phase]) => phase === this.phase);
     if (
