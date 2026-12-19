@@ -220,6 +220,29 @@ export class SnapshotDatabase {
     }
     return { source, hits, limited: false };
   }
+  /**
+   * Main-region headings and source images in document order, for section structure and the
+   * media registry (P14D). Bounded to 56 headings and 24 images, within the 80-hit result limit.
+   */
+  structure(source: SnapshotInfo): SearchResult {
+    const rows = this.db
+      .prepare(
+        "SELECT data FROM evidence WHERE unit='block' AND kind IN ('heading','image') ORDER BY position LIMIT 512",
+      )
+      .all();
+    const hits: SearchResult["hits"] = [];
+    let headings = 0,
+      images = 0;
+    for (const row of rows) {
+      const evidence = evidenceSchema.parse(JSON.parse(String(row.data)));
+      if (evidence.region !== "main") continue;
+      if (evidence.kind === "heading" && evidence.text.trim() && headings < 56) headings++;
+      else if (evidence.kind === "image" && evidence.media && images < 24) images++;
+      else continue;
+      hits.push({ ...evidence, lexical: 0, headingMatches: 0 });
+    }
+    return { source, hits, limited: false };
+  }
   search(source: SnapshotInfo, objective: string): SearchResult {
     const terms = [
       ...new Set(

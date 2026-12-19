@@ -5,7 +5,13 @@ import {
   contextPackSchema,
   contextRequestSchema,
   type Inspection,
+  localCost,
   MorphError,
+  maxPackRecords,
+  modelCost,
+  modelRecordCost,
+  objectiveRequirements,
+  packLimits,
   type SearchHit,
   type SearchResult,
   type SnapshotKey,
@@ -14,9 +20,6 @@ import {
 } from "@morph/contracts";
 
 const digest = (data: unknown) => createHash("sha256").update(JSON.stringify(data)).digest("hex");
-// One token per UTF-8 byte of the complete serialized pack. Deliberately conservative
-// for byte-level tokenizers, including punctuation, escaped strings and metadata.
-const cost = (data: unknown) => Buffer.byteLength(JSON.stringify(data));
 const stale = () =>
   new MorphError({
     code: "capture.stale",
@@ -114,11 +117,48 @@ function limitations(pack: ContextPack) {
   if (units.size > 1) flags.add("mixed-units");
   return [...flags];
 }
-function packResults(request: ContextRequest, search: SearchResult[]): ContextPack {
+/** What one source contributes beyond the objective search (P14D). */
+export interface SourceExtras {
+  /** One search per objective requirement, in requirement order. */
+  requirements: SearchResult[];
+  /** Leading main-region content units, in document order. */
+  lead: SearchHit[];
+  /** Main-region headings and image evidence, in document order. */
+  structure: SearchHit[];
+}
+// Reference sections carry citations and links, not explanation.
+const BOILERPLATE =
+  /^(?:see also|notes?|references?|citations?|sources?|bibliography|further reading|external links|footnotes)$/i;
+/** Top-level section titles: the shallowest heading level below the page title. */
+function sectionsOf(structure: readonly SearchHit[]) {
+  const headings = structure.filter((h) => h.kind === "heading" && h.headings.length > 0);
+  const depth = Math.min(...headings.map((h) => h.headings.length));
+  return headings
+    .filter((h) => h.headings.length === depth && !BOILERPLATE.test(h.text.trim()))
+    .map((h) => h.text.trim().slice(0, 80))
+    .slice(0, 16);
+}
+const leaf = (hit: SearchHit) => JSON.stringify(hit.headings);
+type Candidate = {
+  index: number;
+  hit: SearchHit;
+  score: number;
+  requirements: Set<number>;
+  lead: number | null;
+  media: boolean;
+  record?: ContextPack["records"][number];
+  bytes: number;
+};
+function packResults(
+  request: ContextRequest,
+  search: SearchResult[],
+  extras: SourceExtras[] = [],
+): ContextPack {
   const single = search.length === 1;
   const scopeFingerprint = digest(request.sources);
+  const requirements = objectiveRequirements(request.objective);
   const pack: ContextPack = {
-    schemaVersion: 1,
+    schemaVersion: 2,
     mode: single ? "single" : "multi",
     scopeFingerprint,
     requestId: digest([scopeFingerprint, request.objective]),
@@ -126,9 +166,11 @@ function packResults(request: ContextRequest, search: SearchResult[]): ContextPa
     trust: "untrusted-web-content",
     sources: search.map((s) => s.source),
     records: [],
-    excluded: search.map(({ source, hits, limited }) => ({
+    requirements: requirements.map((r) => ({ ...r, matched: 0 })),
+    sections: search.map((_, i) => sectionsOf(extras[i]?.structure ?? [])),
+    excluded: search.map(({ source, limited }) => ({
       tabId: source.key.tabId,
-      notRetrieved: source.units - hits.length,
+      notRetrieved: source.units,
       duplicates: 0,
       budget: 0,
       searchLimited: limited,
@@ -136,46 +178,97 @@ function packResults(request: ContextRequest, search: SearchResult[]): ContextPa
     limitations: [],
     truncated: search.some((s) => s.limited),
     estimatedTokens: 0,
-    budget: single ? 12000 : 24000,
+    localBytes: 0,
+    budget: single ? packLimits.single : packLimits.multi,
   };
-  const ranked = search
-    .flatMap(({ hits }, index) => hits.map((hit) => ({ index, hit, score: relevance(hit) })))
-    .sort((a, b) => b.score - a.score || a.index - b.index || a.hit.order - b.hit.order);
-  const seen = new Set<string>();
+  // Merge every retrieval per source by evidence id, keeping the strongest lexical match.
+  const bySource = search.map(() => new Map<string, Candidate>());
+  const add = (index: number, hit: SearchHit, how: { requirement?: number; lead?: number }) => {
+    const map = bySource[index];
+    if (!map) throw stale();
+    const id = hit.reference.evidenceId;
+    const known = map.get(id);
+    const candidate: Candidate = known ?? {
+      index,
+      hit,
+      score: relevance(hit),
+      requirements: new Set(),
+      lead: null,
+      media: hit.kind === "image" && !!hit.media && hit.region === "main" && !hit.instructionLike,
+      bytes: 0,
+    };
+    if (known && hit.lexical > known.hit.lexical) {
+      candidate.hit = {
+        ...hit,
+        headingMatches: Math.max(hit.headingMatches, known.hit.headingMatches),
+      };
+      candidate.score = relevance(candidate.hit);
+    }
+    if (how.requirement !== undefined && hit.lexical > 0)
+      candidate.requirements.add(how.requirement);
+    if (how.lead !== undefined) candidate.lead = Math.min(candidate.lead ?? how.lead, how.lead);
+    map.set(id, candidate);
+  };
+  search.forEach((s, index) => {
+    // A single-part objective is its own requirement.
+    for (const hit of s.hits) add(index, hit, requirements.length === 1 ? { requirement: 0 } : {});
+    const extra = extras[index];
+    extra?.requirements.forEach((r, n) => {
+      if (r.limited) pack.truncated = true;
+      for (const hit of r.hits) add(index, hit, { requirement: n });
+    });
+    extra?.lead.forEach((hit, order) => {
+      add(index, hit, { lead: order });
+    });
+    for (const hit of extra?.structure ?? []) if (hit.kind === "image") add(index, hit, {});
+  });
+  // Deduplicate equal content within a source and container headers whose rows are present.
   const hosts = new Set(
-    ranked
-      .filter(({ hit }) => hit.reference.unit !== "block")
-      .map(({ index, hit }) => `${index}/${hit.reference.blockId}`),
+    bySource.flatMap((map, index) =>
+      [...map.values()]
+        .filter(({ hit }) => hit.reference.unit !== "block")
+        .map(({ hit }) => `${index}/${hit.reference.blockId}`),
+    ),
   );
-  const candidates = ranked.flatMap(({ index, hit: found, score }, i) => {
+  const seen = new Set<string>();
+  const pools = bySource.map((map, index) => {
     const exclusion = pack.excluded[index];
     if (!exclusion) throw stale();
-    if (container(found) && hosts.has(`${index}/${found.reference.evidenceId}`)) {
-      exclusion.duplicates++;
-      return [];
+    exclusion.notRetrieved = Math.max(0, (search[index]?.source.units ?? 0) - map.size);
+    const kept: Candidate[] = [];
+    const ranked = [...map.values()].sort((a, b) => b.score - a.score || a.hit.order - b.hit.order);
+    for (const c of ranked) {
+      if (container(c.hit) && hosts.has(`${index}/${c.hit.reference.evidenceId}`)) {
+        exclusion.duplicates++;
+        continue;
+      }
+      const hit = compact(c.hit);
+      const key = JSON.stringify([
+        index,
+        hit.kind,
+        hit.headings,
+        hit.text,
+        hit.fields,
+        hit.reference.target,
+        hit.reference.unit === "block" ? null : hit.reference.logicalId,
+      ]);
+      if (seen.has(key)) {
+        exclusion.duplicates++;
+        continue;
+      }
+      seen.add(key);
+      c.hit = hit;
+      exclusion.budget++;
+      kept.push(c);
     }
-    const hit = compact(found);
-    // Keep equal text from different sources and distinct structured entities.
-    const key = JSON.stringify([
-      index,
-      hit.kind,
-      hit.headings,
-      hit.text,
-      hit.fields,
-      hit.reference.target,
-      hit.reference.unit === "block" ? null : hit.reference.logicalId,
-    ]);
-    if (seen.has(key)) {
-      exclusion.duplicates++;
-      return [];
-    }
-    seen.add(key);
-    const record = { ...hit, score, rank: i + 1 };
-    exclusion.budget++;
-    return [{ record, index, bytes: cost(record) + 1, exclusion }];
+    kept.forEach((c, i) => {
+      c.record = { ...c.hit, score: c.score, rank: i + 1 };
+      c.bytes = modelRecordCost(c.record) + 1;
+    });
+    return kept;
   });
-  // Reserve enough for every possible limitation, estimatedTokens digits and commas.
-  let remaining = pack.budget - cost(pack) - 256;
+  // Reserve room for collection summaries, limitations and estimate digits.
+  let remaining = pack.budget - modelCost(pack) - 640;
   if (remaining < 0)
     throw new MorphError({
       code: "context.capacity",
@@ -186,29 +279,100 @@ function packResults(request: ContextRequest, search: SearchResult[]): ContextPa
     });
   const share = Math.floor(remaining / search.length);
   const spent = search.map(() => 0);
-  const selected = new Set<number>();
-  // First pass protects each source's equal share. Redistribute unused space in rank order.
-  for (const fair of [true, false]) {
-    for (const { index, record, bytes, exclusion } of candidates) {
-      const used = spent[index] ?? 0;
-      if (selected.has(record.rank) || bytes > remaining || (fair && used + bytes > share))
-        continue;
-      selected.add(record.rank);
-      spent[index] = used + bytes;
-      remaining -= bytes;
-      exclusion.budget--;
-      pack.records.push(record);
+  const chosen = new Set<Candidate>();
+  const perSection = new Map<string, number>();
+  const take = (c: Candidate, limit: number, sectionCap = Infinity) => {
+    const used = spent[c.index] ?? 0;
+    const section = `${c.index}/${leaf(c.hit)}`;
+    if (
+      chosen.has(c) ||
+      // Citation, link and further-reading sections explain nothing.
+      c.hit.headings.some((h) => BOILERPLATE.test(h.trim())) ||
+      c.bytes > remaining ||
+      used + c.bytes > limit ||
+      pack.records.length >= maxPackRecords ||
+      (!c.media && (perSection.get(section) ?? 0) >= sectionCap)
+    )
+      return false;
+    chosen.add(c);
+    if (!c.media) perSection.set(section, (perSection.get(section) ?? 0) + 1);
+    spent[c.index] = used + c.bytes;
+    remaining -= c.bytes;
+    const exclusion = pack.excluded[c.index];
+    if (exclusion) exclusion.budget--;
+    if (c.record) pack.records.push(c.record);
+    return true;
+  };
+  pools.forEach((pool, index) => {
+    // 1. The introduction: the first leading explanatory units, at most 30% of the share.
+    const lead = pool
+      .filter((c) => c.lead !== null && c.hit.kind !== "heading")
+      .sort((a, b) => (a.lead ?? 0) - (b.lead ?? 0))
+      .slice(0, 2);
+    for (const c of lead) take(c, Math.floor(share * 0.3));
+    // 2. Source media with captions, preferring sections the objective reaches, at most 15%.
+    const reached = new Set(
+      pool.filter((c) => c.requirements.size || c.hit.lexical > 0).map((c) => leaf(c.hit)),
+    );
+    const media = pool
+      .filter((c) => c.media)
+      .sort(
+        (a, b) =>
+          Number(reached.has(leaf(b.hit))) - Number(reached.has(leaf(a.hit))) ||
+          Number(b.hit.lexical > 0) - Number(a.hit.lexical > 0) ||
+          a.hit.order - b.hit.order,
+      )
+      .slice(0, single ? 6 : 3);
+    const mediaLimit = (spent[index] ?? 0) + Math.floor(share * 0.15);
+    for (const c of media) take(c, mediaLimit);
+    // 3. Every requirement in turn, two units per section, sharing 80% of what is left.
+    if (requirements.length) {
+      const lists = requirements.map((_, n) =>
+        pool.filter((c) => c.requirements.has(n) && !c.media),
+      );
+      const limit = (spent[index] ?? 0) + Math.floor((share - (spent[index] ?? 0)) * 0.8);
+      const cursor = requirements.map(() => 0);
+      for (let progress = true; progress; ) {
+        progress = false;
+        lists.forEach((list, n) => {
+          for (let at = cursor[n] ?? 0; at < list.length; ) {
+            const c = list[at++];
+            cursor[n] = at;
+            if (c && take(c, limit, 2)) {
+              progress = true;
+              break;
+            }
+          }
+        });
+      }
     }
-  }
+    // 4. Breadth: the best unit of each section not yet represented, then up to three per
+    // section by overall rank.
+    for (const c of pool) take(c, share, 1);
+    for (const c of pool) take(c, share, 3);
+  });
+  // Redistribute unused space across sources in rank order.
+  pools
+    .flat()
+    .sort((a, b) => b.score - a.score || a.index - b.index || a.hit.order - b.hit.order)
+    .forEach((c) => {
+      take(c, Number.POSITIVE_INFINITY, 4);
+    });
   const order = new Map(request.sources.map((s, i) => [s.tabId, i]));
   pack.records.sort(
     (a, b) =>
       (order.get(a.reference.tabId) ?? 0) - (order.get(b.reference.tabId) ?? 0) ||
       a.order - b.order,
   );
+  pack.requirements = requirements.map((r, n) => ({
+    ...r,
+    matched: [...chosen].filter((c) => c.requirements.has(n)).length,
+  }));
   pack.truncated ||= pack.excluded.some((e) => e.budget > 0);
   pack.limitations = limitations(pack);
-  while (pack.estimatedTokens !== cost(pack)) pack.estimatedTokens = cost(pack);
+  if (pack.requirements.some((r) => !r.matched)) pack.limitations.push("requirement-unmatched");
+  while (pack.estimatedTokens !== modelCost(pack)) pack.estimatedTokens = modelCost(pack);
+  while (pack.localBytes !== localCost(pack)) pack.localBytes = localCost(pack);
   return contextPackSchema.parse(pack);
 }
 
@@ -239,28 +403,45 @@ export async function assembleContext(
   retrieve: (key: SnapshotKey, objective: string) => Promise<SearchResult>,
   current: (key: SnapshotKey) => boolean,
   outline?: (key: SnapshotKey, limit: number) => Promise<SearchResult>,
+  structure?: (key: SnapshotKey) => Promise<SearchResult>,
 ): Promise<Inspection> {
   const request = contextRequestSchema.parse(input);
   const check = () => {
     if (!request.sources.every(current)) throw stale();
   };
-  check();
-  const start = performance.now();
-  const search: SearchResult[] = [];
-  for (const key of request.sources) {
-    check();
-    let result = searchResultSchema.parse(await retrieve(key, request.objective));
-    if (outline && request.sources.length > 1) result = await backfill(key, result, outline);
+  const verify = (key: SnapshotKey, result: SearchResult) => {
     if (
       !sameSnapshot(key, result.source.key) ||
       result.hits.some((h) => !sameSnapshot(h.reference, key) || h.reference.presence === "removed")
     )
       throw stale();
-    search.push(result);
+    return result;
+  };
+  check();
+  const start = performance.now();
+  const search: SearchResult[] = [];
+  const extras: SourceExtras[] = [];
+  const requirements = objectiveRequirements(request.objective);
+  for (const key of request.sources) {
+    check();
+    let result = searchResultSchema.parse(await retrieve(key, request.objective));
+    if (outline && request.sources.length > 1) result = await backfill(key, result, outline);
+    search.push(verify(key, result));
+    // Requirement searches use content words only, so function words cannot dominate ranking.
+    const parts: SearchResult[] = [];
+    if (requirements.length > 1)
+      for (const r of requirements) {
+        check();
+        parts.push(verify(key, searchResultSchema.parse(await retrieve(key, r.terms.join(" ")))));
+      }
+    const lead = outline ? verify(key, searchResultSchema.parse(await outline(key, 6))).hits : [];
+    const shape = structure ? verify(key, searchResultSchema.parse(await structure(key))).hits : [];
+    if (lead.some((h) => h.lexical !== 0) || shape.some((h) => h.lexical !== 0)) throw stale();
+    extras.push({ requirements: parts, lead, structure: shape });
   }
   check();
   const fetched = performance.now();
-  const pack = packResults(request, search);
+  const pack = packResults(request, search, extras);
   check();
   return { pack, search, searchMs: fetched - start, assemblyMs: performance.now() - fetched };
 }

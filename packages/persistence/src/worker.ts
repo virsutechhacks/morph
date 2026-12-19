@@ -202,6 +202,8 @@ function execute(request: DatabaseRequest): DatabaseReply {
         return { op: "collection", value: store.collection(info, request.host) };
       case "outline":
         return { op: "outline", value: store.outline(info, request.limit) };
+      case "structure":
+        return { op: "structure", value: store.structure(info) };
       case "resolve": {
         const evidence = store.resolve(request.reference);
         if (!evidence) return { op: "resolve", value: { status: "unavailable" } };

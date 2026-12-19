@@ -4,6 +4,7 @@ import {
   type ApiEnvironment,
   analysisFrameSchema,
   analysisInputSchema,
+  packRequestLimits,
   repairCheckSchema,
 } from "@morph/contracts";
 import type { FastifyInstance } from "fastify";
@@ -31,7 +32,7 @@ export function registerAnalysis(app: FastifyInstance, config: ApiEnvironment, d
     approve();
     return reply.code(204).send();
   });
-  app.post("/v1/analysis", { bodyLimit: 26000 }, async (request, reply) => {
+  app.post("/v1/analysis", { bodyLimit: packRequestLimits.analysis }, async (request, reply) => {
     const parsed = analysisInputSchema.safeParse(request.body);
     if (!parsed.success) return reply.code(400).send();
     const input = parsed.data;

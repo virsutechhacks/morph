@@ -361,3 +361,52 @@ test("collections and outlines read bounded members of one pinned snapshot in do
     db.request({ op: "collection", key: { ...a.key, snapshotId: crypto.randomUUID() }, host }),
   ).rejects.toThrow();
 });
+
+test("structure returns main headings and image evidence with media metadata, never unsafe sources", async () => {
+  const db = client();
+  const image = (src: string, region = "main", caption = "Leaf cross-section") => ({
+    kind: "image",
+    region,
+    anchor: null,
+    src,
+    alt: null,
+    caption,
+    width: 320,
+    height: 200,
+    naturalWidth: 640,
+    naturalHeight: 400,
+    href: "https://example.org/files/leaf",
+    credit: "Photo: Example",
+  });
+  const a = fixture("orchid blooms", 1, sessionId, "tab_abcdef", [
+    { kind: "heading", region: "main", anchor: null, level: 2, text: "Anatomy", links: [] },
+    image("https://upload.example.org/leaf.png"),
+    image("https://upload.example.org/ad.png", "complementary", "Sponsored"),
+    image("http://insecure.example.org/plain.png", "main", "Insecure"),
+  ]);
+  await db.request(a);
+  const structure = await db.request({ op: "structure", key: a.key });
+  expect(structure.hits.map((h) => h.kind)).toEqual(["heading", "heading", "image"]);
+  const leaf = structure.hits.find((h) => h.kind === "image");
+  expect(leaf?.media).toEqual({
+    src: "https://upload.example.org/leaf.png",
+    width: 320,
+    height: 200,
+    naturalWidth: 640,
+    naturalHeight: 400,
+    alt: null,
+    caption: "Leaf cross-section",
+    href: "https://example.org/files/leaf",
+    credit: "Photo: Example",
+  });
+  expect(leaf?.headings).toEqual(["Flowers", "Anatomy"]);
+  expect(structure.hits.every((h) => h.lexical === 0 && h.region === "main")).toBe(true);
+  // Media survives exact resolution, so citations of an image stay verifiable.
+  const resolved = await db.request({ op: "resolve", reference: leaf?.reference as never });
+  expect(resolved.status === "resolved" && resolved.evidence.media?.src).toBe(
+    "https://upload.example.org/leaf.png",
+  );
+  await expect(
+    db.request({ op: "structure", key: { ...a.key, snapshotId: crypto.randomUUID() } }),
+  ).rejects.toThrow();
+});

@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { analysisFrameSchema } from "@morph/contracts";
+import { analysisFrameSchema, packRequestLimits } from "@morph/contracts";
 import { afterEach, expect, test, vi } from "vitest";
 import { draft, fixture } from "../../../packages/ai-orchestrator/test/fixture.js";
 import { loadConfig } from "./config.js";
@@ -43,8 +43,14 @@ test("session auth, packaged denial, strict input and pre-parse body limit", asy
       .statusCode,
   ).toBe(400);
   expect(
-    (await app.inject({ method: "POST", url, headers, payload: { content: "a".repeat(26000) } }))
-      .statusCode,
+    (
+      await app.inject({
+        method: "POST",
+        url,
+        headers,
+        payload: { content: "a".repeat(packRequestLimits.analysis) },
+      })
+    ).statusCode,
   ).toBe(413);
   expect(
     (await setup("packaged").inject({ method: "POST", url, headers, payload })).statusCode,

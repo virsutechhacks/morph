@@ -99,6 +99,10 @@ export class LocalContext {
         this.#db.request({ op: "outline", key, limit }).catch(() => {
           throw unavailable();
         }),
+      (key) =>
+        this.#db.request({ op: "structure", key }).catch(() => {
+          throw unavailable();
+        }),
     );
   }
   /** Members of one container in a valid pinned snapshot. Main checks each before delivery. */

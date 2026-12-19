@@ -68,7 +68,21 @@ export function* projectEvidence(graph: PageGraphBody, key: SnapshotKey): Genera
           isInstructionLike(table?.rowLabel ?? ""),
       };
     };
-    yield project(block, block, blockText(block), []);
+    const evidence = project(block, block, blockText(block), []);
+    // Image evidence keeps its verified https source and metadata for the media registry.
+    if (block.kind === "image" && block.src?.startsWith("https://"))
+      evidence.media = {
+        src: block.src,
+        width: block.width,
+        height: block.height,
+        naturalWidth: block.naturalWidth ?? 0,
+        naturalHeight: block.naturalHeight ?? 0,
+        alt: block.alt,
+        caption: block.caption,
+        href: block.href ?? null,
+        credit: block.credit ?? null,
+      };
+    yield evidence;
     if (block.kind === "table") {
       for (const row of block.rows) {
         const fields = row.cells.map((c) => {

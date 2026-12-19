@@ -11,6 +11,7 @@ import {
   type GenerationFrame,
   generationInputSchema,
   MorphError,
+  packRequestLimits,
   workspaceInputSchema,
 } from "@morph/contracts";
 import type { FastifyInstance } from "fastify";
@@ -146,7 +147,7 @@ export function registerGeneration(
   route(
     app,
     "/v1/morph",
-    14500,
+    packRequestLimits.morph,
     generationInputSchema,
     service(config, budget, credential, rejections),
   );
@@ -163,7 +164,7 @@ export function registerWorkspace(
   route(
     app,
     "/v1/workspace",
-    27500,
+    packRequestLimits.workspace,
     workspaceInputSchema,
     service(config, budget, credential, rejections),
   );

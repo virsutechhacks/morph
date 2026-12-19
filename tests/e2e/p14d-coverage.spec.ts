@@ -130,6 +130,8 @@ for (const [name, url, objective] of targets)
         bytesPerRecord: pack.records.map((r) => JSON.stringify(r).length),
         textBytesPerRecord: pack.records.map((r) => r.text.length),
         images: pack.records.filter((r) => r.kind === "image").length,
+        requirements: pack.requirements?.map((r) => [r.text, r.matched]),
+        limitations: pack.limitations,
       },
     };
     report.push(entry);

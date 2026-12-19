@@ -1,4 +1,4 @@
-import type { SearchResult, SnapshotKey } from "@morph/contracts";
+import { modelCost, type SearchResult, type SnapshotKey } from "@morph/contracts";
 import { expect, test } from "vitest";
 import * as engine from "./index.js";
 
@@ -113,13 +113,16 @@ const run = (...items: SearchResult[]) =>
     async (key) => items.find((i) => i.source.key.tabId === key.tabId) as SearchResult,
     () => true,
   );
-test("serializes all provenance inside the single-tab budget and preserves rank and document order", async () => {
+test("counts model-visible bytes inside the single-tab budget and preserves rank and document order", async () => {
   expect(engine.assembleContext).toBeDefined();
   const a = source("tab_aaaaaa", 60, 400);
   const { pack } = await run(a);
   expect(pack).toEqual((await run(a)).pack);
   expect(pack.budget).toBe(12000);
-  expect(pack.estimatedTokens).toBe(Buffer.byteLength(JSON.stringify(pack)));
+  expect(pack.schemaVersion).toBe(2);
+  expect(pack.estimatedTokens).toBe(modelCost(pack));
+  expect(pack.localBytes).toBe(Buffer.byteLength(JSON.stringify(pack)));
+  expect(pack.localBytes).toBeGreaterThan(pack.estimatedTokens);
   expect(pack.estimatedTokens).toBeLessThanOrEqual(12000);
   expect(pack.truncated).toBe(true);
   expect(pack.records.length).toBeGreaterThan(1);
@@ -304,11 +307,16 @@ test("a workspace source without matches keeps leading content and an honest no-
   const a = source("tab_aaaaaa", 20, 50),
     b = source("tab_bbbbbb", 6, 50);
   const matches = { ...b, hits: [] };
-  const lead = { ...b, hits: b.hits.map((h) => ({ ...h, lexical: 0, headingMatches: 0 })) };
+  const leads = new Map(
+    [a, b].map((x) => [
+      x.source.key.tabId,
+      { ...x, hits: x.hits.map((h) => ({ ...h, lexical: 0, headingMatches: 0 })) },
+    ]),
+  );
   const outline = async (key: SearchResult["source"]["key"], limit: number) => {
-    expect(key).toEqual(b.source.key);
-    expect(limit).toBe(12);
-    return lead;
+    expect([6, 12]).toContain(limit);
+    const found = leads.get(key.tabId) as SearchResult;
+    return { ...found, hits: found.hits.slice(0, limit) };
   };
   const { pack } = await engine.assembleContext(
     request(a, b),
@@ -321,14 +329,18 @@ test("a workspace source without matches keeps leading content and an honest no-
   expect(fromB.every((r) => r.lexical === 0)).toBe(true);
   expect(pack.limitations).toContain("no-match");
   expect(pack.estimatedTokens).toBeLessThanOrEqual(24000);
-  // Single-tab packs never backfill.
+  // A single tab without matches keeps its introduction and reports the gap honestly.
   const single = await engine.assembleContext(
     request(b),
     async () => matches,
     () => true,
     outline,
   );
-  expect(single.pack.records).toEqual([]);
+  expect(single.pack.records.length).toBeGreaterThan(0);
+  expect(single.pack.records.every((r) => r.lexical === 0)).toBe(true);
+  expect(single.pack.limitations).toEqual(
+    expect.arrayContaining(["no-match", "requirement-unmatched"]),
+  );
   // An outline from a different snapshot fails closed.
   await expect(
     engine.assembleContext(
@@ -338,4 +350,132 @@ test("a workspace source without matches keeps leading content and an honest no-
       async () => a,
     ),
   ).rejects.toThrow(/changed/);
+});
+
+// An article: an introduction, many near-identical paragraphs in one section that match the
+// subject, one paragraph per requirement in other sections, and captioned images.
+function article() {
+  const base = source("tab_article", 40, 10);
+  const sections = ["Overview", "Stages", "Location", "Importance"];
+  const hits = base.hits.map((h, order) => {
+    const section = order < 2 ? [] : order < 30 ? ["Overview"] : [sections[1 + (order % 3)] ?? ""];
+    const text =
+      order < 2
+        ? `Introduction ${order}: what the subject is.`
+        : order < 30
+          ? `subject subject subject repeated detail ${order} ${"x".repeat(600)}`
+          : section[0] === "Stages"
+            ? `The stages of the subject are two ${order}.`
+            : section[0] === "Location"
+              ? `It happens in the cell organelle ${order}.`
+              : `It matters for life on earth ${order}.`;
+    return { ...h, text, headings: section };
+  });
+  const image = (order: number, section: string) => ({
+    ...(hits[0] as (typeof hits)[number]),
+    reference: {
+      ...(hits[0] as (typeof hits)[number]).reference,
+      evidenceId: `ev_${String(900 + order).padStart(16, "0")}`,
+      blockId: `ev_${String(900 + order).padStart(16, "0")}`,
+      logicalId: `lg_${String(900 + order).padStart(16, "0")}`,
+    },
+    kind: "image" as const,
+    order: 100 + order,
+    text: `Diagram ${order}`,
+    headings: [section],
+    lexical: 0,
+    media: {
+      src: `https://upload.example.org/${order}.png`,
+      width: 300,
+      height: 200,
+      naturalWidth: 600,
+      naturalHeight: 400,
+      alt: null,
+      caption: `Diagram ${order}`,
+      href: null,
+      credit: null,
+    },
+  });
+  const all = { ...base, hits };
+  const retrieve = async (_: SnapshotKey, query: string) => {
+    const terms = query.toLowerCase().split(/\s+/);
+    const found = hits
+      .filter((h) => terms.some((t) => t.length > 2 && h.text.toLowerCase().includes(t)))
+      .map((h) => ({ ...h, lexical: h.text.split("subject").length * 10 }));
+    return { ...all, hits: found };
+  };
+  const outline = async (_: SnapshotKey, limit: number) => ({
+    ...all,
+    hits: hits.slice(0, limit).map((h) => ({ ...h, lexical: 0 })),
+  });
+  const structure = async () => ({
+    ...all,
+    hits: [image(1, "Stages"), image(2, "Location"), image(3, "Unrelated")],
+  });
+  return { all, retrieve, outline, structure };
+}
+
+test("seeks evidence for every objective requirement, the introduction and source media", async () => {
+  const { all, retrieve, outline, structure } = article();
+  const { pack } = await engine.assembleContext(
+    {
+      objective:
+        "Learn how the subject works: its stages, where it happens in the cell, and why it matters for life on Earth.",
+      sources: [all.source.key],
+    },
+    retrieve,
+    () => true,
+    outline,
+    structure,
+  );
+  expect(pack.requirements?.map((r) => r.text)).toEqual([
+    "Learn how the subject works",
+    "its stages",
+    "where it happens in the cell",
+    "why it matters for life on Earth",
+  ]);
+  expect(pack.requirements?.every((r) => r.matched > 0)).toBe(true);
+  expect(pack.limitations).not.toContain("requirement-unmatched");
+  const texts = pack.records.map((r) => r.text);
+  expect(texts.some((t) => t.startsWith("Introduction 0"))).toBe(true);
+  expect(texts.some((t) => t.includes("stages"))).toBe(true);
+  expect(texts.some((t) => t.includes("cell"))).toBe(true);
+  expect(texts.some((t) => t.includes("earth"))).toBe(true);
+  expect(pack.records.filter((r) => r.kind === "image").length).toBeGreaterThanOrEqual(2);
+  // Repeated paragraphs from one section cannot consume the budget.
+  expect(pack.records.filter((r) => r.headings[0] === "Overview").length).toBeLessThanOrEqual(4);
+  expect(pack.estimatedTokens).toBe(modelCost(pack));
+  expect(pack.estimatedTokens).toBeLessThanOrEqual(12000);
+  // Document order is restored.
+  const orders = pack.records.map((r) => r.order);
+  expect(orders).toEqual([...orders].sort((x, y) => x - y));
+});
+
+test("reports a requirement the evidence cannot support", async () => {
+  const { all, retrieve, outline, structure } = article();
+  const { pack } = await engine.assembleContext(
+    { objective: "its stages, and its price history", sources: [all.source.key] },
+    retrieve,
+    () => true,
+    outline,
+    structure,
+  );
+  expect(pack.requirements?.find((r) => r.text === "its price history")?.matched).toBe(0);
+  expect(pack.limitations).toContain("requirement-unmatched");
+});
+
+test("the model never sees media addresses or durable references", async () => {
+  const { all, retrieve, outline, structure } = article();
+  const { pack } = await engine.assembleContext(
+    { objective: "its stages", sources: [all.source.key] },
+    retrieve,
+    () => true,
+    outline,
+    structure,
+  );
+  const { modelView } = await import("@morph/contracts");
+  const view = JSON.stringify(modelView(pack));
+  expect(view).not.toContain("upload.example.org");
+  expect(view).not.toContain("ev_");
+  expect(view).not.toContain(all.source.key.snapshotId);
 });

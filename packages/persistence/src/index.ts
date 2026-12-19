@@ -94,7 +94,11 @@ export class DatabaseClient {
       }
       this.#timer = setTimeout(() => void this.restart(), 10000);
       // A dispatched mutation may commit. Its caller must receive the real outcome.
-      if (!["search", "resolve", "status", "collection", "outline"].includes(job.request.op))
+      if (
+        !["search", "resolve", "status", "collection", "outline", "structure"].includes(
+          job.request.op,
+        )
+      )
         job.cleanup();
       this.#worker.postMessage(job.request);
     } catch {
