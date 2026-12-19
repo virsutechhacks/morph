@@ -33,6 +33,14 @@ Main sends a checked pack to authenticated `POST /v1/analysis` (26,000-byte body
 
 The model selects only bounded enums and local evidence aliases. A group role associates relevant values, and relationship suggestions link distinct grouped aliases. No free-form model claims, commands or generated code enter the plan. Only the application supplies source metadata, objective, scope fingerprint, exclusions, truncation and durable bindings. A field binding requires resolving the exact stored record before reading its field at the specified index. Preserve displayed text and qualifiers. Never look up a replacement by URL.
 
+## P9 generation and actions (AD-45)
+
+`packages/contracts/src/generation.ts` owns the strict v1 contracts. Trusted `morph:command` accepts view, start, cancel, open and load. All include tab ID, page instance and navigation epoch. Start adds a new generation UUID, an objective and literal consent. Open and load require a completed generation, its capture revision and a fresh event UUID. Preload requires user activation for start, open and load. Main checks the active source, view, live pin and replay set. Open accepts only a scoped alias and source or target choice. The browser resolves and validates the stored HTTPS address. Load delegates to the existing bounded loader. Local query, expansion, selection and inspection require no privileged instruction.
+
+Authenticated loopback `POST /v1/morph` accepts one nonempty P7 pack under a 13,500-byte request limit. SSE frames bind the generation, snapshot key, request ID, scope fingerprint, library version and increasing sequence. Analysis precedes review. Review and the optional single repair wait up to ten seconds for matching `POST /v1/morph/approve` from main. Validated previews may follow review. Desktop requires a terminal result and clean stream end before enabling actions. Invalid order, mismatched identity, disconnect, cancellation or timeout ends delivery.
+
+`morph:progress` carries tab, page instance, navigation epoch, generation, revision, sequence, library and state. The initial capture uses revision zero. Main supplies the pack and intent at review and canonical program updates thereafter. A program is limited to 16,384 UTF-16 code units, 64 assignments, six expansion levels and 128 visited nodes. A record alias starts at e1 and field offsets start at zero. No expression evaluation, arbitrary tools, model URLs or free-form factual strings are supported. Health exposes only model identifiers, credential availability and a generation pause indicator alongside existing service metadata.
+
 ## Invariants
 
 - Preload APIs are narrowly scoped and typed, with sender validation and Zod payload validation. No generic IPC bridge (AD-10).
