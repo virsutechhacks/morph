@@ -308,3 +308,95 @@ test("bounded incremental scroll smoke on real public dynamic pages", async () =
     expect(ghOutcome.graph.timings.totalMs).toBeLessThanOrEqual(500);
   }
 });
+
+test("packs four explicitly captured public sources and measures main-thread responsiveness", async () => {
+  const pins: import("@morph/contracts").SnapshotKey[] = [];
+  const cases = [
+    ["https://en.wikipedia.org/wiki/Web_browser", /Web browser/, "browser web"],
+    ["https://github.com/electron/electron", /electron/i, "electron desktop"],
+    ["https://news.ycombinator.com/", /Hacker News/, "points comments"],
+    [
+      "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/table",
+      /table/i,
+      "HTML table",
+    ],
+  ] as const;
+  const measure = async (sources: typeof pins, objective: string, writeMs?: number) => {
+    const result = await page.evaluate((req) => window.morph?.context.inspect(req), {
+      sources,
+      objective,
+    });
+    if (!result?.ok) throw new Error(result?.error.code ?? "Missing context result");
+    const { pack, search, searchMs, assemblyMs } = result.value;
+    expect(pack.records.length).toBeGreaterThan(0);
+    expect(pack.estimatedTokens).toBe(Buffer.byteLength(JSON.stringify(pack)));
+    expect(pack.estimatedTokens).toBeLessThanOrEqual(sources.length === 1 ? 12000 : 24000);
+    expect(new Set(pack.records.map((r) => r.reference.snapshotId))).toEqual(
+      new Set(sources.map((s) => s.snapshotId)),
+    );
+    console.log(
+      "context",
+      JSON.stringify({
+        objective,
+        writeMs,
+        searchMs,
+        assemblyMs,
+        hits: search.map((s) => s.hits.length),
+        selected: sources.map(
+          (s) => pack.records.filter((r) => r.reference.snapshotId === s.snapshotId).length,
+        ),
+        top: pack.records.find((r) => r.rank === 1)?.kind,
+        estimate: pack.estimatedTokens,
+        truncated: pack.truncated,
+      }),
+    );
+  };
+  for (const [url, title, objective] of cases) {
+    const opened = await page.evaluate(
+      (input) => window.morph?.browser.execute({ type: "tab.create", input }),
+      url,
+    );
+    if (!opened?.ok) throw new Error("Cannot open public page");
+    await expect
+      .poll(async () => (await activeTab())?.title ?? "", { timeout: 30000 })
+      .toMatch(title);
+    await expect.poll(async () => (await activeTab())?.lifecycle, { timeout: 30000 }).toBe("ready");
+    await page.waitForTimeout(1500);
+    await app.evaluate(() => {
+      const state = { last: performance.now(), max: 0, ticks: 0 };
+      const timer = setInterval(() => {
+        const now = performance.now();
+        state.max = Math.max(state.max, now - state.last);
+        state.last = now;
+        state.ticks++;
+      }, 5);
+      Object.assign(globalThis, {
+        finishContextTiming: () => {
+          clearInterval(timer);
+          return {
+            ticks: state.ticks,
+            maxGapMs: Math.max(state.max, performance.now() - state.last),
+          };
+        },
+      });
+    });
+    const graph = await captureCurrent();
+    const status = await page.evaluate(() => window.morph?.context.status());
+    if (!status?.ok) throw new Error("Database unavailable");
+    const pin = status.value.snapshots.find((s) => s.key.captureId === graph.captureId)?.key;
+    if (!pin) throw new Error("Missing current public snapshot");
+    pins.push(pin);
+    await measure([pin], objective, status.value.writeMs);
+    const timing = await app.evaluate(() => {
+      const scope = globalThis as typeof globalThis & {
+        finishContextTiming?: () => { ticks: number; maxGapMs: number };
+      };
+      const result = scope.finishContextTiming?.();
+      delete scope.finishContextTiming;
+      return result;
+    });
+    console.log("main", JSON.stringify(timing));
+    expect(timing?.ticks).toBeGreaterThan(0);
+  }
+  await measure(pins, "browser electron comments HTML table");
+});
