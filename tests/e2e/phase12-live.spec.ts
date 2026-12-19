@@ -178,7 +178,7 @@ test("P12 live single-tab acceptance", async () => {
     await expect(surface).toHaveAttribute("data-state", "idle");
     const startClaims = claims();
     await surface.getByRole("textbox", { name: "Objective", exact: true }).fill(chosen.objective);
-    await surface.getByRole("checkbox").check();
+    await surface.getByRole("checkbox", { name: /Send this objective/ }).check();
     const finish = await measureMorph(page, tab.id);
     const local = await page.evaluateHandle((id) => {
       const seen: { stages: string[]; collections?: LocalCollection[] } = { stages: [] };
@@ -258,7 +258,10 @@ test("P12 live single-tab acceptance", async () => {
     expect(await inView<number>(app, "performance.timeOrigin")).toBe(originalTime);
     await mode_("Morph");
     await expect(surface).toHaveAttribute("data-state", "completed");
-    // Asking again for the same objective on the same document reuses the result.
+    // Asking again for the same objective on the same document reuses the result. Consent is
+    // per request, so it is given again first.
+    await expect(surface.getByRole("button", { name: "Refresh" })).toBeDisabled();
+    await surface.getByRole("checkbox", { name: /Send this objective/ }).check();
     await surface.getByRole("button", { name: "Refresh" }).click();
     await expect(surface.locator(".mv-status")).toContainText("No request was sent", {
       timeout: 15000,

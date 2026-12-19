@@ -1,7 +1,10 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import type { LocalCollection, MorphEvent } from "@morph/contracts";
 import { expect, test } from "@playwright/test";
-import { clickMenu, launch } from "./helpers";
+import { startFixtureServer } from "../fixtures/server";
+import { clickMenu, launch, snapshot } from "./helpers";
+import { exerciseQueries, measureMorph } from "./morph-measure";
 
 // Offline Phase 12 checks (AD-47). No Gateway request is possible: development dispatch is
 // paused without MORPH_P12_AUTHORIZED, and Chromium traffic is confined to loopback.
@@ -111,5 +114,98 @@ test("Auto Morph is off by default and turns on only after the informed acknowle
     ).toBe(false);
   } finally {
     await app.close();
+  }
+});
+
+test("a collection renders every captured member locally, counts what was sent and inspects members", async () => {
+  const fx = await startFixtureServer();
+  const { app, page } = await launch(undefined, { MORPH_CAPTURE_ALLOW_LOOPBACK: "1" });
+  try {
+    const url = `${fx.origin}/capture/records`;
+    await page.getByTestId("new-tab-input").fill(url);
+    await page.getByTestId("new-tab-input").press("Enter");
+    await expect
+      .poll(async () => (await snapshot(page)).tabs.find((t) => t.url === url)?.lifecycle)
+      .toBe("ready");
+    const tab = (await snapshot(page)).tabs.find((t) => t.url === url);
+    if (!tab) throw new Error("Missing tab");
+    const pack = await page.evaluate(
+      async (req) => {
+        await window.morph?.capture.page(req);
+        const status = await window.morph?.context.status();
+        const key = status?.ok && status.value.snapshots[0]?.key;
+        if (!key) throw new Error("Missing capture");
+        const data = await window.morph?.context.inspect({ objective: "stories", sources: [key] });
+        if (!data?.ok) throw new Error("Missing context");
+        return data.value.pack;
+      },
+      { tabId: tab.id, pageInstanceId: tab.pageInstanceId },
+    );
+    const anchor = pack.records.find((r) => r.reference.unit !== "block");
+    if (!anchor) throw new Error("Missing record container");
+    const members = pack.records
+      .filter((r) => r.reference.blockId === anchor.reference.blockId)
+      .map(({ lexical, headingMatches, rank, score, ...evidence }) => evidence);
+    // One member stays local only: the count line separates it from what was sent.
+    const sent = { ...pack, records: pack.records.filter((r) => r !== pack.records.at(-1)) };
+    const collection: LocalCollection = {
+      alias: "c1",
+      key: pack.sources[0]?.key as LocalCollection["key"],
+      host: anchor.reference.blockId,
+      records: members as LocalCollection["records"],
+      limited: false,
+    };
+    await page.getByRole("button", { name: "Morph", exact: true }).click();
+    const surface = page.getByTestId("morph-view");
+    const finish = await measureMorph(page, tab.id);
+    const base = {
+      tabId: tab.id,
+      pageInstanceId: tab.pageInstanceId,
+      navigationEpoch: tab.navigationEpoch,
+      generationId: crypto.randomUUID(),
+      captureRevision: pack.sources[0]?.key.captureRevision ?? 1,
+      library: "morph-v2" as const,
+      message: "",
+    };
+    const send = (frame: MorphEvent) =>
+      app.evaluate(
+        ({ BrowserWindow }, data) =>
+          BrowserWindow.getAllWindows()[0]?.webContents.send("morph:progress", data),
+        frame,
+      );
+    await send({ ...base, sequence: 1, state: "capturing" });
+    await send({
+      ...base,
+      sequence: 2,
+      state: "generating",
+      pack: sent,
+      collections: [collection],
+    });
+    await send({
+      ...base,
+      sequence: 3,
+      state: "completed",
+      program: 'root = Stack([Grid([Search(),RecordFilter(),RecordSort()]),RecordList(["c1"])])',
+    });
+    const rows = surface.locator(".mu-RecordList .mu-cite");
+    await expect(rows).toHaveCount(members.length);
+    const lastSent = pack.records.at(-1)?.reference.blockId === anchor.reference.blockId;
+    await expect(surface.locator(".mu-count")).toHaveText(
+      `${members.length} captured records · ${members.length - (lastSent ? 1 : 0)} sent to the model`,
+    );
+    await rows.first().click();
+    await expect(surface.getByLabel("Source inspection").locator("article small")).toContainText(
+      "#1 ·",
+    );
+    const report = await finish();
+    expect(report.sourceMatches).toBe(true);
+    expect(report.citations).toBe(members.length);
+    await surface.getByLabel("Close sources").click();
+    const checks = await exerciseQueries(surface, report.linked);
+    expect(checks.rows).toBe(members.length);
+    expect(Object.values(checks)).not.toContain(false);
+  } finally {
+    await app.close();
+    await fx.close();
   }
 });

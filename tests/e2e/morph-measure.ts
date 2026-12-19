@@ -1,4 +1,4 @@
-import type { ContextPack, MorphEvent } from "@morph/contracts";
+import type { ContextPack, LocalCollection, MorphEvent } from "@morph/contracts";
 import type { Locator, Page } from "@playwright/test";
 
 // Keep all page text inside the test renderer. Return only counts, timings and model usage.
@@ -9,6 +9,7 @@ export async function measureMorph(page: Page, tabId: string) {
     let completed: number | null = null;
     let generationId = "";
     let pack: ContextPack | undefined;
+    let collections: LocalCollection[] = [];
     let metrics: MorphEvent["metrics"];
     let diagnostics: MorphEvent["diagnostics"];
     let terminalMs: number | null = null;
@@ -37,6 +38,7 @@ export async function measureMorph(page: Page, tabId: string) {
       if (["completed", "failed", "cancelled", "stale"].includes(state))
         terminalMs = performance.now() - start;
       if (event.pack) pack = event.pack;
+      if (event.collections) collections = event.collections;
       if (event.state === "streaming") previews++;
       if (event.state !== "completed" || !event.program) return;
       completed = performance.now() - start;
@@ -60,25 +62,37 @@ export async function measureMorph(page: Page, tabId: string) {
       observe();
       stop?.();
       observer.disconnect();
-      const citation = document
-        .querySelector(".mv:not([hidden]) .mu-cite")
-        ?.getAttribute("aria-label");
-      const alias = citation?.match(/^Inspect source e(\d+)(?:\.(\d+))?$/);
-      const record = pack?.records[Number(alias?.[1]) - 1];
-      const expected =
-        alias?.[2] === undefined ? record?.text : record?.fields[Number(alias[2])]?.text;
+      // Resolve a citation as the renderer does: eN and eN.M from the pack, cN:M from the
+      // renderer-held collection members.
+      const resolve = (label: string | null | undefined) => {
+        const member = label?.match(/^Inspect source (c\d+):(\d+)$/);
+        if (member) {
+          const record = collections.find((c) => c.alias === member[1])?.records[
+            Number(member[2]) - 1
+          ];
+          return record ? { text: record.text, target: record.reference.target } : null;
+        }
+        const id = label?.match(/^Inspect source e(\d+)(?:\.(\d+))?$/);
+        const record = pack?.records[Number(id?.[1]) - 1];
+        if (!id || !record) return null;
+        const field = id[2] === undefined ? null : record.fields[Number(id[2])];
+        return field === null
+          ? { text: record.text, target: record.reference.target }
+          : { text: field?.text, target: field?.url ?? null };
+      };
+      const expected = resolve(
+        document.querySelector(".mv:not([hidden]) .mu-cite")?.getAttribute("aria-label"),
+      )?.text;
       const inspected = document.querySelector(".mv:not([hidden]) aside article p")?.textContent;
       const citations = Array.from(document.querySelectorAll(".mv:not([hidden]) .mu .mu-cite"));
       const linked: string[] = [];
       let exactValues = 0;
       for (const cite of citations) {
         const label = cite.getAttribute("aria-label");
-        const id = label?.match(/^Inspect source e(\d+)(?:\.(\d+))?$/);
-        const item = pack?.records[Number(id?.[1]) - 1];
-        if (!label || !id || !item) continue;
-        const field = id[2] === undefined ? null : item.fields[Number(id[2])];
-        if (field === null ? item.reference.target : field?.url) linked.push(label);
-        const value = field === null ? item.text : field?.text;
+        const item = resolve(label);
+        if (!label || !item) continue;
+        if (item.target) linked.push(label);
+        const value = item.text;
         const node = cite.closest("tr") ?? cite.parentElement;
         if (value && node?.textContent?.includes(value)) exactValues++;
       }
