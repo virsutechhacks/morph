@@ -14,7 +14,8 @@ import { failure } from "./failure.js";
 import type { Transport } from "./gateway.js";
 import { ground } from "./planning.js";
 import { project } from "./projection.js";
-import { outputLimit, prompt } from "./prompt.js";
+import { outputLimit, prompt, promptVersion } from "./prompt.js";
+import { explain, type PlanningRejection, planningContext } from "./rejection.js";
 import { type Budget, metrics } from "./usage.js";
 import { parseOutput } from "./validation.js";
 
@@ -23,6 +24,8 @@ interface Options {
   transport: Transport;
   budget: Pick<Budget, "claim" | "consumed" | "stop"> & { limit?: number };
   timeoutMs?: number;
+  /** AD-48: receives rejected planning responses on authorized public benchmarks only. */
+  rejections?: (record: PlanningRejection) => void;
 }
 export const stopCodes = new Set([
   "gateway.authentication_failed",
@@ -123,6 +126,25 @@ export class SemanticService {
             trace.termination = "parser";
           }
           if (error.code === "analysis.invalid_evidence") data.evidence = "invalid";
+          if (this.options.rejections && repairable.has(error.code))
+            try {
+              const context = planningContext(input, view);
+              this.options.rejections({
+                at: new Date().toISOString(),
+                model,
+                promptVersion,
+                attempt: data.attempts,
+                repairOf: repair ?? null,
+                code: error.code,
+                finish: answer.finish,
+                characters: answer.text.length,
+                text: answer.text.slice(0, 32768),
+                context,
+                reasons: explain(answer.text, context),
+              });
+            } catch {
+              // Diagnostics never change the outcome of a request.
+            }
           if (repair || !repairable.has(error.code)) throw error;
           repair = error.code;
           if (data.consumed >= (budget.limit ?? 6)) throw error;

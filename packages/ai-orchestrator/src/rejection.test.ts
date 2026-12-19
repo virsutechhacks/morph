@@ -1,0 +1,72 @@
+import { expect, test } from "vitest";
+import { explain, groundingIssues, type PlanningContext } from "./rejection.js";
+
+const context: PlanningContext = {
+  sources: 2,
+  aliases: { e1: 1, "e1.0": 1, e2: 1, e3: 2, "e3.1": 2 },
+  collections: [],
+};
+const plan = (patch: Record<string, unknown> = {}) =>
+  JSON.stringify({
+    pageKind: "article",
+    presentation: "comparison",
+    groups: [{ role: "shared", evidence: ["e1", "e3"] }],
+    interactions: [],
+    relationships: [],
+    uncertainty: [],
+    unsupported: [],
+    ...patch,
+  });
+
+test("a grounded plan has no reasons", () => {
+  expect(explain(plan(), context)).toEqual([]);
+});
+
+test("code fences and invalid JSON are named", () => {
+  const reasons = explain(`\`\`\`json\n${plan()}\n\`\`\``, context);
+  expect(reasons.map((r) => r.kind)).toEqual(["markdown-fence", "json"]);
+});
+
+test("schema violations carry the path, code and offending value", () => {
+  const reasons = explain(
+    plan({ presentation: "table", groups: [{ role: "topic", evidence: ["c1"] }], note: "x" }),
+    context,
+  );
+  expect(reasons.map((r) => [r.kind, r.path])).toEqual(
+    expect.arrayContaining([
+      ["schema", "presentation"],
+      ["schema", "groups.0.evidence.0"],
+      ["schema", "(root)"],
+    ]),
+  );
+  expect(reasons.find((r) => r.path === "groups.0.evidence.0")?.detail).toContain('"c1"');
+});
+
+test("evidence, relationship and role problems are each reported", () => {
+  const reasons = groundingIssues(
+    {
+      pageKind: "article",
+      presentation: "comparison",
+      groups: [
+        { role: "shared", evidence: ["e1", "e2"] },
+        { role: "distinct", evidence: ["e1", "e3"] },
+        { role: "topic", evidence: ["e9"] },
+      ],
+      interactions: [],
+      relationships: [
+        { intent: "compare", left: "e1", right: "e1" },
+        { intent: "compare", left: "e1", right: "e3.1" },
+      ],
+      uncertainty: [],
+      unsupported: [],
+    },
+    context,
+  );
+  expect(reasons.map((r) => [r.kind, r.path])).toEqual([
+    ["relationship-self", "relationships.0"],
+    ["relationship-ungrouped", "relationships.1.right"],
+    ["role-span", "groups.0"],
+    ["role-span", "groups.1"],
+    ["unknown-alias", "groups.2.evidence.0"],
+  ]);
+});

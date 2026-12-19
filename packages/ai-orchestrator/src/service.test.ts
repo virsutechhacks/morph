@@ -168,3 +168,41 @@ test("real SDK serializes ordinary Chat Completions only to Gateway and parses r
   });
   expect(network).toHaveBeenCalledTimes(1);
 });
+test("a rejected plan reaches the diagnostic hook with its exact text and precise reasons only", async () => {
+  const rejected = JSON.stringify({ ...draft, groups: [{ role: "topic", evidence: ["e99"] }] });
+  const transport = vi.fn(async () => good).mockResolvedValueOnce({ ...good, text: rejected });
+  const records: unknown[] = [];
+  const service = new SemanticService({
+    transport,
+    model,
+    budget: new Budget(directory()),
+    rejections: (record) => records.push(record),
+  });
+  const input = await fixture();
+  expect(await run(service, input)).toMatchObject({ state: "completed" });
+  expect(records).toEqual([
+    expect.objectContaining({
+      attempt: 1,
+      repairOf: null,
+      code: "analysis.invalid_evidence",
+      text: rejected,
+      reasons: [
+        { kind: "unknown-alias", path: "groups.0.evidence.0", detail: "e99 is not a supplied id" },
+      ],
+    }),
+  ]);
+  // Identifiers only: no evidence text or objective is retained beside the response.
+  const retained = JSON.stringify((records[0] as { context: unknown }).context);
+  expect(retained).not.toContain(input.pack.objective);
+  for (const record of input.pack.records) expect(retained).not.toContain(record.text);
+  // A hook that throws never changes the outcome.
+  const failing = new SemanticService({
+    transport: vi.fn(async () => good).mockResolvedValueOnce({ ...good, text: "{" }),
+    model,
+    budget: new Budget(directory()),
+    rejections: () => {
+      throw new Error("disk full");
+    },
+  });
+  expect(await run(failing, await fixture())).toMatchObject({ state: "completed" });
+});
