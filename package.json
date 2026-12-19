@@ -31,6 +31,7 @@
     "test": "pnpm --filter @morph/persistence run build && pnpm --filter @morph/ai-orchestrator run build && vitest run",
     "test:e2e": "playwright test",
     "test:smoke": "MORPH_PUBLIC_SMOKE=1 playwright test tests/e2e/public-smoke.spec.ts",
+    "test:compat": "MORPH_PUBLIC_COMPAT=1 playwright test tests/e2e/compatibility.spec.ts",
     "typecheck": "tsc -b packages/contracts packages/design-system packages/browser-core packages/capture-engine packages/page-graph packages/context-engine packages/persistence packages/ai-orchestrator packages/openui-library packages/openui-runtime packages/action-engine apps/api apps/desktop && pnpm --filter @morph/browser-ui run typecheck && pnpm run typecheck:e2e",
     "typecheck:e2e": "tsc -p tests"
   },
