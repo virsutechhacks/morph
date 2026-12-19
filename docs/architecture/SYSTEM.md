@@ -206,12 +206,18 @@ Pins are rechecked on every frame. A navigated, closed or changed source makes t
 
 ### Reliability, compatibility and packaging (P13, AD-49)
 
-- **Comparison.** Rows align deterministically. Equal labels make *equivalent* rows. A validated plan `compare` pair makes a *related* row only when a shared distinctive term corroborates it. Everything else stays separate. The model proposes pairs but never decides alignment.
+- **Comparison.** Rows align deterministically. Equal labels make _equivalent_ rows. A validated plan `compare` pair makes a _related_ row only when a shared distinctive term corroborates it. Everything else stays separate. The model proposes pairs but never decides alignment.
 - **Packaged benchmarks.** An operator-provided ledger directory gives packaged builds the same restart-safe accounting as development. Health reports which mode applies.
 - **Packaging.** Development credentials, ledgers, diagnostics and package sources are excluded from the asar, and a packaged test checks this.
 - **Verification.** Real-site compatibility, performance and visual-audit suites are opt-in Electron tests. See the [Phase 13 report](../engineering/P13_REPORT.md).
 
 The broader planned SQLite model includes tabs, page_snapshots, content_blocks, source_references, datasets, workspaces, workspace_sources, generations, generation_state, preferences, content_search (FTS5), plus schema migration history. The P7 subset and its concrete schema are documented above. Browser cookies/history owned by Chromium; no separate credential store or replicated auth tokens. Local persistence uses a serialized repository/worker boundary for thread safety; migration tests and user clear/delete path. Tab closure cancels live work; saved workspaces can retain explicit snapshots. Privacy and retention settings visible to user. No raw sensitive telemetry.
+
+### Generated presentation and distribution (P14, AD-50)
+
+The backend composes `morph-design-v1` with the existing OpenUI Cloud library specification using the supported preamble, additional rules and examples. Source count, collection availability and repair state determine the guidance. The model selects registered components. The renderer resolves their values from pinned evidence and handles local controls. P13 comparison alignment, permission checks, typed actions and native view isolation continue unchanged.
+
+One outer JSON fence is accepted at the planning boundary. All validation follows normalization. Development and packaged benchmarks now share the P14 ledger under the [P14 contracts](../contracts/BOUNDARIES.md). The desktop package ships compiled application code, a static UI and the native arm64 binding. Inspect the actual package and an independent extraction with `apps/desktop/scripts/verify-package.mjs`. See the [verification report](../engineering/P14_REPORT.md).
 
 ## Repository plan (future, not created by this pack)
 

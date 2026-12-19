@@ -98,7 +98,7 @@ Development dispatch requires `MORPH_P10_AUTHORIZED=yes` and a provisioned `apps
 
 ## P13 comparison, accounting and repair (AD-49)
 
-- **Comparison input.** Workspace rendering passes the validated plan's `compare` relationships to `ComparisonTable` as `pairs`. A pair yields a *related* row only when it links cited points from different sources that share a distinctive term touching a label. Otherwise the points stay separate as unmatched or ambiguous. Equivalent rows still require the same normalized label. No value is invented, and every value keeps its citation.
+- **Comparison input.** Workspace rendering passes the validated plan's `compare` relationships to `ComparisonTable` as `pairs`. A pair yields a _related_ row only when it links cited points from different sources that share a distinctive term touching a label. Otherwise the points stay separate as unmatched or ambiguous. Equivalent rows still require the same normalized label. No value is invented, and every value keeps its citation.
 - **Dispatch.** Development dispatch requires `MORPH_P13_AUTHORIZED=yes` and a provisioned `apps/api/.p13-budget/` that allows three claims. That ledger requires the P8, P9, P10, P12 and P12V ledgers to hold exactly 1–3, 1–11, 1–3, 1–7 and 1–3. A missing or unreadable ledger refuses dispatch as `gateway.budget_exhausted`.
 - **Packaged accounting.** In packaged builds only, `MORPH_BENCHMARK_LEDGER` names an absolute, real (non-symlink) directory that contains `.p13-budget/`.
   - Main passes it in the API bootstrap as `benchmarkLedger`.
@@ -106,3 +106,10 @@ Development dispatch requires `MORPH_P10_AUTHORIZED=yes` and a provisioned `apps
   - `/v1/health` reports `accounting: "ledger" | "session"`.
 - **Repair feedback.** A planning repair prompt names the rules the rejected attempt broke. Each is a fixed sentence built only from the reason kind, the JSON path and the Zod code, with at most six. It never includes model output, page text or offending values.
 - **Packaging.** The packaged app excludes `.env*`, `.p*-budget`, `.planning-diagnostics` and the sources, scripts, tests and TypeScript configuration of every `@morph` package.
+
+## P14 presentation, planning and verification (AD-50)
+
+- One complete outer JSON code fence may be removed from a plan. Strict JSON, schema, capability, AD-48 interactions and evidence checks follow. Extra prose, multiple wrappers and trailing content remain invalid. Generated programs still require the official parser, registered schemas and MORPH validation before rendering.
+- The backend supplies the versioned composition policy. Examples contain synthetic aliases only. Text, headings, fields, citations and comparison labels resolve from the pinned capture. Presentation never rewrites the stored evidence or changes an action destination.
+- P14 supersedes the P13 dispatch settings above. Development requires the process flag `MORPH_P14_AUTHORIZED=yes`. The packaged benchmark uses the same operator path checks and health contract with `.p14-budget/`. Both routes share eight exclusive claims and require all 29 earlier claims, including P13 markers 1–2. A protected 38th attempt is outside this allowance. The ordinary packaged session allowance is unchanged.
+- Runtime output, static UI assets and the arm64 SQLite binding are checked in the packaged ASAR, extra resources and unpacked tree. Only the isolated benchmark profile may use a user-supplied credential for packaged acceptance. No key or local evidence travels with the build.

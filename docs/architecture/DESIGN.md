@@ -182,3 +182,15 @@ Implemented (browser batch): before an overlay detaches the view, the shell asks
 - `apps/browser-ui`: shell UI.
 - `packages/openui-library`: generated-UI components, kept separate from browser chrome. Generated components still consume the design tokens.
 - Icons are Lucide only. No proprietary or copied assets.
+
+## 10. Phase 14 presentation (AD-50)
+
+Use the existing locally bundled Inter and Geist Mono, neutral tokens, native menus and clear focus rings. Keep page controls aligned with the address bar. Give active tabs and selected modes distinct surfaces. Keep the new-tab search field dominant and group settings by purpose. Native views still move immediately. Motion belongs to the surrounding interface, yields to reduced motion and never gates an operation.
+
+- Size the generated layout against its available canvas, including sidebar and inspector space. Stack ordinary reading sections and collections at narrow widths. Above 760 px of usable space allow independent items to share a row. A comparison may preserve adjacent source columns inside its own scroll area.
+- Keep prose near 68 characters per line. If a Heading binds more than 110 characters, use a short heading from the same record or its pinned source title and put the original text in a keyboard-accessible disclosure. Without either, render the excerpt at body size.
+- Lead with the record title. Keep explicit markup labels and supported units. Use neutral fallbacks for ambiguous fields. In compact lists expose generic fallback labels on hover and to assistive technology. Keep detached separators out of whole-record layouts. Exact evidence remains in the source inspector.
+- Keep search, filter, sort and reset together. Show local coverage separately from model samples. Give structured tables separate columns, numeric alignment and row citations. Mark related comparisons explicitly and group other points by source. Identify chart subjects, units and values without depending on color. Place a citation with its claim.
+- Show only observed stages, with cancellation, concise recovery and separate technical detail. No percentage estimates. Preserve browsing and keyboard access throughout.
+
+See the [verification gallery and limitations](../engineering/P14_REPORT.md).

@@ -203,6 +203,10 @@ The owner accepts Phase 13 engineering with live verification outstanding. Appro
 
 The owner confirmed replacement key configuration for development and packaged use. Verify offline first, then promotional availability and restart-safe accounting before live verification on Hacker News, Wikipedia and an Electron/Tauri workspace. Preserve all 29 claims through P13. Share at most eight more across all stages, failures and repairs, leaving one protected under 38. Stop on billing, authentication or quota refusal. No paid route, BYOK or implicit retries.
 
+### AD-50 verification outcome
+
+All three live transformations completed, including the packaged two-source comparison. Seven of eight new claims were used, including one Wikipedia planning repair. Combined usage is 36/38. Leave the unused claim and protected reserve intact. The [Phase 14 report](../engineering/P14_REPORT.md) separates live screenshots from offline presentation refinements. No subsequent phase or publication is authorized.
+
 ## Change control
 
 A proposal requires an ID, problem/evidence, options, selected outcome, owner/orchestrator approval, impacted contracts and migration/test plan. Record the approved decision before implementing. Agents cannot approve their own proposal. Schedules do not amend this document. Implementation is authorized only by recorded decisions (currently AD-50 for Phase 14). Phase 0 decision register: docs/decisions/OPEN_ITEMS.md. Candidate versions and the pending experiments: docs/decisions/COMPATIBILITY.md (candidates, not locked).
