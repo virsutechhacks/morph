@@ -113,3 +113,59 @@ test("authenticated SSE requires a matching one-time repair confirmation", async
   expect(states).toEqual(["analyzing", "validating", "analyzing", "validating", "completed"]);
   expect(calls).toBe(2);
 });
+
+test("desktop through Fastify and SDK rechecks evidence for repair, completion and cache hits", async () => {
+  const { analysisClient } = await import("../../desktop/src/analysis-client.js");
+  const { AnalysisCoordinator } = await import("../../desktop/src/analysis.js");
+  const local = globalThis.fetch;
+  const provider = vi
+    .fn(async () =>
+      Response.json({
+        choices: [{ finish_reason: "stop", message: { content: JSON.stringify(draft) } }],
+      }),
+    )
+    .mockResolvedValueOnce(
+      Response.json({ choices: [{ finish_reason: "stop", message: { content: "{}" } }] }),
+    );
+  vi.stubGlobal("fetch", (target: string, init: RequestInit) =>
+    String(target).startsWith("http://127.0.0.1:") ? local(target, init) : provider(),
+  );
+  const app = setup("ready");
+  const base = await app.listen({ host: "127.0.0.1", port: 0 });
+  const { pack, generationId } = await fixture("Orchid flowers", 2);
+  const eligible = vi.fn(async () => true),
+    resolve = vi.fn(async () => true);
+  const coordinator = new AnalysisCoordinator({
+    analyze: analysisClient(Number(new URL(base).port), sessionToken),
+    inspect: async () => ({ pack }),
+    eligible,
+    current: () => true,
+    resolve,
+    progress: () => {},
+  });
+  const request = {
+    generationId,
+    requestId: pack.requestId,
+    consent: true as const,
+    context: { objective: pack.objective, sources: pack.sources.map((s) => s.key) },
+  };
+  const result = await coordinator.start(request);
+  expect(result).toMatchObject({
+    state: "completed",
+    metrics: { attempts: 2, cache: "miss", evidence: "verified" },
+  });
+  expect(eligible).toHaveBeenCalledTimes(6);
+  expect(resolve).toHaveBeenCalledWith(pack.records[0]?.reference);
+  const second = await coordinator.start({ ...request, generationId: crypto.randomUUID() });
+  expect(second).toMatchObject({
+    state: "completed",
+    metrics: { attempts: 0, cache: "hit", consumed: 2 },
+  });
+  expect(eligible).toHaveBeenCalledTimes(10);
+  expect(resolve).toHaveBeenCalledTimes(2);
+  expect(provider).toHaveBeenCalledTimes(2);
+  console.info({
+    simulatedRepairMs: result.metrics?.durationMs,
+    cacheHitMs: second.metrics?.durationMs,
+  });
+});

@@ -73,3 +73,40 @@ test("loopback fixtures, credential-like text and private objectives never reach
   const { pack } = await fixture("flowers", 1, "password: secret");
   expect(() => project(pack)).toThrow();
 });
+
+test("field references preserve qualifications and resolve only nonempty captured values", async () => {
+  const input = await fixture();
+  const record = input.pack.records[0];
+  if (!record) throw new Error("Missing record");
+  const field = {
+    label: "Mass",
+    labelSource: "markup" as const,
+    text: "~4 kg",
+    url: "https://example.org/link",
+    value: {
+      type: "number" as const,
+      number: 4,
+      numberMax: null,
+      unit: "kg",
+      currency: null,
+      date: null,
+      flag: null,
+      qualifier: "approximate" as const,
+    },
+  };
+  record.fields = [field, { ...field, text: null, value: null }];
+  record.kind = "table";
+  record.reference.unit = "table-row";
+  while (input.pack.estimatedTokens !== size(input.pack))
+    input.pack.estimatedTokens = size(input.pack);
+  const projection = project(input.pack);
+  expect(projection.content).toContain("approximate");
+  expect(projection.content).not.toContain("example.org/link");
+  expect(
+    ground(input, projection, { ...draft, groups: [{ role: "metric", evidence: ["e1.0"] }] })
+      .bindings,
+  ).toEqual([{ alias: "e1.0", field: 0, reference: record.reference }]);
+  expect(() =>
+    ground(input, projection, { ...draft, groups: [{ role: "metric", evidence: ["e1.1"] }] }),
+  ).toThrow();
+});
