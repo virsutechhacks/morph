@@ -1,8 +1,22 @@
 # P8 handoff — Gateway semantic analysis, 2026-12-19
 
-**P8 under AD-44 is implemented and deterministically verified. Live verification and architect acceptance are pending.** P7 was accepted at `73f3ef4`. The existing branch `phase-7-context` started clean at that commit. `git merge-base --is-ancestor 73f3ef4 HEAD` passed. No merges, remote changes, pushes or history rewrites. Last test commit `be150f4`, architecture record `e245b13`, then this handoff and registry as the only pending changes before their commit. The P7 record remains at `git show 73f3ef4:docs/handoffs/CURRENT.md`.
+**The owner accepted deterministic P8 and authorized the public Gateway benchmark under AD-44. Live verification is pending account confirmation.** Work resumed on clean `phase-7-context` at `1c72afc`. The benchmark harness is `0471fa1`. This documentation commit updates the handoff, registry and open items. No merges, pushes or history changes. The previous record is available with `git show 1c72afc:docs/handoffs/CURRENT.md`.
 
-**Live Gateway usage is 0 of 6 P8 requests and 0 of 12 combined.** At least six remain reserved for P9. No live authorization was given. The approved `apps/api/.env.local` was absent and no account-specific free access could be verified. No development budget directory was created. Only the public documentation and catalog were consulted. Neither model has live validity, grounding, latency, usage or structured-output results. The verification gate in VERIFICATION.md remains open. **Next authorized action is none.** P9, generation, production Morph, Auto Morph, workspace synthesis, Monid and website actions remain outside this task.
+**Usage is 0/6 P8 and 0/12 combined.** No inference, repairs, paid routes or fallbacks. No budget directory was created. The [Gateway catalog](https://www.openui.com/cloud/gateway/models) lists `google/gemini-3.6-flash-free`, but the operator has yet to confirm free access for this account without BYOK. Neither model has live plan validity, grounding, latency or provider token measurements. The next authorized action is the P8 benchmark once the account and per-request processing conditions are met. P9 remains unauthorized.
+
+## Credential and public-page checks
+
+The backend file was renamed locally from `apps/api/.env` to `apps/api/.env.local` with owner-only permissions. Development loads only the latter. The separate `apps/.env.local` was untouched. The compiled backend loader and Electron health check both detected the credential and the primary model. No credential was displayed or committed. Both dispatch flags remain unset.
+
+- `git check-ignore -v apps/api/.env.local apps/api/.p8-budget/1` matched the environment and budget rules. `git ls-files -- apps/api/.env.local apps/api/.env apps/api/.p8-budget` returned no entries.
+- `pnpm exec biome check --write tests/e2e/phase8-live.spec.ts`, `pnpm run typecheck:e2e`, `pnpm run lint`, `git diff --check` and `git diff --staged --check` passed.
+- `MORPH_P8_BENCHMARK=preflight pnpm exec playwright test tests/e2e/phase8-live.spec.ts` passed in an isolated Electron profile. All 14 indexed records matched the captured references, text and typed fields. All three captures reported complete coverage at revision 1. All three bounded packs were truncated. The estimates below count serialized evidence bytes and exclude prompt overhead.
+
+| Public page              | Matched records | Evidence estimate |
+| ------------------------ | --------------: | ----------------: |
+| Wikipedia Web browser    |             6/6 |             3,416 |
+| GitHub electron/electron |             6/6 |             2,698 |
+| Hacker News front page   |             2/2 |             2,648 |
 
 ## Implementation record
 
@@ -13,7 +27,7 @@
 
 ## Pending benchmark conditions
 
-Only after separate authorization, the owner configures the approved backend file using `apps/api/.env.example`. The development gate checks a local credential, explicit P8 authorization and an operator confirmation matching the exact account-available free model. The confirmation is manual and must be current. It does not query an account API. Never use another env location or disclose key values. Use the development graph inspector to capture eligible public pages, select snapshots, enter a public objective and build context. Review the scope and training notice before consenting and choosing Analyze selection. Confirm the citations against the actual source records. Record redacted measurements only. Every repair and failed dispatch consumes a slot. Preserve the Git-ignored empty attempt and stop markers across restarts. Do not reset or run from independent checkouts against the same allowance.
+Before dispatch, confirm the exact free model for this account and review each public source, objective and training disclosure under AD-18. Only with those conditions satisfied, use the backend authorization and verified-model flags in `apps/api/.env.example` for the duration of the run. `MORPH_P8_BENCHMARK=consent-live pnpm exec playwright test tests/e2e/phase8-live.spec.ts` submits consent for each of the three named public cases through the existing desktop bridge. The harness rechecks the selected evidence, verifies plan bindings and reports redacted metrics. Keyword counts alone cannot establish relevance. Every repair and failed dispatch consumes a slot. Stop on quota, promotion or billing refusal. Preserve all ignored budget markers across restarts.
 
 ## Deterministic measurements
 
@@ -26,7 +40,7 @@ These are synthetic fixtures through P7 assembly, with one estimated token per s
 
 Both packs were truncated. The original packs remained unchanged. Same-URL snapshots remained distinct. Tests rejected invented aliases, missing fields, wrong revisions, revoked eligibility, unavailable references and forged bindings. Typed field references retained qualifications. Instruction-like text stayed separate from application policy. A real SDK with simulated fetch completed a two-source operation with one repair in 5.38 ms and a revalidated cache hit in 1.52 ms with zero further attempts. In the full Electron suite, native navigation and a tab switch completed in 130 ms during a held test-only stream. Abort through disconnect took 3 ms. These are single local observations.
 
-## Verification
+## Prior deterministic verification at 1c72afc
 
 macOS arm64, Node 24.24.0, pnpm 12.29.0, Electron 45.8.1. Tests used isolated profiles, temporary marker directories and simulated model responses.
 
@@ -49,4 +63,4 @@ macOS arm64, Node 24.24.0, pnpm 12.29.0, Electron 45.8.1. Tests used isolated pr
 
 ## Remaining limitations
 
-P5–P7 eligibility and coverage limits still apply, including hidden sign-in indicators and inaccessible frames or closed roots. Text screening is heuristic and may refuse public examples. The operator must review the objective and sources. Reference checks establish availability and provenance. The quality of model grouping, interpretation and evidence relevance remains unmeasured. The cache is process-local and markers apply to this checkout. Gateway-side data handling is outside local retention controls. No live benchmark, public smoke rerun, signed distribution or production AI surface is claimed.
+P5–P7 eligibility and coverage limits still apply, including hidden sign-in indicators and inaccessible frames or closed roots. Text screening is heuristic and may refuse public examples. The operator must review the objective and sources. Reference checks establish availability and provenance. The quality of model grouping, interpretation and evidence relevance remains unmeasured. The cache is process-local and markers apply to this checkout. Gateway-side data handling is outside local retention controls. The public preflight covered only the three listed cases. No signed distribution or production AI surface is claimed.
