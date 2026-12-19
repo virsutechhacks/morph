@@ -37,18 +37,20 @@ port.on("message", (event) => {
     return;
   }
   started = true;
-  void start(bootstrap.data.sessionToken, bootstrap.data.gatewayKey, bootstrap.data.devEnvFile);
+  const { sessionToken, gatewayKey, devEnvFile, benchmarkLedger } = bootstrap.data;
+  void start(sessionToken, gatewayKey, devEnvFile, benchmarkLedger);
 });
 
 async function start(
   sessionToken: string,
   gatewayKey?: string,
   devEnvFile?: string,
+  benchmarkLedger?: string,
 ): Promise<void> {
   try {
     const config = loadConfig({ env: {}, devEnvFile });
     credential = new GatewayCredential(config.THESYS_API_KEY, gatewayKey);
-    const app = buildServer({ sessionToken, config, devEnvFile, credential });
+    const app = buildServer({ sessionToken, config, devEnvFile, benchmarkLedger, credential });
     await app.listen({ host: "127.0.0.1", port: 0 });
     const address = app.server.address();
     if (!address || typeof address === "string") throw new Error("Unexpected listen address");

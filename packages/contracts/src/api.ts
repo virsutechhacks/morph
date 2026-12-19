@@ -30,6 +30,12 @@ export const apiBootstrapMessageSchema = z.object({
   gatewayKey: z.string().min(1).optional(),
   /** Development only: absolute path of apps/api/.env.local to load (git-ignored). */
   devEnvFile: z.string().min(1).optional(),
+  /**
+   * Packaged builds only (AD-49): the operator's benchmark ledger directory. When present, the API
+   * spends the restart-safe combined ledger instead of the in-memory session allowance. It can
+   * only restrict dispatch, never extend it.
+   */
+  benchmarkLedger: z.string().min(2).max(1024).startsWith("/").optional(),
 });
 export type ApiBootstrapMessage = z.infer<typeof apiBootstrapMessageSchema>;
 

@@ -209,23 +209,24 @@ test("workspace streams validate every source, and earlier phase flags no longer
   }
 });
 
-test("Morph and workspaces share the three P12 verification claims and retain rejected plans privately", async ({
+test("Morph and workspaces share the three P13 claims and retain rejected plans privately", async ({
   onTestFinished,
 }) => {
-  const root = mkdtempSync(join(tmpdir(), "morph-p12v-api-"));
+  const root = mkdtempSync(join(tmpdir(), "morph-p13-api-"));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   const earlier = [
     [".p8-budget", 3],
     [".p9-budget", 11],
     [".p10-budget", 3],
     [".p12-budget", 7],
+    [".p12v-budget", 3],
   ] as const;
   for (const [name, count] of earlier) {
     mkdirSync(join(root, name));
     for (let n = 1; n <= count; n++) writeFileSync(join(root, name, String(n)), "", { flag: "wx" });
   }
-  mkdirSync(join(root, ".p12v-budget"));
-  const dir = join(root, ".p12v-budget");
+  mkdirSync(join(root, ".p13-budget"));
+  const dir = join(root, ".p13-budget");
   const claims: number[] = [];
   const rejected = JSON.stringify({ ...draft, groups: [{ role: "topic", evidence: ["e99"] }] });
   let first = true;
@@ -257,10 +258,11 @@ test("Morph and workspaces share the three P12 verification claims and retain re
       await app.close();
     }
   }
-  // The P12 flag alone no longer dispatches.
+  // Earlier phase flags no longer dispatch.
   await expect(run("morph", { MORPH_P12_AUTHORIZED: "yes" })).rejects.toBeTruthy();
+  await expect(run("morph", { MORPH_P12V_AUTHORIZED: "yes" })).rejects.toBeTruthy();
   expect(claims).toEqual([]);
-  const authorized = { MORPH_P12V_AUTHORIZED: "yes" } as const;
+  const authorized = { MORPH_P13_AUTHORIZED: "yes" } as const;
   // A rejected plan, its repair and the generation take all three claims.
   await run("morph", authorized);
   await expect(run("workspace", authorized)).rejects.toMatchObject({
@@ -282,4 +284,63 @@ test("Morph and workspaces share the three P12 verification claims and retain re
     reasons: [{ kind: "unknown-alias", path: "groups.0.evidence.0" }],
   });
   expect(lines[0]).not.toContain("fixture");
+});
+
+test("a packaged build given a benchmark ledger spends its restart-safe claims, never an in-memory allowance", async ({
+  onTestFinished,
+}) => {
+  const root = mkdtempSync(join(tmpdir(), "morph-p13-packaged-"));
+  onTestFinished(() => rmSync(root, { recursive: true, force: true }));
+  const dir = join(root, ".p13-budget");
+  mkdirSync(dir);
+  const calls: number[] = [];
+  vi.mocked(gateway).mockReturnValue(async () => {
+    calls.push(readdirSync(dir).length);
+    return { text: JSON.stringify(draft), finish: "stop", usage: null };
+  });
+  vi.mocked(streamingGateway).mockReturnValue(async (_m, _p, _s, delta) => {
+    calls.push(readdirSync(dir).length);
+    delta('root=Stack([Paragraph("e1")])');
+    return null;
+  });
+  // Packaged: no development env file, a key from secure storage, the operator's ledger.
+  async function run() {
+    const sessionToken = crypto.randomUUID();
+    const config = loadConfig({ env: {}, gatewayKey: "fixture" });
+    const app = buildServer({ sessionToken, config, benchmarkLedger: root });
+    const url = await app.listen({ host: "127.0.0.1", port: 0 });
+    try {
+      const health = await app.inject({
+        url: "/v1/health",
+        headers: { authorization: `Bearer ${sessionToken}` },
+      });
+      expect(health.json()).toMatchObject({ generationPaused: false, workspacePaused: false });
+      await generationClient(Number(new URL(url).port), sessionToken, "morph")(
+        { ...(await fixture()), collections: [] },
+        new AbortController().signal,
+        async () => {},
+      );
+    } finally {
+      await app.close();
+    }
+  }
+  // Earlier ledgers missing: refused before any Gateway call, and nothing is claimed.
+  await expect(run()).rejects.toMatchObject({ code: "gateway.budget_exhausted" });
+  expect(calls).toEqual([]);
+  for (const [name, count] of [
+    [".p8-budget", 3],
+    [".p9-budget", 11],
+    [".p10-budget", 3],
+    [".p12-budget", 7],
+    [".p12v-budget", 3],
+  ] as const) {
+    mkdirSync(join(root, name));
+    for (let n = 1; n <= count; n++) writeFileSync(join(root, name, String(n)), "", { flag: "wx" });
+  }
+  // One run takes claims 1-2; a restarted API continues at 3 and is then refused.
+  await run();
+  expect(calls).toEqual([1, 2]);
+  await expect(run()).rejects.toMatchObject({ code: "gateway.budget_exhausted" });
+  expect(calls).toEqual([1, 2, 3]);
+  expect(readdirSync(dir).sort()).toEqual(["1", "2", "3"]);
 });

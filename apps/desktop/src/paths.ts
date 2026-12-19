@@ -1,4 +1,5 @@
-import { dirname, join, resolve } from "node:path";
+import { lstatSync, realpathSync } from "node:fs";
+import { dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { app } from "electron";
 
@@ -25,6 +26,28 @@ export function uiRoot(): string {
 }
 
 export const preloadPath = (): string => join(here, "preload.cjs");
+
+/**
+ * Packaged builds only (AD-49): an operator's benchmark ledger root from MORPH_BENCHMARK_LEDGER.
+ * It must be an absolute, real directory (no symbolic link) that already holds a `.p13-budget`
+ * directory. Anything else is ignored, so the build keeps its in-memory allowance. The ledger can
+ * only restrict dispatch; the API verifies every earlier claim before each attempt.
+ */
+export function benchmarkLedger(
+  value = process.env.MORPH_BENCHMARK_LEDGER,
+  packaged = app.isPackaged,
+): string | undefined {
+  if (!packaged || !value || !isAbsolute(value) || value.length > 1024) return undefined;
+  try {
+    const root = lstatSync(value);
+    const ledger = lstatSync(join(value, ".p13-budget"));
+    return root.isDirectory() && ledger.isDirectory() && realpathSync(value) === value
+      ? value
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 /** Development-only backend env file (git-ignored); never read in packaged builds. */
 export const devApiEnvFile = (): string | undefined =>

@@ -12,7 +12,7 @@ import { app, type UtilityProcess, utilityProcess } from "electron";
 import { type Analyze, analysisClient } from "./analysis-client.js";
 import type { CredentialStore } from "./credentials.js";
 import { type Generate, generationClient } from "./generation-client.js";
-import { devApiEnvFile } from "./paths.js";
+import { benchmarkLedger, devApiEnvFile } from "./paths.js";
 
 type Listener = (state: ApiConnectionState) => void;
 
@@ -93,6 +93,8 @@ export class ApiSupervisor {
     if (credential.status === "available") bootstrap.gatewayKey = credential.key;
     const envFile = devApiEnvFile();
     if (envFile) bootstrap.devEnvFile = envFile;
+    const ledger = benchmarkLedger();
+    if (ledger) bootstrap.benchmarkLedger = ledger;
     child.postMessage(bootstrap);
   }
 

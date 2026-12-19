@@ -19,6 +19,8 @@ export interface ServerOptions {
   sessionToken: string;
   config: ApiEnvironment;
   devEnvFile?: string | undefined;
+  /** Packaged benchmark ledger root (AD-49), validated by main. Ignored in development. */
+  benchmarkLedger?: string | undefined;
   /** Defaults to the configured key, treated as a secure-storage key. */
   credential?: GatewayCredential | undefined;
 }
@@ -37,6 +39,7 @@ export function buildServer({
   sessionToken,
   config,
   devEnvFile,
+  benchmarkLedger,
   credential = new GatewayCredential(undefined, config.THESYS_API_KEY),
 }: ServerOptions): FastifyInstance {
   const app = Fastify({ logger: false, bodyLimit: 1_048_576, trustProxy: false });
@@ -53,21 +56,18 @@ export function buildServer({
     }
   });
 
-  // Development spends only recorded benchmark claims. AD-48 authorizes the shared P12
-  // verification ledger; the earlier P9, P10 and P12 flags no longer enable dispatch. Only that
-  // authorized benchmark retains rejected plans, in a restricted ignored file. Packaged builds
-  // keep one in-memory allowance per API session, shared by Morph and workspaces, and never
-  // retain responses.
-  const paused = !!devEnvFile && config.MORPH_P12V_AUTHORIZED !== "yes";
+  // Development spends only recorded benchmark claims. AD-49 authorizes the P13 ledger; earlier
+  // phase flags no longer enable dispatch. A packaged build given an operator benchmark ledger
+  // spends that same restart-safe ledger. Only these authorized benchmarks retain rejected plans,
+  // in a restricted ignored file. Other packaged builds keep one in-memory allowance per API
+  // session, shared by Morph and workspaces, and never retain responses.
+  const paused = !!devEnvFile && config.MORPH_P13_AUTHORIZED !== "yes";
   const generationPaused = paused;
   const workspacePaused = paused;
+  const ledger = devEnvFile ? dirname(devEnvFile) : benchmarkLedger;
   if (!paused) {
-    const budget = devEnvFile
-      ? new Budget(join(dirname(devEnvFile), ".p12v-budget"), "p12v")
-      : new SessionBudget();
-    const rejections = devEnvFile
-      ? planningLog(join(dirname(devEnvFile), ".planning-diagnostics"))
-      : undefined;
+    const budget = ledger ? new Budget(join(ledger, ".p13-budget"), "p13") : new SessionBudget();
+    const rejections = ledger ? planningLog(join(ledger, ".planning-diagnostics")) : undefined;
     registerGeneration(app, config, budget, credential, rejections);
     registerWorkspace(app, config, budget, credential, rejections);
   }
