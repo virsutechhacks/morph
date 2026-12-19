@@ -182,6 +182,14 @@ OpenUI buttons emit typed action requests with generation ID, source reference, 
 
 ## Persistence model
 
+### Multi-tab workspaces (P10 and F05, AD-46)
+
+A workspace binds a title and an objective to one to four explicitly selected tabs and to the snapshots pinned for one generation. It is not a browser space. Electron main's `WorkspaceCoordinator` owns at most eight session workspaces, and none is persisted. The composer lists tabs without reading them. After consent, main validates each source's document identity, load state, HTTPS address and eligibility. It reuses an observed current pin or captures the tab. Sources that navigate, close or prove ineligible are excluded with a reason, and generation proceeds with the rest.
+
+The context engine assembles one 24,000-token pack with per-source fair share. A source without matches keeps its leading content. Containers that the pack only samples become collections: the model sees counts and sampled ids, and main reads up to 100 members from the same snapshot for local rendering. The orchestrator keeps sources numbered and separate and checks cross-source roles. Generation may scope subtrees with `SourceSection` and compare sources with a matrix that aligns only shared labels. API, main and React each validate source and collection scope.
+
+Pins are rechecked on every frame. A navigated, closed or changed source makes the workspace stale. The last valid program stays visible and inert until the user refreshes. Nothing regenerates automatically, and newer content never replaces a pin silently. `ObservationLeases` let Morph and workspaces share one page observer instead of superseding each other. Showing a workspace detaches the website view, and choosing a tab returns to browsing. See the [verification record](../engineering/P10_WORKSPACE.md).
+
 The broader planned SQLite model includes tabs, page_snapshots, content_blocks, source_references, datasets, workspaces, workspace_sources, generations, generation_state, preferences, content_search (FTS5), plus schema migration history. The P7 subset and its concrete schema are documented above. Browser cookies/history owned by Chromium; no separate credential store or replicated auth tokens. Local persistence uses a serialized repository/worker boundary for thread safety; migration tests and user clear/delete path. Tab closure cancels live work; saved workspaces can retain explicit snapshots. Privacy and retention settings visible to user. No raw sensitive telemetry.
 
 ## Repository plan (future, not created by this pack)
