@@ -397,7 +397,8 @@ function MorphView({ tab, visible }: { tab: TabSnapshot; visible: boolean }) {
                   return (
                     <article key={alias}>
                       <small>
-                        {alias.slice(1)} · {item.label} · revision {ref.captureRevision}
+                        {alias.startsWith("c") ? `#${alias.split(":")[1]}` : alias.slice(1)} ·{" "}
+                        {item.label} · revision {ref.captureRevision}
                       </small>
                       <p>{item.text}</p>
                       {ref.presence === "present" ? (
