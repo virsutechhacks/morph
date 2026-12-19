@@ -35,7 +35,8 @@ const pair = {
 const mode = process.env.MORPH_P12_BENCHMARK;
 const target = process.env.MORPH_P12_TARGET;
 const shots = resolve(import.meta.dirname, "../../docs/design/screenshots/p12-live");
-const ledger = resolve(import.meta.dirname, "../../apps/api/.p12-budget");
+// AD-48: the final verification spends the P12 verification ledger.
+const ledger = resolve(import.meta.dirname, "../../apps/api/.p12v-budget");
 const claims = () => {
   try {
     return readdirSync(ledger).filter((n) => n !== "stop").length;
@@ -423,8 +424,21 @@ test("P12 live workspace acceptance", async () => {
       }),
     );
     expect(after).toBe(generated);
+    // An approved source destination opens in a new tab; the workspace stays in the sidebar.
+    const before = (await snapshot(page)).tabs.length;
+    await aside.getByRole("button", { name: "View source" }).first().click();
+    await expect
+      .poll(async () => (await snapshot(page)).tabs.length, { timeout: 15000 })
+      .toBe(before + 1);
+    await expect(view).toBeHidden();
+    const opened = (await views(app)).attached[0]?.url.split("#")[0] ?? "";
+    const navigated = pair.urls.some((u) => opened.startsWith(u.replace(/\/$/, "")));
+    console.info("P12 workspace navigation", JSON.stringify({ navigated }));
+    expect(navigated).toBe(true);
+    expect(claims()).toBe(generated);
     expect(report.sources?.every((s) => s.status === "captured" && s.evidence > 0)).toBe(true);
     expect(report.metrics?.analysis.evidence).toBe("verified");
+    expect(report.citedBySource.every((n) => n > 0)).toBe(true);
     expect(comparison.every((c) => c.uncited === 0)).toBe(true);
   } finally {
     await app.close();
