@@ -120,7 +120,7 @@ Facts (D, openui.com pricing/models pages, 2026-12-18):
 - Gateway correction applies only to OpenUI Lang.
 - Hackathon credits aren't mentioned in the docs, so the account balance is unknown.
 
-Approved initial candidates (AD-14/15). P8 verified Flash access for semantic analysis on 2026-12-19. The C29 Hydrogen stream ended without a successful finish.
+Approved initial candidates (AD-14/15). P8 verified Flash access for semantic analysis on 2026-12-19. The C29 Hydrogen stream ended without a successful finish. C30 also approved `google/gemini-4-neon-free` for generation only. All three IDs appeared in the promotional free catalog on 2026-12-19. Neon was unused.
 
 | Service                                                                                                                                     | Model                           | Env variable (AD-12)     |
 | ------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- | ------------------------ |
@@ -138,7 +138,7 @@ Constraints:
 
 ### Benchmark plan (AD-17, AD-44 and AD-45, 2026-12-19)
 
-P9 deterministic streaming and static-export rendering passed. The [P9 report](../engineering/P9_MORPH.md) records live Flash plan validation on Hacker News and a Hydrogen stream with an unsuccessful finish. No validated preview or completion was observed. Provider usage for the failed operation is unavailable.
+P9 deterministic streaming and static-export rendering passed. The [P9 report](../engineering/P9_MORPH.md) records the C29 failure and C30 recovery. Both Hydrogen generation attempts with the larger 8,192-token ceiling finished normally. Both failed local syntax validation before rendering. C30 used 14,575 reported tokens and three calls, bringing total use to 11/12. The remaining call is protected.
 
 The [catalog](https://www.openui.com/cloud/gateway/models) listed both AD-14 free candidates. [Chat Completions](https://www.openui.com/docs/gateway/api/chat-completions) documents ordinary text traffic. The [models guide](https://www.openui.com/docs/gateway/models) says parameter support varies. The owner authorized the first semantic request to verify promotional account access. The [P8 live benchmark](../engineering/P8_GATEWAY.md) used three Flash calls. All passed with strict JSON instructions and local validation. Native structured-output support remains unverified.
 

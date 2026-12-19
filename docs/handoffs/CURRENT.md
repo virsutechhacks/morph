@@ -1,19 +1,21 @@
-# Phase 9 live verification handoff, 2026-12-19
+# Phase 9 Gateway recovery handoff, 2026-12-19
 
-**C29 is complete. P9 and F04 remain blocked on live generation.** The owner accepted deterministic P9 at `ad4cb24` and authorized one Hacker News workflow with at most three new attempts. [Verification report and commands](../engineering/P9_MORPH.md) · [Original screenshot](../design/screenshots/p9-hacker-news-original.png) · [Decision C30](../decisions/OPEN_ITEMS.md)
+**C30 was approved and executed. P9 and F04 remain blocked at live validation.** [Report and exact commands](../engineering/P9_MORPH.md) · [Original](../design/screenshots/p9-recovery/news-original.png) · [Morph failure](../design/screenshots/p9-recovery/news-failure.png) · [Decision record](../decisions/OPEN_ITEMS.md)
 
-The public capture reported revision 1 and complete coverage. The compact pack selected three records and was truncated. A repeat lookup matched the exact pinned records. Flash semantic planning and main review succeeded. Hydrogen returned an unsuccessful stream finish. No validated preview, generated interface, citation check, live interaction or generated screenshot resulted. Provider token usage and generation latency were unavailable. The failing Playwright test took 21.4 seconds including setup. The exact finish cause is unknown.
+## Live result
 
-## Accounting and stop
+The production Electron workflow captured public Hacker News revision 1 with consent. The truncated three-record pack matched a second lookup. Flash validated a fresh plan. Hydrogen returned HTTP 200 and `stop` on both the first generation and its single approved repair with the same plan. Both failed the local program validator under `syntax`. Zero previews or generated components rendered. No live interaction, generated value, theme or Original-to-completed-Morph verification was possible. The operation failed in 31.477 seconds and used 14,575 reported tokens.
 
-Preserve the ignored empty files in `apps/api/.p8-budget/` (1–3) and `apps/api/.p9-budget/` (1–5). P9 claims 1–3 cover the earlier dummy-credential incident. Claims 4 and 5 cover this live run. No repair or fallback ran. Both authorization flags were confirmed off afterward. Combined usage is 8/12. The last P9 slot and all three protected requests remain unused. The closed session no longer has a reusable plan. A fresh workflow needs at least two dispatches.
+C29 discarded its exact unsuccessful finish. Both C30 completions exceeded the old 2,048-token ceiling. That supports a possible explanation for C29 but cannot establish it. The C30 blocker is local validation. The original responses were never logged. After C30, finer offline rejection categories distinguished framing, vocabulary, structure, lossless serialization, evidence and lang-core failures without weakening validation. The exact failed rule cannot be recovered retrospectively. Diagnose the specific rule before changing the accepted syntax.
 
-## Repository and verification
+## Budget and boundary
 
-The branch is `phase-7-context`, starting from clean `ad4cb24`. Local commits through `7782178` cover C29 approval, the ignored backend ledger, pre-dispatch claims, offline guards, repair usage, live measurement and form targeting. This documentation commit records the final outcome, updates the registry, contracts-related architecture and decisions, and preserves the Original screenshot. No push, merge, history rewrite or Phase 10 work.
+Preserve the ignored empty claim files in `apps/api/.p8-budget/` (1–3) and `apps/api/.p9-budget/` (1–8). P9 slots 1–3 cover the earlier isolation incident, 4–5 cover C29, and 6–8 cover C30. **11/12 combined requests are consumed. The final request is protected.** Both development authorization flags were verified off. No active plan survives the closed session. Another live workflow requires fresh consent and separate authorization for at least two dispatches.
 
-- The budget, offline SDK and API tests passed, including eight concurrent claimants, restart exhaustion and zero socket calls for the original late-stub scenario.
-- Build, typecheck, E2E typecheck and lint passed. The final unit and integration suite passed 346 tests in 33 files. The offline E2E run passed 63 with 16 opt-in checks skipped. Two focused Electron tests passed after extending the measurement helper.
-- The first live harness launch hit an ambiguous form locator before any dispatch. The corrected run failed in the upstream generation stage. The report distinguishes these results from earlier synthetic tests.
+## Repository and checks
 
-**Next authorized action is none.** Do not dispatch, modify the reserve or begin Phase 10. Await the owner decision on C30.
+Local branch `phase-7-context` started clean at `b3b55ba`. Commits `19897db` and `26d4409` record approval and accounting, `3ff4628` covers the adapter, services, validator and contracts, `b1e478d` covers the desktop relay and measurement harness, and `980f658` distinguishes validation rules. This documentation commit updates the architecture, contracts, decisions, P9/F04 records, screenshots, registry and handoff. No dependency changes, remote push, history rewrite or Phase 10 work.
+
+Build, typecheck, lint and unsigned macOS arm64 packaging passed. The initial pre-existing package timed out opening About. Both full runs after rebuilding passed. Final results were 359 unit and integration tests, 63 offline E2E passes and 16 opt-in skips. Isolation tests blocked synthetic requests before sockets opened. The separately authorized live test failed as described above.
+
+**Next authorized action is none.** Keep dispatch disabled and await owner review.
