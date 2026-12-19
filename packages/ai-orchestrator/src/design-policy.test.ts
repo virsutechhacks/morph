@@ -1,0 +1,29 @@
+import { validateProgram } from "@morph/openui-runtime/validate";
+import { generateSystemPrompt } from "@openuidev/lang-core";
+import { expect, test } from "vitest";
+import { fixture } from "../test/fixture.js";
+import { designPolicy, designVersion } from "./design-policy.js";
+import { promptLibrary } from "./generation.js";
+
+test.each([1, 2])("validate every cloud design example with %i sources", async (n) => {
+  const { pack } = await fixture("Orchid flowers", n, "flowers", n === 2 ? 2 : 4);
+  for (const collections of [[], [{ alias: "c1", source: 1, available: n === 2 ? 2 : 4 }]]) {
+    const options = designPolicy(n, collections.length, false);
+    const prompt = generateSystemPrompt({
+      cloud: true,
+      library: promptLibrary(n),
+      promptOptions: options,
+    });
+    expect(prompt).toContain(designVersion);
+    expect(Buffer.byteLength(prompt)).toBeLessThan((n === 1 ? 11595 : 12986) + 1200);
+    for (const example of options.examples) {
+      expect(prompt).toContain(JSON.stringify(example).slice(1, -1));
+      expect(
+        validateProgram(example, pack.records, true, {
+          sources: pack.sources.map((s) => s.key),
+          collections,
+        }),
+      ).toContain("Stack(");
+    }
+  }
+});
