@@ -166,10 +166,10 @@ test("generation rules add source and collection guidance only when they apply",
   const plan = ground(one, project(one.pack), parseOutput(JSON.stringify(draft)));
   const system = (input: typeof one, collections: never[] = []) =>
     generationMessages(plan, { ...input, collections }, false)[0]?.content ?? "";
-  expect(system(one)).not.toMatch(/SourceSection\(n|Collections such as/);
+  expect(system(one)).not.toMatch(/SourceSection\(n|Prefer a whole collection/);
   expect(system(two)).toMatch(/SourceSection\(n/);
   const host = two.pack.records.find((r) => r.reference.unit === "table-row")?.reference.blockId;
   expect(system(two, [{ alias: "c1", source: 1, host, available: 4 }] as never[])).toMatch(
-    /Collections such as/,
+    /Prefer a whole collection/,
   );
 });

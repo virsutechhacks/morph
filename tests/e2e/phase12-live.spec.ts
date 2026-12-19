@@ -1,7 +1,13 @@
-import { mkdirSync, readdirSync } from "node:fs";
+import { mkdirSync, readdirSync, realpathSync } from "node:fs";
 import { resolve } from "node:path";
 import type { ContextPack, LocalCollection, WorkspaceEvent } from "@morph/contracts";
-import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
+import {
+  type ElectronApplication,
+  _electron as electron,
+  expect,
+  type Page,
+  test,
+} from "@playwright/test";
 import { captureWindow, inView, launch, snapshot, views } from "./helpers";
 import { exerciseQueries, measureMorph } from "./morph-measure";
 
@@ -238,6 +244,10 @@ test("P14 live single-tab acceptance", async () => {
     const desktopOverflow = await overflow();
     await theme(page, "dark");
     await capture("morph-dark");
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(820, 760));
+    await capture("morph-narrow-dark");
+    expect(await overflow()).toBe(false);
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(1280, 800));
     await theme(page, "light");
     await surface.locator(".mu-cite").first().click();
     await expect(surface.locator("aside article p")).toBeVisible();
@@ -249,6 +259,20 @@ test("P14 live single-tab acceptance", async () => {
     await surface.getByLabel("Close sources").click();
     const counts = await surface.locator(".mu-count").allTextContents();
     const checks = await exerciseQueries(surface, report.linked);
+    const disclosure = surface.locator(".mu summary").first();
+    if (await disclosure.isVisible()) {
+      await disclosure.press("Enter");
+      checks.expanded = await surface.locator(".mu details[open]").first().isVisible();
+      await capture("expanded");
+      await disclosure.press("Enter");
+    }
+    const panels = surface.locator(".mu-tabs button");
+    if ((await panels.count()) > 1) {
+      await panels.nth(1).click();
+      checks.tabChanged = (await panels.nth(1).getAttribute("aria-pressed")) === "true";
+      await capture("panel");
+      await panels.first().click();
+    }
     const seen = await local.evaluate((read) => read());
     console.info(
       `P14 ${name}`,
@@ -289,6 +313,52 @@ test("P14 live single-tab acceptance", async () => {
   }
 });
 
+// Only a fresh operator-configured benchmark profile can run the packaged workspace.
+async function workspaceBrowser() {
+  const profile = process.env.MORPH_P14_PROFILE;
+  if (!profile) return launch(undefined, {}, "public");
+  if (
+    mode !== "live" ||
+    !/^\/private\/tmp\/morph-p14-operator\.[a-zA-Z0-9]+$/.test(profile) ||
+    realpathSync(profile) !== profile
+  )
+    throw new Error("Isolated operator profile required");
+  const bundle = process.env.MORPH_VERIFIED_APP;
+  if (!bundle) throw new Error("Verified bundle required");
+  const app = await electron.launch({
+    executablePath: resolve(bundle, "Contents/MacOS/MORPH"),
+    args: [`--user-data-dir=${profile}`],
+    env: { ...process.env, MORPH_BENCHMARK_LEDGER: resolve(ledger, "..") },
+  });
+  try {
+    const page = await app.firstWindow();
+    expect(
+      await app.evaluate(({ app }, p) => app.isPackaged && app.getPath("userData") === p, profile),
+    ).toBe(true);
+    await expect(page.getByTestId("new-tab-input")).toBeVisible();
+    await expect
+      .poll(() =>
+        page.evaluate(async () => {
+          const result = await window.morph?.api.getState();
+          return (
+            result?.ok &&
+            result.value.state === "ready" &&
+            result.value.health.accounting === "ledger" &&
+            result.value.health.credentialSource === "secure-storage"
+          );
+        }),
+      )
+      .toBe(true);
+    console.info(
+      "Packaged workspace verified isolated profile, secure storage and ledger after restart",
+    );
+    return { app, page };
+  } catch (error) {
+    await app.close();
+    throw error;
+  }
+}
+
 test("P14 live workspace acceptance", async () => {
   test.skip(
     (mode !== "probe" && mode !== "live") || target !== "workspace",
@@ -296,7 +366,7 @@ test("P14 live workspace acceptance", async () => {
   );
   if (test.info().retry || test.info().repeatEachIndex) throw new Error("Repeats are disabled.");
   test.setTimeout(300000);
-  const { app, page } = await launch(undefined, {}, "public");
+  const { app, page } = await workspaceBrowser();
   try {
     await ready(page, mode === "live");
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(1280, 800));
@@ -323,6 +393,22 @@ test("P14 live workspace acceptance", async () => {
     const probeHandle = await page.evaluateHandle(() => {
       let start = 0;
       let completed: number | null = null;
+      let firstComponentMs: number | null = null;
+      const observe = () => {
+        if (
+          start &&
+          firstComponentMs === null &&
+          document.querySelector(".ws .mu-stack > *:first-child")?.getClientRects().length
+        )
+          firstComponentMs = performance.now() - start;
+      };
+      const observer = new MutationObserver(observe);
+      observer.observe(document.body, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ["hidden"],
+      });
       let last: WorkspaceEvent | undefined;
       let pack: ContextPack | undefined;
       const stages: string[] = [];
@@ -335,6 +421,8 @@ test("P14 live workspace acceptance", async () => {
       });
       return () => {
         stop?.();
+        observe();
+        observer.disconnect();
         const program = last?.program ?? "";
         const sourceOf = (alias: string) => {
           const record = pack?.records[Number(alias.slice(1).split(".")[0]) - 1];
@@ -345,6 +433,7 @@ test("P14 live workspace acceptance", async () => {
           state: last?.state,
           stages,
           completionMs: completed,
+          firstComponentMs,
           components: Array.from(program.matchAll(/([A-Z][a-zA-Z]+)\(/g), (m) => m[1]),
           sources: last?.sources.map((s) => ({ status: s.status, evidence: s.evidence })),
           packRecords: pack?.records.length,
@@ -446,6 +535,8 @@ test("P14 live workspace acceptance", async () => {
     await expect(view.locator(".mu-stack")).toBeVisible();
     await capture("light");
     // Comparison shape only: row counts, absent cells and per-column citations, never values.
+    const checks = await exerciseQueries(view);
+    console.info("Local workspace interactions", JSON.stringify(checks));
     const comparison = await view.locator(".mu-table table").evaluateAll((tables) =>
       tables
         .filter((t) => t.querySelector("caption")?.textContent?.startsWith("Source comparison"))
@@ -478,6 +569,12 @@ test("P14 live workspace acceptance", async () => {
     );
     await theme(page, "dark");
     await capture("dark");
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(820, 760));
+    await capture("narrow-dark");
+    expect(
+      await view.locator(".mv-scroll").evaluate((el) => el.scrollWidth <= el.clientWidth),
+    ).toBe(true);
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(1280, 800));
     await theme(page, "light");
     await view.locator(".mu-cite").first().click();
     const aside = view.getByLabel("Evidence by source");
@@ -515,6 +612,7 @@ test("P14 live workspace acceptance", async () => {
     expect(report.sources?.every((s) => s.status === "captured" && s.evidence > 0)).toBe(true);
     expect(report.metrics?.analysis.evidence).toBe("verified");
     expect(report.citedBySource.every((n) => n > 0)).toBe(true);
+    expect(Object.values(checks)).not.toContain(false);
     expect(comparison.every((c) => c.uncited === 0)).toBe(true);
   } finally {
     await app.close();

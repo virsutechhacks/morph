@@ -112,8 +112,9 @@ test("visual audit: loading, streaming, every component and failure in both them
       ...base,
       state: "streaming",
       // Streamed frames are validated, complete programs that grow; the renderer never sees a raw prefix.
-      program: `root = Stack([Heading("e1"),RecordList(${JSON.stringify(aliases.slice(0, 2))})])`,
+      program: `root = Stack([Heading("e1"),Paragraph("e2"),RecordList(${JSON.stringify(aliases.slice(2, 4))})])`,
     });
+    await expect(page.locator(".mu-stack > p")).toBeVisible();
     await shoot("streaming");
 
     const records = `root = Stack([Heading("e1"),Grid([Search(),RecordFilter(),RecordSort()]),Section("Records",[RecordList(${list})]),Section("Highlights",[CardCollection(${list})]),Section("Details",[DataTable(${list})])])`;
