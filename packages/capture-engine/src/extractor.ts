@@ -840,12 +840,15 @@ export function extractPage(options: ExtractorOptions): string {
     }
     return false;
   };
-  const httpsUrl = (value: string | null | undefined) => {
+  const webUrl = (value: string | null | undefined) => {
     if (!value || value.length > L.maxUrl || /^(?:data|blob|javascript):/i.test(value.trim()))
       return null;
     try {
       const url = new URL(value.trim(), document.baseURI);
-      return url.protocol === "https:" && url.href.length <= L.maxUrl ? url.href : null;
+      // Record what the page provides; only the media registry and resolver require https.
+      return (url.protocol === "https:" || url.protocol === "http:") && url.href.length <= L.maxUrl
+        ? url.href
+        : null;
     } catch {
       return null;
     }
@@ -856,7 +859,7 @@ export function extractPage(options: ExtractorOptions): string {
     let best: { url: string; score: number } | null = null;
     for (const part of value.split(/,\s+/).slice(0, 16)) {
       const [candidate, descriptor = "1x"] = part.trim().split(/\s+/);
-      const url = httpsUrl(candidate);
+      const url = webUrl(candidate);
       if (!url) continue;
       const n = Number.parseFloat(descriptor);
       const score = descriptor.endsWith("w") ? (n <= 1600 ? n : 1 / n) : n <= 2 ? n * 800 : 1 / n;
@@ -866,10 +869,10 @@ export function extractPage(options: ExtractorOptions): string {
   };
   /**
    * The rendered source, else a loaded or declared candidate: the element source, its srcset,
-   * a picture source, or a declared lazy-loading attribute. Only https URLs are kept.
+   * a picture source, or a declared lazy-loading attribute. Only http(s) URLs are kept.
    */
   const imageSource = (img: HTMLImageElement): { src: string | null; lazy: boolean } => {
-    const rendered = httpsUrl(img.currentSrc) ?? httpsUrl(img.getAttribute("src") ? img.src : null);
+    const rendered = webUrl(img.currentSrc) ?? webUrl(img.getAttribute("src") ? img.src : null);
     if (rendered) return { src: rendered, lazy: false };
     const set = fromSrcset(img.getAttribute("srcset"));
     if (set) return { src: set, lazy: true };
@@ -883,7 +886,7 @@ export function extractPage(options: ExtractorOptions): string {
         if (url) return { src: url, lazy: true };
       }
     for (const name of ["data-src", "data-lazy-src", "data-original"]) {
-      const url = httpsUrl(img.getAttribute(name));
+      const url = webUrl(img.getAttribute(name));
       if (url) return { src: url, lazy: true };
     }
     return { src: null, lazy: false };
@@ -939,7 +942,7 @@ export function extractPage(options: ExtractorOptions): string {
         height: Math.round(rect.height),
         naturalWidth: img.naturalWidth || declared("width"),
         naturalHeight: img.naturalHeight || declared("height"),
-        href: link ? httpsUrl(hrefOf(link)) : null,
+        href: link ? webUrl(hrefOf(link)) : null,
         credit: creditOf(img),
         lazy,
       },
