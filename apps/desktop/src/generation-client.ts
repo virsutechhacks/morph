@@ -110,7 +110,10 @@ export function generationClient(
           continue;
         }
         if ("program" in frame) {
-          if (!reviewed || validateProgram(frame.program, pack.records, true, scope) !== frame.program)
+          if (
+            !reviewed ||
+            validateProgram(frame.program, pack.records, true, scope) !== frame.program
+          )
             throw new Error("Invalid preview");
           if (frame.state === "completed") {
             terminal = frame;
