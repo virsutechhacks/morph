@@ -15,5 +15,14 @@
   ],
   "scripts": {
     "build": "tsc -b"
+  },
+  "dependencies": {
+    "@morph/capture-engine": "workspace:*",
+    "@morph/contracts": "workspace:*",
+    "@morph/page-graph": "workspace:*",
+    "better-sqlite3": "13.2.0"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5"
   }
 }
