@@ -1,7 +1,8 @@
 import { collectionAlias, evidenceAlias, libraryVersion } from "@morph/contracts";
 import { createLibrary, defineComponent } from "@openuidev/react-lang";
+import type { ReactNode } from "react";
 import { z } from "zod/v4";
-import { Collection, Control, Panels, Single, SourceHeading } from "./surface.js";
+import { Collection, Control, Panels, QueryBar, Single, SourceHeading } from "./surface.js";
 
 const singles = ["Heading", "Paragraph", "Citation", "SourcePreview", "OpenSource", "Metric"].map(
   (name) =>
@@ -65,11 +66,28 @@ const controls = ["Search", "RecordFilter", "RecordSort", "LoadMore"].map((name)
 );
 const leaves = [...singles, ...collections, ...controls];
 const leaf = z.union(leaves.map((c) => c.ref));
+// Group only adjacent local controls. Keep generated order and panel/source boundaries.
+function compose<T extends { typeName: string }>(children: T[], render: (child: T) => ReactNode) {
+  const nodes: ReactNode[] = [];
+  const local = (child: T) => ["Search", "RecordFilter", "RecordSort"].includes(child.typeName);
+  for (let i = 0; i < children.length; ) {
+    const start = i;
+    while (i < children.length && local(children[i] as T)) i++;
+    if (i > start)
+      nodes.push(
+        <QueryBar key={start}>{children.slice(start, i).map((child) => render(child))}</QueryBar>,
+      );
+    else nodes.push(render(children[i++] as T));
+  }
+  return nodes;
+}
 const Grid = defineComponent({
   name: "Grid",
   description: "Responsive columns of content.",
   props: z.object({ children: z.array(leaf).min(1).max(12) }),
-  component: ({ props, renderNode }) => <div className="mu-grid">{renderNode(props.children)}</div>,
+  component: ({ props, renderNode }) => (
+    <div className="mu-grid">{compose(props.children, renderNode)}</div>
+  ),
 });
 const Section = defineComponent({
   name: "Section",
@@ -109,7 +127,7 @@ const Section = defineComponent({
   component: ({ props, renderNode }) => (
     <section>
       <h3>{props.label}</h3>
-      {renderNode(props.children)}
+      {compose(props.children, renderNode)}
     </section>
   ),
 });
@@ -128,7 +146,7 @@ const SourceSection = defineComponent({
   component: ({ props, renderNode }) => (
     <section>
       <SourceHeading source={props.source} />
-      {renderNode(props.children)}
+      {compose(props.children, renderNode)}
     </section>
   ),
 });
@@ -160,7 +178,7 @@ const Stack = defineComponent({
       .max(32),
   }),
   component: ({ props, renderNode }) => (
-    <div className="mu-stack">{renderNode(props.children)}</div>
+    <div className="mu-stack">{compose(props.children, renderNode)}</div>
   ),
 });
 export const library = createLibrary({

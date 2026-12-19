@@ -14,6 +14,7 @@ import {
 } from "@morph/contracts";
 import { createContext, type ReactNode, useContext, useState } from "react";
 import { alignComparison, type ComparePair, collectionCount } from "./comparison.js";
+import { fieldsOf, measureOf, titleOf } from "./presentation.js";
 
 /** Trusted source metadata from the pinned pack. Never model text. */
 export interface SurfaceSource {
@@ -46,16 +47,16 @@ function sourceIndex(sources: SurfaceSource[], record: Evidence) {
 function Cite({ item }: { item: Item }) {
   const { inspect, sources } = useSurface();
   const source = sources.length > 1 ? sourceIndex(sources, item.record) : 0;
-  const label = item.alias.startsWith("c") ? `#${item.alias.split(":")[1]}` : item.alias.slice(1);
   return (
     <button
       type="button"
       className="mu-cite"
+      title={`Inspect ${sources[source ? source - 1 : 0]?.host ?? "source"} · ${item.alias}`}
       data-source={source || undefined}
       aria-label={`Inspect source ${source ? `${source} ` : ""}${item.alias}`}
       onClick={() => inspect(item.alias)}
     >
-      {source ? `S${source} · ${label}` : label}
+      {source ? `S${source}` : "Source"}
     </button>
   );
 }
@@ -71,29 +72,73 @@ export function SourceHeading({ source }: { source: number }) {
     </header>
   );
 }
-// Separators and glue such as "|" or "·" are captured page text but carry no meaning alone.
-const glue = /^[\p{P}\p{S}\s]*$/u;
-function Fields({ item }: { item: Item }) {
-  const fields = item.alias.includes(".")
-    ? []
-    : item.record.fields.filter((f) => f.text?.trim() && !glue.test(f.text));
-  if (fields.length < 2) return <>{item.text}</>;
-  const lead = fields.find((f) => f.url) ?? fields[0];
+function Fields({ item, omitTitle = false }: { item: Item; omitTitle?: boolean }) {
+  const lead = titleOf(item);
+  if (!lead) return <>{item.text}</>;
+  const rest = fieldsOf(item).filter((f) => f.index !== lead.index);
   return (
     <>
-      <span className="mu-lead">{lead?.text}</span>
-      <span className="mu-meta">
-        {fields
-          .filter((f) => f !== lead)
-          .map((f, i) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: fields are fixed per captured record.
-            <span key={i}>
-              {f.label && f.labelSource !== "generated" ? `${f.label} ` : ""}
-              {f.text}
+      {!omitTitle && <span className="mu-lead">{lead.text}</span>}
+      {rest.length > 0 && (
+        <span className="mu-meta">
+          {rest.map((f) => (
+            <span key={f.key} className="mu-field">
+              {!f.text.toLowerCase().endsWith(` ${f.label.toLowerCase()}`) && (
+                <span className="mu-label">{f.label}</span>
+              )}
+              <span>{f.text}</span>
             </span>
           ))}
-      </span>
+        </span>
+      )}
     </>
+  );
+}
+
+function DataTable({ rows, comparison }: { rows: Item[]; comparison: boolean }) {
+  const entries = rows.map((item) => {
+    const fields = fieldsOf(item);
+    const cells = fields.length
+      ? fields
+      : [{ key: "text", label: "Text", text: item.text, numeric: false }];
+    return { item, cells: new Map(cells.map((f) => [f.key, f])) };
+  });
+  const columns = new Map(
+    entries.flatMap((e) => Array.from(e.cells, ([key, f]) => [key, f.label] as const)),
+  );
+  return (
+    <div className="mu-table">
+      <table>
+        <caption>{comparison ? "Source comparison" : "Captured records"}</caption>
+        <thead>
+          <tr>
+            {Array.from(columns, ([key, label]) => (
+              <th key={key} scope="col">
+                {label}
+              </th>
+            ))}
+            <th scope="col">Evidence</th>
+          </tr>
+        </thead>
+        <tbody>
+          {entries.map(({ item, cells }) => (
+            <tr key={item.alias}>
+              {Array.from(columns.keys(), (key) => {
+                const field = cells.get(key);
+                return (
+                  <td key={key} data-numeric={field?.numeric || undefined}>
+                    {field?.text ?? <span title="Not captured">—</span>}
+                  </td>
+                );
+              })}
+              <td>
+                <Cite item={item} />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 export function Single({ name, id }: { name: string; id: string }) {
@@ -102,17 +147,22 @@ export function Single({ name, id }: { name: string; id: string }) {
   const cite = <Cite item={item} />;
   switch (name) {
     case "Citation":
-      return cite;
+      return (
+        <span className="mu-reference">
+          <Cite item={item} /> {titleOf(item)?.text ?? item.text.slice(0, 100)}
+        </span>
+      );
     case "Heading":
       return (
         <h2>
-          {item.text} {cite}
+          {titleOf(item)?.text ?? item.text} {cite}
         </h2>
       );
     case "Metric":
       return (
         <div className="mu-card">
-          <small>{item.label}</small>
+          <small>{measureOf(item).label}</small>
+          <b>{measureOf(item).subject}</b>
           <strong>
             {item.text} {cite}
           </strong>
@@ -121,8 +171,7 @@ export function Single({ name, id }: { name: string; id: string }) {
     case "SourcePreview":
       return (
         <blockquote>
-          <small>{item.label}</small>
-          {item.text} {cite}
+          <Fields item={item} /> {cite}
         </blockquote>
       );
     case "OpenSource":
@@ -134,54 +183,90 @@ export function Single({ name, id }: { name: string; id: string }) {
     default:
       return (
         <p>
-          {item.text} {cite}
+          <Fields item={item} /> {cite}
         </p>
       );
   }
 }
 function Chart({ rows, line }: { rows: Item[]; line: boolean }) {
   const values = numeric(rows);
-  const scale = Math.max(...values.map(Math.abs)) || 1;
-  const points = values.map((n, i) => ({
-    x: (300 * (i + 0.5)) / rows.length,
-    y: 80 - 70 * (n / scale),
-  }));
+  const measures = rows.map(measureOf);
+  const min = Math.min(0, ...values),
+    max = Math.max(0, ...values);
+  const y = (n: number) => 110 - 100 * ((n - min) / (max - min || 1));
+  const points = values.map((n, i) => ({ x: 48 + ((i + 0.5) * 280) / rows.length, y: y(n) }));
+  const tick = (n: number) =>
+    new Intl.NumberFormat(undefined, { maximumSignificantDigits: 4, notation: "compact" }).format(
+      n,
+    );
+  const meaningful =
+    new Set(values).size > 1 &&
+    new Set(measures.map((m) => m.label)).size === 1 &&
+    new Set(measures.map((m) => m.subject)).size > 1;
   return (
     <figure>
-      <svg
-        viewBox="0 0 300 160"
-        role="img"
-        aria-label={line ? "Line chart with values below" : "Bar chart with values below"}
-      >
-        <title>Source values in listed order</title>
-        <path d="M0 80H300" stroke="currentColor" opacity=".35" />
-        {line && (
-          <polyline
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            points={points.map((p) => `${p.x},${p.y}`).join(" ")}
-          />
-        )}
-        {points.map(({ x, y }, i) =>
-          line ? (
-            <circle key={rows[i]?.alias} cx={x} cy={y} r="3" fill="currentColor" />
-          ) : (
-            <rect
-              key={rows[i]?.alias}
-              x={x - 80 / rows.length}
-              y={Math.min(y, 80)}
-              width={160 / rows.length}
-              height={Math.abs(80 - y)}
-              fill="currentColor"
+      <h4>{meaningful ? measures[0]?.label : "Captured values"}</h4>
+      {meaningful && (
+        <svg
+          viewBox="0 0 336 133"
+          role="img"
+          aria-label={line ? "Line chart with values below" : "Bar chart with values below"}
+        >
+          <title>Source values in listed order</title>
+          {Array.from(new Set([min, 0, max])).map((n) => (
+            <g key={n}>
+              <text x="41" y={y(n) + 3} textAnchor="end">
+                {tick(n)}
+              </text>
+              <path d={`M48 ${y(n)}H328`} stroke="currentColor" opacity={n === 0 ? ".42" : ".16"} />
+            </g>
+          ))}
+          {line && (
+            <polyline
+              fill="none"
+              stroke="var(--morph-chart-2)"
+              strokeWidth="2"
+              points={points.map((p) => `${p.x},${p.y}`).join(" ")}
             />
-          ),
-        )}
-      </svg>
+          )}
+          {points.map(({ x, y: top }, i) => (
+            <g key={rows[i]?.alias}>
+              <title>
+                {measures[i]?.subject} · {rows[i]?.text}
+              </title>
+              {line ? (
+                <circle cx={x} cy={top} r="3.5" fill="var(--morph-chart-2)" />
+              ) : (
+                <rect
+                  rx="2"
+                  x={x - 70 / rows.length}
+                  y={Math.min(top, y(0))}
+                  width={140 / rows.length}
+                  height={Math.abs(y(0) - top)}
+                  fill="var(--morph-chart-3)"
+                />
+              )}
+              {(rows.length <= 12 || i % 3 === 0) && (
+                <text textAnchor="middle" x={x} y="125">
+                  {i + 1}
+                </text>
+              )}
+            </g>
+          ))}
+        </svg>
+      )}
       <figcaption>
-        {rows.map((row) => (
+        {rows.map((row, i) => (
           <p key={row.alias}>
-            {row.label} · {row.text} <Cite item={row} />
+            <span>{i + 1}</span>
+            <span>
+              {measures[i]?.subject}
+              {!meaningful &&
+                measures[i]?.subject !== measures[i]?.label &&
+                ` · ${measures[i]?.label}`}
+            </span>
+            <b>{row.text}</b>
+            <Cite item={row} />
           </p>
         ))}
       </figcaption>
@@ -202,7 +287,7 @@ function Comparison({ rows }: { rows: Item[] }) {
   const cite = (item: Item, label: boolean) => (
     <p key={item.alias}>
       {label && <b className="mu-lead">{item.label}</b>}
-      {item.text} <Cite item={item} />
+      <Fields item={item} /> <Cite item={item} />
     </p>
   );
   const kept = unmatched + ambiguous;
@@ -221,7 +306,7 @@ function Comparison({ rows }: { rows: Item[] }) {
         </caption>
         <thead>
           <tr>
-            <th>Attribute</th>
+            {aligned.length > 0 && <th scope="col">Shared label</th>}
             {columns.map((n) => (
               <th key={n} scope="col">
                 S{n} · {sources[n - 1]?.host}
@@ -245,14 +330,16 @@ function Comparison({ rows }: { rows: Item[] }) {
           ))}
           {related.map((row) => (
             <tr key={[...row.cells.values()].map((i) => i.alias).join("|")} data-relation="related">
-              <th scope="row">
-                Related
-                <small>Shared terms: {row.terms.join(", ")}</small>
-              </th>
+              {aligned.length > 0 && (
+                <th scope="row">
+                  Related<small>{row.terms.join(", ")}</small>
+                </th>
+              )}
               {columns.map((n) => {
                 const item = row.cells.get(n);
                 return (
                   <td key={n} data-unpaired={item ? undefined : ""}>
+                    {!aligned.length && <small>Related · {row.terms.join(", ")}</small>}
                     {item ? cite(item, true) : "No paired point"}
                   </td>
                 );
@@ -261,10 +348,18 @@ function Comparison({ rows }: { rows: Item[] }) {
           ))}
           {separate.size > 0 && (
             <tr data-relation="separate">
-              <th scope="row">{aligned.length || related.length ? "Other points" : "Points"}</th>
-              {columns.map((n) => (
-                <td key={n}>{separate.get(n)?.map((item) => cite(item, true))}</td>
-              ))}
+              <td colSpan={columns.length + Number(aligned.length > 0)}>
+                <div className="mu-separate">
+                  {Array.from(separate, ([n, items]) => (
+                    <section key={n}>
+                      <h4>
+                        Other points · S{n} · {sources[n - 1]?.host}
+                      </h4>
+                      {items.map((item) => cite(item, true))}
+                    </section>
+                  ))}
+                </div>
+              </td>
             </tr>
           )}
         </tbody>
@@ -325,34 +420,13 @@ function Rows({ name, rows }: { name: string; rows: Item[] }) {
   if (name.endsWith("Chart")) return <Chart rows={rows} line={name === "LineChart"} />;
   if (name === "ComparisonTable" && sources.length > 1) return <Comparison rows={rows} />;
   if (name.endsWith("Table"))
-    return (
-      <div className="mu-table">
-        <table>
-          <caption>{name === "ComparisonTable" ? "Source comparison" : "Captured records"}</caption>
-          <thead>
-            <tr>
-              <th>Field</th>
-              <th>Source value</th>
-              <th>Evidence</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((item) => (
-              <tr key={item.alias}>
-                <th scope="row">{item.label}</th>
-                <td>{item.text}</td>
-                <td>
-                  <Cite item={item} />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    );
+    return <DataTable rows={rows} comparison={name === "ComparisonTable"} />;
+  const titles = rows.map(
+    (item) => titleOf(item)?.text ?? item.text.split(/(?<=[.!?])\s/)[0] ?? item.text,
+  );
   return (
     <div className={`mu-${name}`}>
-      {rows.map((item) => {
+      {rows.map((item, index) => {
         const cite = <Cite item={item} />;
         const selected = query.selected.includes(item.alias);
         const body = (
@@ -363,36 +437,66 @@ function Rows({ name, rows }: { name: string; rows: Item[] }) {
         if (name === "Accordion")
           return (
             <details key={item.alias}>
-              <summary>{item.label}</summary>
-              <p>{body}</p>
+              <summary>
+                {titles[index]}
+                {titles.indexOf(titles[index] ?? "") !== index && ` · ${index + 1}`}
+              </summary>
+              <p>
+                <Fields item={item} omitTitle={fieldsOf(item).length > 1} /> {cite}
+              </p>
             </details>
           );
         if (name === "Selection")
           return (
-            <label key={item.alias}>
-              <input
-                type="checkbox"
-                checked={selected}
-                onChange={() =>
-                  update({
-                    selected: selected
-                      ? query.selected.filter((a) => a !== item.alias)
-                      : [...query.selected, item.alias],
-                  })
-                }
-              />
-              {body}
-            </label>
+            <div className="mu-choice" key={item.alias}>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={selected}
+                  onChange={() =>
+                    update({
+                      selected: selected
+                        ? query.selected.filter((a) => a !== item.alias)
+                        : [...query.selected, item.alias],
+                    })
+                  }
+                />
+                <span>
+                  <Fields item={item} />
+                </span>
+              </label>
+              {cite}
+            </div>
           );
-        if (name === "Article") return <p key={item.alias}>{body}</p>;
+        if (name === "Article")
+          return item.record.kind === "heading" ? (
+            <h3 key={item.alias}>{body}</h3>
+          ) : (
+            <p key={item.alias}>{body}</p>
+          );
         return (
           <article key={item.alias}>
-            <small>{item.label}</small>
-            {body}
+            <div>{body}</div>
           </article>
         );
       })}
     </div>
+  );
+}
+export function QueryBar({ children }: { children: ReactNode }) {
+  const { query, update } = useSurface();
+  const active = !!query.search || query.filter !== "all" || query.sort !== "source";
+  return (
+    <fieldset className="mu-toolbar" aria-label="Record controls">
+      {children}
+      <button
+        type="button"
+        disabled={!active}
+        onClick={() => update({ search: "", filter: "all", sort: "source" })}
+      >
+        Reset
+      </button>
+    </fieldset>
   );
 }
 export function Control({ name }: { name: string }) {
@@ -405,6 +509,7 @@ export function Control({ name }: { name: string }) {
           maxLength={160}
           aria-label="Search records"
           placeholder="Search records"
+          data-active={!!query.search}
           value={query.search}
           onChange={(e) => update({ search: e.target.value })}
         />
@@ -413,6 +518,7 @@ export function Control({ name }: { name: string }) {
       return (
         <select
           aria-label="Filter records"
+          data-active={query.filter !== "all"}
           value={query.filter}
           onChange={(e) => update({ filter: e.target.value as Query["filter"] })}
         >
@@ -425,6 +531,7 @@ export function Control({ name }: { name: string }) {
       return (
         <select
           aria-label="Sort records"
+          data-active={query.sort !== "source"}
           value={query.sort}
           onChange={(e) => update({ sort: e.target.value as Query["sort"] })}
         >
@@ -460,7 +567,9 @@ export function Panels({ panels }: { panels: { label: string | number; body: Rea
           </button>
         ))}
       </div>
-      {panels[index]?.body}
+      <div className="mu-panel" key={index}>
+        {panels[index]?.body}
+      </div>
     </div>
   );
 }

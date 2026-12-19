@@ -1,4 +1,5 @@
 @import "./morph.css";
+@import "./generated.css";
 @import "tailwindcss";
 @import "@morph/design-system/theme.css";
 @import "@fontsource-variable/inter";

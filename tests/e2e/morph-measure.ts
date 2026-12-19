@@ -70,15 +70,17 @@ export async function measureMorph(page: Page, tabId: string) {
           const record = collections.find((c) => c.alias === member[1])?.records[
             Number(member[2]) - 1
           ];
-          return record ? { text: record.text, target: record.reference.target } : null;
+          return record
+            ? { text: record.text, fields: record.fields, target: record.reference.target }
+            : null;
         }
         const id = label?.match(/^Inspect source e(\d+)(?:\.(\d+))?$/);
         const record = pack?.records[Number(id?.[1]) - 1];
         if (!id || !record) return null;
         const field = id[2] === undefined ? null : record.fields[Number(id[2])];
         return field === null
-          ? { text: record.text, target: record.reference.target }
-          : { text: field?.text, target: field?.url ?? null };
+          ? { text: record.text, fields: record.fields, target: record.reference.target }
+          : { text: field?.text, fields: [], target: field?.url ?? null };
       };
       const expected = resolve(
         document.querySelector(".mv:not([hidden]) .mu-cite")?.getAttribute("aria-label"),
@@ -94,7 +96,15 @@ export async function measureMorph(page: Page, tabId: string) {
         if (item.target) linked.push(label);
         const value = item.text;
         const node = cite.closest("tr") ?? cite.parentElement;
-        if (value && node?.textContent?.includes(value)) exactValues++;
+        const fields = item.fields.flatMap((f) =>
+          f.text?.trim() && !/^[|·•\s]+$/u.test(f.text) ? [f.text.trim()] : [],
+        );
+        if (
+          fields.length
+            ? fields.every((text) => node?.textContent?.includes(text))
+            : value && node?.textContent?.includes(value)
+        )
+          exactValues++;
       }
       const source = pack?.sources[0];
       const indexed =

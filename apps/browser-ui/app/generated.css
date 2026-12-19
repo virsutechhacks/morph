@@ -1,0 +1,435 @@
+/* Layout follows the available reading surface, including a docked evidence panel. */
+.mu {
+  container: generated / inline-size;
+  font-size: 15px;
+  line-height: 1.65;
+  --muted: var(--morph-text-secondary-chrome);
+}
+.mu-stack,
+.mu section,
+.mu-Article,
+.mu-RecordList,
+.mu-Selection,
+.mu-Timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+.mu-stack {
+  gap: 28px;
+}
+.mu-stack > *,
+.mu :where(section) > *,
+.mu-grid > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.mu-stack > button,
+.mu :where(section) > button {
+  align-self: flex-start;
+}
+.mu h3 {
+  font-size: 20px;
+  line-height: 1.4;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.mu h4 {
+  font-size: 14px;
+  font-weight: 600;
+}
+.mu h2,
+.mu h3 {
+  text-wrap: balance;
+}
+.mu-Article,
+.mu-stack > p,
+.mu :where(section) > p,
+.mu blockquote {
+  max-width: 68ch;
+  line-height: 1.78;
+  font-size: 16px;
+  white-space: pre-line;
+}
+.mu-Article h3:not(:first-child) {
+  margin-top: 12px;
+}
+.mu-Article p,
+.mu-stack > p,
+.mu :where(section) > p {
+  text-wrap: pretty;
+}
+.mu blockquote {
+  padding: 12px 20px;
+  background: var(--morph-elevated);
+  border-inline-start: 3px solid var(--morph-accent);
+  border-radius: 0 8px 8px 0;
+}
+.mu-grid,
+.mu-CardCollection,
+.mu-separate {
+  display: grid;
+  gap: 20px;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+@container generated (min-width: 760px) {
+  .mu-grid:not(
+    :has(
+      .mu-table,
+      .mu-Article,
+      .mu-RecordList,
+      .mu-CardCollection,
+      .mu-Timeline,
+      .mu-Accordion,
+      .mu-Selection,
+      p:only-child
+    )
+  ),
+  .mu-CardCollection,
+  .mu-separate {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+  }
+  .mu-grid > :last-child:nth-child(odd),
+  .mu-grid > .mu-toolbar {
+    grid-column: 1 / -1;
+  }
+}
+.mu-toolbar,
+.mu-choice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.mu-toolbar {
+  min-width: 0;
+  padding-block: 4px;
+}
+.mu .mu-toolbar input[type="search"] {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.mu-toolbar select {
+  width: auto;
+  min-width: 112px;
+}
+.mu .mu-toolbar :is(input, select) {
+  height: 36px;
+  background: var(--morph-elevated);
+  color: var(--morph-text-primary);
+}
+.mu .mu-toolbar [data-active="true"] {
+  border-color: var(--morph-accent);
+  background: var(--morph-canvas);
+}
+.mu-toolbar button {
+  background: transparent;
+  border-color: transparent;
+}
+.mu-choice label {
+  flex: 1;
+  cursor: pointer;
+}
+.mu-choice:where(:has(:checked)) {
+  background: var(--morph-elevated);
+  border-radius: 8px;
+}
+.mu-RecordList,
+.mu-Timeline {
+  gap: 24px;
+}
+.mu-RecordList article,
+.mu-choice,
+.mu-CardCollection article,
+.mu tbody tr,
+.mu-panel,
+.mu-stack > * {
+  animation: mv-enter 160ms ease-out;
+}
+.mu .mu-lead {
+  font-weight: 550;
+  line-height: 1.45;
+  letter-spacing: -0.01em;
+}
+.mu-RecordList .mu-lead {
+  font-size: 16px;
+}
+.mu-meta {
+  display: flex;
+  gap: 6px 20px;
+  flex-wrap: wrap;
+  margin-top: 5px;
+  font-size: 13px;
+  line-height: 20px;
+}
+.mu-field {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+.mu-label {
+  font-size: 12px;
+  color: var(--muted);
+  flex-shrink: 0;
+  max-width: min(12rem, 48cqi);
+}
+.mu article > div:has(.mu-meta) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 12px;
+  align-items: baseline;
+}
+:where(.mu article) .mu-meta {
+  grid-column: 1 / -1;
+  grid-row: 2;
+}
+:where(.mu article) .mu-meta + .mu-cite {
+  grid-column: 2;
+  grid-row: 1;
+}
+.mu-CardCollection article,
+.mu-card {
+  border-radius: 8px;
+  padding: 16px 20px;
+  background: var(--morph-elevated);
+  height: 100%;
+}
+.mu-CardCollection .mu-meta {
+  display: grid;
+  gap: 4px;
+  margin-top: 12px;
+}
+.mu-CardCollection .mu-field {
+  display: grid;
+  grid-template-columns: minmax(60px, 30%) 1fr;
+}
+.mu-CardCollection .mu-label {
+  max-width: 100%;
+}
+.mu .mu-cite {
+  vertical-align: middle;
+  min-height: 22px;
+  white-space: nowrap;
+  background: transparent;
+  border: 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 16px;
+  letter-spacing: 0;
+  padding: 3px 6px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: color-mix(in srgb, currentColor 55%, transparent);
+}
+.mu .mu-cite:hover {
+  background: var(--morph-selected);
+  color: var(--morph-text-primary);
+}
+.mu-reference {
+  font-size: 13px;
+  color: var(--muted);
+}
+.mu .mu-count {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--muted);
+  margin: 0;
+}
+.mu-card b,
+.mu-card strong {
+  display: block;
+}
+.mu-card b {
+  font-weight: 500;
+  font-size: 14px;
+}
+.mu-card strong {
+  margin-top: 6px;
+  font-size: 24px;
+  letter-spacing: -0.02em;
+  font-weight: 600;
+}
+.mu figure {
+  margin: 0;
+  min-width: 0;
+}
+.mu figure svg {
+  width: 100%;
+  max-height: 240px;
+  display: block;
+  margin: 12px auto;
+}
+.mu figure text {
+  font: 11px var(--morph-font-mono);
+  fill: var(--muted);
+}
+.mu figcaption p {
+  display: grid;
+  grid-template-columns: 2ch minmax(0, 1fr) auto auto;
+  gap: 10px;
+  align-items: baseline;
+  font-size: 13px;
+  padding-block: 3px;
+  font-variant-numeric: tabular-nums;
+}
+.mu figcaption p span:first-child {
+  color: var(--muted);
+  font-family: var(--morph-font-mono);
+  font-size: 11px;
+}
+.mu figcaption b {
+  font-weight: 550;
+}
+.mu-table {
+  overflow: auto;
+  overscroll-behavior-inline: contain;
+}
+.mu table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 14px;
+  line-height: 1.55;
+  text-align: left;
+}
+.mu caption {
+  text-align: left;
+  font-size: 12px;
+  padding: 0 0 12px;
+  color: var(--muted);
+}
+.mu th,
+.mu td {
+  vertical-align: top;
+  text-align: start;
+  padding: 12px;
+  min-width: 9ch;
+  max-width: 52ch;
+  border-bottom: 1px solid var(--morph-border);
+}
+.mu th {
+  font-weight: 550;
+}
+.mu thead {
+  background: var(--morph-elevated);
+  font-size: 12px;
+}
+.mu td[data-numeric] {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.mu td[data-missing],
+.mu td[data-unpaired] {
+  color: var(--muted);
+}
+.mu td p + p {
+  margin-top: 16px;
+}
+.mu td .mu-lead {
+  display: block;
+  margin: 2px 0 4px;
+}
+.mu tr[data-relation="separate"] td {
+  border: 0;
+  padding: 24px 0;
+}
+.mu-separate section {
+  gap: 10px;
+}
+.mu-separate section p + p {
+  margin: 0;
+}
+.mu-separate h4 {
+  color: var(--muted);
+}
+.mu-Timeline {
+  padding-inline-start: 5px;
+  gap: 0;
+}
+.mu-Timeline article {
+  position: relative;
+  padding: 0 0 24px 22px;
+  border-inline-start: 1px solid var(--morph-border);
+}
+.mu-Timeline article:last-child {
+  border-color: transparent;
+  padding-bottom: 0;
+}
+.mu-Timeline article::before {
+  content: "";
+  position: absolute;
+  top: 7px;
+  left: -5px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--morph-accent);
+  box-shadow: 0 0 0 3px var(--morph-canvas);
+}
+.mu .mu-tabs {
+  gap: 4px;
+  margin-bottom: 16px;
+}
+.mu .mu-tabs button[aria-pressed="true"] {
+  background: var(--morph-selected);
+  border-color: transparent;
+}
+.mu-panel > section > h3:first-child {
+  display: none;
+}
+.mu summary {
+  cursor: pointer;
+  font-weight: 550;
+  padding: 12px 0;
+}
+.mu summary::marker {
+  color: var(--muted);
+}
+.mu details {
+  interpolate-size: allow-keywords;
+}
+.mu details::details-content {
+  block-size: 0;
+  overflow: clip;
+  transition:
+    block-size 160ms ease,
+    content-visibility 160ms allow-discrete;
+}
+.mu details[open]::details-content {
+  block-size: auto;
+}
+.mu .mu-Accordion details p {
+  padding: 0 12px 12px 20px;
+}
+@container generated (max-width: 520px) {
+  .mu-toolbar input[type="search"] {
+    flex-basis: 100%;
+  }
+  .mu-toolbar select {
+    flex: 1;
+    min-width: 0;
+  }
+  .mu-stack {
+    gap: 20px;
+  }
+  .mu-Article,
+  .mu-stack > p,
+  .mu :where(section) > p {
+    font-size: 15px;
+  }
+  .mu-meta {
+    gap: 4px 12px;
+  }
+  .mu .mu-card,
+  .mu-CardCollection article {
+    padding: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mu details::details-content {
+    transition: none;
+  }
+}
