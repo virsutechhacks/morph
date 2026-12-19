@@ -48,7 +48,10 @@ async function start(
   benchmarkLedger?: string,
 ): Promise<void> {
   try {
-    const config = loadConfig({ env: {}, devEnvFile });
+    const config = loadConfig({
+      env: { MORPH_P14_AUTHORIZED: process.env.MORPH_P14_AUTHORIZED },
+      devEnvFile,
+    });
     credential = new GatewayCredential(config.THESYS_API_KEY, gatewayKey);
     const app = buildServer({ sessionToken, config, devEnvFile, benchmarkLedger, credential });
     await app.listen({ host: "127.0.0.1", port: 0 });

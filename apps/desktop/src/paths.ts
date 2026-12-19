@@ -29,7 +29,7 @@ export const preloadPath = (): string => join(here, "preload.cjs");
 
 /**
  * Packaged builds only (AD-49): an operator's benchmark ledger root from MORPH_BENCHMARK_LEDGER.
- * It must be an absolute, real directory (no symbolic link) that already holds a `.p13-budget`
+ * It must be an absolute, real directory (no symbolic link) that already holds a `.p14-budget`
  * directory. Anything else is ignored, so the build keeps its in-memory allowance. The ledger can
  * only restrict dispatch; the API verifies every earlier claim before each attempt.
  */
@@ -40,7 +40,7 @@ export function benchmarkLedger(
   if (!packaged || !value || !isAbsolute(value) || value.length > 1024) return undefined;
   try {
     const root = lstatSync(value);
-    const ledger = lstatSync(join(value, ".p13-budget"));
+    const ledger = lstatSync(join(value, ".p14-budget"));
     return root.isDirectory() && ledger.isDirectory() && realpathSync(value) === value
       ? value
       : undefined;

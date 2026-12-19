@@ -218,16 +218,16 @@ test("packaged benchmark accounting uses a valid operator ledger and reports it"
     }
   };
   expect(await accounting(null)).toMatchObject({ accounting: "session" });
-  // A root without a P13 ledger directory is not a ledger.
+  // A root without a P14 ledger directory is not a ledger.
   expect(await accounting(root)).toMatchObject({ accounting: "session" });
-  mkdirSync(join(root, ".p13-budget"));
+  mkdirSync(join(root, ".p14-budget"));
   expect(await accounting(root)).toMatchObject({ accounting: "ledger", generationPaused: false });
   const link = `${root}-link`;
   symlinkSync(root, link);
   expect(await accounting(link)).toMatchObject({ accounting: "session" });
   expect(await accounting("relative/ledger")).toMatchObject({ accounting: "session" });
   // Nothing was claimed by launching.
-  expect(readdirSync(join(root, ".p13-budget"))).toEqual([]);
+  expect(readdirSync(join(root, ".p14-budget"))).toEqual([]);
 });
 
 // AD-26: the package carries no development environment, ledger, diagnostics, workspace

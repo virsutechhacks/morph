@@ -19,6 +19,7 @@ export function metrics(model: AnalysisModel): AnalysisMetrics {
 // A missing or unreadable ledger is never exact, so the claim is refused with a budget error.
 const exactly = (directory: string, count: number) => {
   try {
+    if (!lstatSync(directory).isDirectory()) return false;
     const names = readdirSync(directory).sort((a, b) => Number(a) - Number(b));
     return (
       names.length === count &&
@@ -49,26 +50,30 @@ export class Budget {
   #stopped = false;
   constructor(
     private readonly directory: string,
-    private readonly phase: "p8" | "p9" | "p10" | "p12" | "p12v" | "p13" = "p8",
+    private readonly phase: "p8" | "p9" | "p10" | "p12" | "p12v" | "p13" | "p14" = "p8",
   ) {}
   get limit() {
-    return { p8: 6, p9: 12, p10: 3, p12: 7, p12v: 3, p13: 3 }[this.phase];
+    return { p8: 6, p9: 12, p10: 3, p12: 7, p12v: 3, p13: 3, p14: 8 }[this.phase];
   }
   #files() {
     if (this.phase === "p8") mkdirSync(this.directory, { recursive: true, mode: 0o700 });
     const earlier = (name: string, count: number) =>
       exactly(join(this.directory, "..", name), count);
+    // AD-50 freezes 29 prior claims, leaving eight spendable slots and one reserve.
+    const history = [
+      ["p8", 3],
+      ["p9", 11],
+      ["p10", 3],
+      ["p12", 7],
+      ["p12v", 3],
+      ["p13", 2],
+      ["p14", 0],
+    ] as const;
+    const index = history.findIndex(([phase]) => phase === this.phase);
     if (
-      (this.phase === "p10" ||
-        this.phase === "p12" ||
-        this.phase === "p12v" ||
-        this.phase === "p13") &&
+      index >= 2 &&
       (!isDirectory(this.directory) ||
-        !earlier(".p8-budget", 3) ||
-        !earlier(".p9-budget", 11) ||
-        (this.phase !== "p10" && !earlier(".p10-budget", 3)) ||
-        ((this.phase === "p12v" || this.phase === "p13") && !earlier(".p12-budget", 7)) ||
-        (this.phase === "p13" && !earlier(".p12v-budget", 3)))
+        !history.slice(0, index).every(([phase, count]) => earlier(`.${phase}-budget`, count)))
     )
       throw failure("gateway.budget_exhausted", "Cannot verify previous claims.");
     // C29 is provisioned once. Never bootstrap a replacement ledger on restart.

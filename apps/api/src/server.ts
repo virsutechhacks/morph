@@ -56,17 +56,17 @@ export function buildServer({
     }
   });
 
-  // Development spends only recorded benchmark claims. AD-49 authorizes the P13 ledger; earlier
+  // Development spends only recorded benchmark claims. AD-50 authorizes the P14 ledger; earlier
   // phase flags no longer enable dispatch. A packaged build given an operator benchmark ledger
   // spends that same restart-safe ledger. Only these authorized benchmarks retain rejected plans,
   // in a restricted ignored file. Other packaged builds keep one in-memory allowance per API
   // session, shared by Morph and workspaces, and never retain responses.
-  const paused = !!devEnvFile && config.MORPH_P13_AUTHORIZED !== "yes";
+  const paused = !!devEnvFile && config.MORPH_P14_AUTHORIZED !== "yes";
   const generationPaused = paused;
   const workspacePaused = paused;
   const ledger = devEnvFile ? dirname(devEnvFile) : benchmarkLedger;
   if (!paused) {
-    const budget = ledger ? new Budget(join(ledger, ".p13-budget"), "p13") : new SessionBudget();
+    const budget = ledger ? new Budget(join(ledger, ".p14-budget"), "p14") : new SessionBudget();
     const rejections = ledger ? planningLog(join(ledger, ".planning-diagnostics")) : undefined;
     registerGeneration(app, config, budget, credential, rejections);
     registerWorkspace(app, config, budget, credential, rejections);

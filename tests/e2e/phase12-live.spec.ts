@@ -6,9 +6,9 @@ import { captureWindow, inView, launch, snapshot, views } from "./helpers";
 import { exerciseQueries, measureMorph } from "./morph-measure";
 
 /**
- * P12 live acceptance (AD-47). `probe` captures and indexes the target locally with no Gateway
+ * P14 live acceptance (AD-50). `probe` captures and indexes the target locally with no Gateway
  * call. `live` runs exactly one Morph or workspace generation for one target, then exercises
- * only local controls and checks the P12 ledger did not move. One target per run, no retries;
+ * only local controls and checks the P14 ledger did not move. One target per run, no retries;
  * only counts, timings, application-owned status text and usage are printed, never page text.
  */
 const single = {
@@ -32,17 +32,15 @@ const pair = {
     "https://v2.tauri.app/concept/process-model/",
   ],
 } as const;
-const mode = process.env.MORPH_P12_BENCHMARK;
-const target = process.env.MORPH_P12_TARGET;
-// AD-49 runs write P13 screenshots; the committed P12 screenshots stay as their record.
-const shots = resolve(import.meta.dirname, "../../docs/design/screenshots/p13-live");
-// AD-49: live runs now spend the P13 ledger (AD-48 used the P12 verification ledger).
-const ledger = resolve(import.meta.dirname, "../../apps/api/.p13-budget");
+const mode = process.env.MORPH_P14_BENCHMARK;
+const target = process.env.MORPH_P14_TARGET;
+const shots = resolve(import.meta.dirname, "../../docs/design/screenshots/p14-live");
+const ledger = resolve(import.meta.dirname, "../../apps/api/.p14-budget");
 const claims = () => {
   try {
     return readdirSync(ledger).filter((n) => n !== "stop").length;
   } catch {
-    return 0;
+    throw new Error("Missing Phase 14 benchmark ledger");
   }
 };
 
@@ -137,11 +135,11 @@ function probe(page: Page, refs: { tabId: string; pageInstanceId: number }[], ob
   );
 }
 
-test("P12 live single-tab acceptance", async () => {
+test("P14 live single-tab acceptance", async () => {
   const chosen = single[target as keyof typeof single];
   test.skip(
     (mode !== "probe" && mode !== "live") || !chosen,
-    "Requires MORPH_P12_BENCHMARK=probe|live and MORPH_P12_TARGET=wikipedia|news",
+    "Requires MORPH_P14_BENCHMARK=probe|live and MORPH_P14_TARGET=wikipedia|news",
   );
   if (!chosen || test.info().retry || test.info().repeatEachIndex)
     throw new Error("Select one approved target. Repeats are disabled.");
@@ -160,7 +158,7 @@ test("P12 live single-tab acceptance", async () => {
         [{ tabId: tab.id, pageInstanceId: tab.pageInstanceId }],
         chosen.objective,
       );
-      console.info(`P12 probe ${name}`, JSON.stringify(report));
+      console.info(`P14 probe ${name}`, JSON.stringify(report));
       expect(report.outcomes).toEqual(["captured"]);
       expect(report.sources?.[0]?.records).toBeGreaterThan(0);
       return;
@@ -180,6 +178,8 @@ test("P12 live single-tab acceptance", async () => {
     await expect(surface.getByTestId("auto-morph-site")).toContainText("Auto Morph is off.");
     await expect(surface).toHaveAttribute("data-state", "idle");
     const startClaims = claims();
+    if (startClaims > 6 || readdirSync(ledger).includes("stop"))
+      throw new Error("Insufficient authorized attempts");
     await surface.getByRole("textbox", { name: "Objective", exact: true }).fill(chosen.objective);
     await surface.getByRole("checkbox", { name: /Send this objective/ }).check();
     const finish = await measureMorph(page, tab.id);
@@ -251,7 +251,7 @@ test("P12 live single-tab acceptance", async () => {
     const checks = await exerciseQueries(surface, report.linked);
     const seen = await local.evaluate((read) => read());
     console.info(
-      `P12 ${name}`,
+      `P14 ${name}`,
       JSON.stringify({ report, seen, stageText, counts, checks, desktopOverflow }),
     );
 
@@ -273,7 +273,7 @@ test("P12 live single-tab acceptance", async () => {
     await expect(surface.locator(".mu-stack")).toBeVisible();
     const after = claims();
     console.info(
-      "P12 usage",
+      "P14 usage",
       JSON.stringify({ generationClaims: generated - startClaims, localClaims: after - generated }),
     );
     expect(after).toBe(generated);
@@ -289,10 +289,10 @@ test("P12 live single-tab acceptance", async () => {
   }
 });
 
-test("P12 live workspace acceptance", async () => {
+test("P14 live workspace acceptance", async () => {
   test.skip(
     (mode !== "probe" && mode !== "live") || target !== "workspace",
-    "Requires MORPH_P12_BENCHMARK=probe|live and MORPH_P12_TARGET=workspace",
+    "Requires MORPH_P14_BENCHMARK=probe|live and MORPH_P14_TARGET=workspace",
   );
   if (test.info().retry || test.info().repeatEachIndex) throw new Error("Repeats are disabled.");
   test.setTimeout(300000);
@@ -310,7 +310,7 @@ test("P12 live workspace acceptance", async () => {
         tabs.map((t) => ({ tabId: t.id, pageInstanceId: t.pageInstanceId })),
         pair.objective,
       );
-      console.info("P12 probe workspace", JSON.stringify(report));
+      console.info("P14 probe workspace", JSON.stringify(report));
       expect(report.outcomes).toEqual(["captured", "captured"]);
       expect(report.sources?.every((s) => s.records > 0)).toBe(true);
       return;
@@ -318,6 +318,8 @@ test("P12 live workspace acceptance", async () => {
 
     const capture = shooter(app, page, "workspace");
     const startClaims = claims();
+    if (startClaims > 6 || readdirSync(ledger).includes("stop"))
+      throw new Error("Insufficient authorized attempts");
     const probeHandle = await page.evaluateHandle(() => {
       let start = 0;
       let completed: number | null = null;
@@ -431,7 +433,7 @@ test("P12 live workspace acceptance", async () => {
     };
     const generated = claims();
     const report = await probeHandle.evaluate((finish) => finish());
-    console.info("P12 workspace", JSON.stringify(report));
+    console.info("P14 workspace", JSON.stringify(report));
     if (report.state !== "completed") {
       console.info(
         "Terminal status",
@@ -488,7 +490,7 @@ test("P12 live workspace acceptance", async () => {
     await theme(page, "light");
     const after = claims();
     console.info(
-      "P12 workspace checks",
+      "P14 workspace checks",
       JSON.stringify({
         comparison,
         responsiveness,
@@ -507,7 +509,7 @@ test("P12 live workspace acceptance", async () => {
     await expect(view).toBeHidden();
     const opened = (await views(app)).attached[0]?.url.split("#")[0] ?? "";
     const navigated = pair.urls.some((u) => opened.startsWith(u.replace(/\/$/, "")));
-    console.info("P12 workspace navigation", JSON.stringify({ navigated }));
+    console.info("P14 workspace navigation", JSON.stringify({ navigated }));
     expect(navigated).toBe(true);
     expect(claims()).toBe(generated);
     expect(report.sources?.every((s) => s.status === "captured" && s.evidence > 0)).toBe(true);

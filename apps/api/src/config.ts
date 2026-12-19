@@ -24,6 +24,8 @@ export function loadConfig({ env, gatewayKey, devEnvFile }: LoadConfigInput): Ap
   const parsed = apiEnvironmentSchema.safeParse({
     MORPH_P12_AUTHORIZED: local.MORPH_P12_AUTHORIZED,
     MORPH_P12V_AUTHORIZED: local.MORPH_P12V_AUTHORIZED,
+    // AD-50 is scoped to the invoking development process, never persisted with a key.
+    MORPH_P14_AUTHORIZED: devEnvFile ? env.MORPH_P14_AUTHORIZED : undefined,
     MORPH_P13_AUTHORIZED: local.MORPH_P13_AUTHORIZED,
     MORPH_P10_AUTHORIZED: local.MORPH_P10_AUTHORIZED,
     MORPH_P9_AUTHORIZED: local.MORPH_P9_AUTHORIZED,

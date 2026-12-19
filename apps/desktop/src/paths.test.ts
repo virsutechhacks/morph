@@ -6,14 +6,14 @@ import { expect, test, vi } from "vitest";
 vi.mock("electron", () => ({ app: { isPackaged: true } }));
 const { benchmarkLedger } = await import("./paths.js");
 
-test("a packaged benchmark ledger must be a real absolute directory holding the P13 ledger", ({
+test("a packaged benchmark ledger must be a real absolute directory holding the P14 ledger", ({
   onTestFinished,
 }) => {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "morph-ledger-")));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
-  // Without a .p13-budget directory the build keeps its in-memory allowance.
+  // Without a .p14-budget directory the build keeps its in-memory allowance.
   expect(benchmarkLedger(root, true)).toBeUndefined();
-  mkdirSync(join(root, ".p13-budget"));
+  mkdirSync(join(root, ".p14-budget"));
   expect(benchmarkLedger(root, true)).toBe(root);
   // Development builds, relative paths, missing values and symbolic links are ignored.
   expect(benchmarkLedger(root, false)).toBeUndefined();
