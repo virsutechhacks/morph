@@ -137,3 +137,16 @@ test("broken SDK stream and promotion errors cannot succeed", async () => {
     expect(frames.at(-1)).toMatchObject({ state: "failed", error: { code } });
   }
 });
+
+test("a successful generation repair accounts for both provider completions", async () => {
+  let calls = 0;
+  const { frames, ledger } = await run(async (_m, _p, _s, delta) => {
+    delta(++calls === 1 ? "invalid" : response);
+    return { prompt: 20, completion: 4, total: 24 };
+  });
+  expect(ledger.consumed).toBe(3);
+  expect(frames.at(-1)).toMatchObject({
+    state: "completed",
+    metrics: { usage: { prompt: 40, completion: 8, total: 48 } },
+  });
+});

@@ -7,6 +7,7 @@ import {
   MorphError,
   maxProgram,
   type SemanticPlan,
+  type TokenUsage,
 } from "@morph/contracts";
 import { specification, validateProgram } from "@morph/openui-runtime/validate";
 import { generateSystemPrompt } from "@openuidev/lang-core";
@@ -98,6 +99,7 @@ export class GenerationService {
       if (result.state !== "completed")
         throw failure("analysis.invalid_output", "Analysis did not complete.");
       await check({ state: "review", plan: result.plan });
+      let usage: TokenUsage | null = { prompt: 0, completion: 0, total: 0 };
       for (;;) {
         const messages = generationMessages(result.plan, input, repair);
         let raw = "",
@@ -105,7 +107,7 @@ export class GenerationService {
           line = 0;
         signal.throwIfAborted();
         const consumed = this.budget.claim();
-        const usage = await this.transport(this.model, messages, signal, (delta) => {
+        const attemptUsage = await this.transport(this.model, messages, signal, (delta) => {
           signal.throwIfAborted();
           raw += delta;
           if (raw.length > maxProgram)
@@ -125,6 +127,13 @@ export class GenerationService {
           }
         });
         signal.throwIfAborted();
+        // A repaired result must include the preceding attempt. Never report a partial total.
+        if (!attemptUsage || !usage) usage = null;
+        else {
+          usage.prompt += attemptUsage.prompt;
+          usage.completion += attemptUsage.completion;
+          usage.total += attemptUsage.total;
+        }
         let program: string;
         try {
           program = validateProgram(raw, pack.records);
