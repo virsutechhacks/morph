@@ -208,3 +208,62 @@ test("a fence cannot hide prose, extra objects, invalid evidence or capabilities
     ),
   ).toBe(true);
 });
+
+test("plan v2 experience fields are grounded: aliases, media, requirements and coverage", () => {
+  const v2: PlanningContext = { ...context, media: ["m1"], requirements: ["r1", "r2"] };
+  const good = plan({
+    pattern: "explainer",
+    primary: ["e1"],
+    stages: ["e1", "e2"],
+    media: ["m1"],
+    coverage: [
+      { requirement: "r1", status: "supported", evidence: ["e1"] },
+      { requirement: "r2", status: "unsupported", evidence: [] },
+    ],
+  });
+  expect(explain(good, v2)).toEqual([]);
+  expect(parseOutput(good).pattern).toBe("explainer");
+  const bad = plan({
+    primary: ["e9"],
+    stages: ["e2", "e7"],
+    media: ["m1", "m4"],
+    coverage: [
+      { requirement: "r1", status: "supported", evidence: [] },
+      { requirement: "r2", status: "unsupported", evidence: ["e1"] },
+      { requirement: "r5", status: "partial", evidence: ["e1"] },
+      { requirement: "r1", status: "partial", evidence: ["e2"] },
+    ],
+  });
+  expect(explain(bad, v2).map((r) => [r.kind, r.path])).toEqual(
+    expect.arrayContaining([
+      ["unknown-alias", "primary.0"],
+      ["unknown-alias", "stages.1"],
+      ["unknown-media", "media.1"],
+      ["coverage-evidence", "coverage.0"],
+      ["coverage-evidence", "coverage.1"],
+      ["unknown-requirement", "coverage.2.requirement"],
+      ["unknown-requirement", "coverage.3.requirement"],
+    ]),
+  );
+  // Free text never enters the plan, even in the new fields.
+  expect(explain(plan({ pattern: "a stunning landing page" }), v2)[0]?.kind).toBe("schema");
+  expect(explain(plan({ media: ["https://evil.example/x.png"] }), v2)[0]?.kind).toBe("schema");
+  // Repair feedback stays fixed sentences without offending values.
+  const feedback = repairFeedback(explain(bad, v2)).join(" ");
+  expect(feedback).not.toMatch(/e9|e7|m4|r5/);
+});
+
+test("the planning prompt supplies requirement ids from the user's objective only", () => {
+  const { messages } = prompt("Learn how it works: its stages, and why it matters", {
+    aliases: new Map(),
+    evidence: 2,
+    media: [],
+    content: "{}",
+  });
+  expect(JSON.parse(messages[1]?.content ?? "{}").requirements).toEqual([
+    { id: "r1", text: "Learn how it works" },
+    { id: "r2", text: "its stages" },
+    { id: "r3", text: "why it matters" },
+  ]);
+  expect(messages[0]?.content).toContain("coverage");
+});

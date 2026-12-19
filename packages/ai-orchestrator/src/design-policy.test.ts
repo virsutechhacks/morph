@@ -6,7 +6,7 @@ import { designPolicy, designVersion } from "./design-policy.js";
 import { promptLibrary } from "./generation.js";
 
 test.each([1, 2])("validate every cloud design example with %i sources", async (n) => {
-  const { pack } = await fixture("Orchid flowers", n, "flowers", n === 2 ? 2 : 4);
+  const { pack } = await fixture("Orchid flowers", n, "flowers", n === 2 ? 2 : 4, 0, 2);
   for (const collections of [[], [{ alias: "c1", source: 1, available: n === 2 ? 2 : 4 }]]) {
     const options = designPolicy(n, collections.length, false);
     const prompt = generateSystemPrompt({
@@ -15,7 +15,9 @@ test.each([1, 2])("validate every cloud design example with %i sources", async (
       promptOptions: options,
     });
     expect(prompt).toContain(designVersion);
-    expect(Buffer.byteLength(prompt)).toBeLessThan((n === 1 ? 11595 : 12986) + 1200);
+    // morph-v3 adds the experience components and design-v2 its examples (measured in P14D).
+    expect(Buffer.byteLength(prompt)).toBeLessThan(26000);
+    console.info({ sources: n, collections: collections.length, bytes: Buffer.byteLength(prompt) });
     for (const example of options.examples) {
       expect(prompt).toContain(JSON.stringify(example).slice(1, -1));
       expect(

@@ -17,6 +17,8 @@ export async function fixture(
   objective = "flowers",
   rows = 2,
   table = 0,
+  /** Synthetic captioned images appended to the last source (P14D media registry). */
+  images = 0,
 ): Promise<AnalysisInput> {
   const cell = (text: string, header = false) => ({
     text,
@@ -90,6 +92,22 @@ export async function fixture(
                   ],
                 },
               ]
+            : []),
+          ...(index === count - 1
+            ? Array.from({ length: images }, (_, n) => ({
+                kind: "image" as const,
+                region: "main" as const,
+                anchor: null,
+                src: `https://upload.example.org/figure-${n}.png`,
+                alt: null,
+                caption: `${text} figure ${n}`,
+                width: 480,
+                height: 320,
+                naturalWidth: 960,
+                naturalHeight: 640,
+                href: null,
+                credit: null,
+              }))
             : []),
         ],
         navigation: [],

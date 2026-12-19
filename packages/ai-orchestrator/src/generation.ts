@@ -71,7 +71,11 @@ export function generationMessages(plan: SemanticPlan, input: Input, repair: boo
     },
     {
       role: "user" as const,
-      content: JSON.stringify({ objective: plan.objective, intent: plan.intent }),
+      content: JSON.stringify({
+        objective: plan.objective,
+        requirements: input.pack.requirements?.map(({ id, text }) => ({ id, text })),
+        intent: plan.intent,
+      }),
     },
     { role: "user" as const, content: view.content },
   ];
