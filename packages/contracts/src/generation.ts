@@ -115,6 +115,18 @@ export const gatewayAttemptSchema = z.strictObject({
   parserError: z
     .enum([
       "syntax",
+      "empty",
+      "message-envelope",
+      "fence",
+      "character",
+      "delimiter",
+      "identifier",
+      "expression",
+      "round-trip",
+      "argument",
+      "duplicate",
+      "section-label",
+      "lang-core",
       "structure",
       "evidence",
       "numeric",

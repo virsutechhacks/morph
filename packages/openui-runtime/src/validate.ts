@@ -17,17 +17,19 @@ export class ProgramError extends Error {
     super("Invalid OpenUI program");
   }
 }
-const reject = (issue: ProgramError["issue"] = "syntax"): never => {
+const reject = (issue: ProgramError["issue"]): never => {
   throw new ProgramError(issue);
 };
 function literal(node: ASTNode | undefined) {
-  return node?.k === "Str" ? node.v : reject();
+  return node?.k === "Str" ? node.v : reject("argument");
 }
 function array(node: ASTNode | undefined, limit: number) {
-  return node?.k === "Arr" && node.els.length > 0 && node.els.length <= limit ? node.els : reject();
+  return node?.k === "Arr" && node.els.length > 0 && node.els.length <= limit
+    ? node.els
+    : reject("argument");
 }
 function unique(ids: string[]) {
-  if (new Set(ids).size !== ids.length) reject();
+  if (new Set(ids).size !== ids.length) reject("duplicate");
 }
 function compact(value: string) {
   return value.replace(/"[^"]*"|\s+/g, (part) => (part.startsWith('"') ? part : ""));
@@ -45,36 +47,41 @@ function serialize(node: ASTNode): string {
     case "Str":
       return JSON.stringify(node.v);
     default:
-      return reject();
+      return reject("expression");
   }
 }
 export function validateProgram(raw: string, records: Evidence[], final = true) {
   if (raw.length > maxProgram) reject("limit");
   let text = raw.trim().replace(/^\x60\x60\x60(?:openui(?:-lang)?)?\s*\n/i, "");
   if (text !== raw.trim()) {
-    if (final && !text.endsWith("```")) reject();
+    if (final && !text.endsWith("```")) reject("fence");
     text = text.replace(/\n\s*\x60\x60\x60$/, "").trim();
   }
-  if (!text && !final) return "";
-  if (!/^[\w"=(),.[\]\s]+$/.test(text)) reject();
+  if (!text) return final ? reject("empty") : "";
+  if (text.startsWith("]]>openui:")) reject("message-envelope");
+  if (text.includes("```")) reject("fence");
+  if (!/^[\w"=(),.[\]\s]+$/.test(text)) reject("character");
   let depth = 0;
   for (const c of text) {
     if (c === "(" || c === "[") depth++;
     if (c === ")" || c === "]") depth--;
-    if (depth < 0 || depth > 14) reject("limit");
+    if (depth < 0) reject("delimiter");
+    if (depth > 14) reject("limit");
   }
-  if (depth) return final ? reject() : "";
+  if (depth) return final ? reject("delimiter") : "";
   const statements = split(tokenize(text));
-  if (statements.length > 64 || statements[0]?.id !== "root") reject("structure");
+  if (statements.length > 64) reject("limit");
+  if (statements[0]?.id !== "root") reject("structure");
   const nodes = new Map<string, ASTNode>();
   const lines = statements.map(({ id, tokens }) => {
-    if (!/^[a-z][a-zA-Z0-9_]{0,39}$/.test(id) || nodes.has(id) || id in Object.prototype) reject();
+    if (!/^[a-z][a-zA-Z0-9_]{0,39}$/.test(id) || nodes.has(id) || id in Object.prototype)
+      reject("identifier");
     const node = parseExpression(tokens);
     if (node.k !== "Comp" || !Object.hasOwn(defs, node.name)) reject("component");
     nodes.set(id, node);
     return `${id}=${serialize(node)}`;
   });
-  if (compact(text) !== lines.join("")) reject();
+  if (compact(text) !== lines.join("")) reject("round-trip");
   const used = new Set<string>();
   let count = 0;
   let facts = 0;
@@ -98,11 +105,11 @@ export function validateProgram(raw: string, records: Evidence[], final = true) 
     if ("children" in properties) {
       if (parent === "Grid" || (parent === "Section" && name !== "Grid")) reject("structure");
       if (name === "Section" && !defs.Section.properties.label.enum.includes(literal(args[0])))
-        reject();
+        reject("section-label");
       const children = array(args.at(-1), properties.children.maxItems)
         .map((n) => expand(n, name, level + 1))
         .filter(Boolean);
-      if (!children.length) return final ? reject() : "";
+      if (!children.length) return final ? reject("structure") : "";
       if (name === "Tabs") unique(children.map((c) => c.split(",")[0] ?? ""));
       return (
         name +
@@ -141,7 +148,7 @@ export function validateProgram(raw: string, records: Evidence[], final = true) 
       if (name === "OpenSource" && items[0]?.record.reference.presence !== "present")
         reject("evidence");
       if (name === "Metric" || name.endsWith("Chart")) {
-        if (name !== "Metric" && items.length < 2) reject();
+        if (name !== "Metric" && items.length < 2) reject("numeric");
         try {
           numeric(items);
         } catch {
@@ -164,6 +171,6 @@ export function validateProgram(raw: string, records: Evidence[], final = true) 
     meta.incomplete ||
     meta.orphaned.length
   )
-    reject();
+    reject("lang-core");
   return program;
 }

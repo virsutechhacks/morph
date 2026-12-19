@@ -103,3 +103,23 @@ test("chart values come from exact compatible fields and preserve source units",
     expect(() => validateProgram(program, pack.records)).toThrow();
   }
 });
+
+test("report a bounded validation gate without reflecting program text", async () => {
+  const { pack } = await fixture();
+  for (const [source, issue] of [
+    ["", "empty"],
+    ["]]>openui:content\nprivate", "message-envelope"],
+    ["```openui\nprivate", "fence"],
+    ["root=Stack([Paragraph('private')])", "character"],
+    ['root=Stack([Paragraph("private")]', "delimiter"],
+    ['root=Stack([x])\nx=Paragraph("e1")\nx=Paragraph("private")', "identifier"],
+    ['root=Stack([Paragraph("e1") Paragraph("e2")])', "round-trip"],
+    ['root=Stack([Section("private",[Paragraph("e1")])])', "section-label"],
+    ['root=Stack([RecordList(["e1","e1"])])', "duplicate"],
+    ['root=Stack([Paragraph("e99")])', "evidence"],
+  ] as const) {
+    expect(() => validateProgram(source, pack.records)).toThrow(
+      expect.objectContaining({ issue, message: "Invalid OpenUI program" }),
+    );
+  }
+});
