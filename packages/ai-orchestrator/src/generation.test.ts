@@ -330,3 +330,31 @@ test("ordered Gateway envelope deltas emit only independently valid canonical pr
   expect(outputs.join("")).not.toContain("]]>");
   expect(frames.at(-1)).toMatchObject({ state: "completed", metrics: { usage: { total: 60 } } });
 });
+
+test("the prompt omits components a request cannot use and saves measured bytes", async () => {
+  const { generateSystemPrompt } = await import("@openuidev/lang-core");
+  const { specification } = await import("@morph/openui-runtime/validate");
+  const { promptLibrary } = await import("./generation.js");
+  const bytes = (library: typeof specification) =>
+    Buffer.byteLength(
+      generateSystemPrompt({ cloud: true, library, promptOptions: { additionalRules: [] } }),
+    );
+  const single = promptLibrary(1);
+  const multi = promptLibrary(2);
+  const names = (library: typeof specification) => [
+    ...Object.keys(library.components),
+    ...JSON.stringify(library.schema)
+      .matchAll(/\$defs\/(\w+)/g)
+      .map((m) => m[1]),
+    ...Object.values(library.components).flatMap((c) => c.signature.match(/\b[A-Z]\w+/g) ?? []),
+  ];
+  expect(names(single)).not.toContain("SourceSection");
+  expect(names(single)).toContain("LoadMore");
+  expect(names(multi)).not.toContain("LoadMore");
+  expect(names(multi)).toContain("SourceSection");
+  // The full library is unchanged for validation.
+  expect(JSON.stringify(specification)).toContain("SourceSection");
+  const full = bytes(specification);
+  expect(full - bytes(promptLibrary(1))).toBeGreaterThan(900);
+  expect(full - bytes(promptLibrary(2))).toBeGreaterThan(150);
+});

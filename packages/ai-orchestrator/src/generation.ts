@@ -35,6 +35,41 @@ const multiRules = [
 const collectionRule =
   'Collections such as "c1" show every captured record of that container locally. Use a collection id alone in RecordList, CardCollection, DataTable or Selection, e.g. RecordList(["c1"]), instead of listing its sampled records; inside SourceSection use only that source\'s collections.';
 type Input = AnalysisInput & { collections?: readonly CollectionSummary[] };
+type Spec = typeof specification;
+/**
+ * The library shown to the model, without components the request cannot use (AD-47): source
+ * sections need more than one source, and workspaces cannot load more records. The validator
+ * still checks every program against the complete library, so this only removes prompt bytes.
+ */
+export function promptLibrary(sources: number): Spec {
+  const omit = new Set(sources > 1 ? ["LoadMore"] : ["SourceSection"]);
+  const ref = (value: unknown) =>
+    typeof value === "object" &&
+    value !== null &&
+    typeof (value as { $ref?: unknown }).$ref === "string" &&
+    omit.has(((value as { $ref: string }).$ref.split("/").at(-1) ?? "") as string);
+  // Union signatures such as "Stack(children: (A | B)[])" also name the omitted components.
+  const sign = (text: string) =>
+    [...omit].reduce(
+      (out, name) =>
+        out.replace(new RegExp(`\\s*\\|\\s*${name}\\b|\\b${name}\\s*\\|\\s*`, "g"), ""),
+      text,
+    );
+  const prune = (value: unknown): unknown => {
+    if (typeof value === "string") return sign(value);
+    if (Array.isArray(value)) return value.filter((v) => !ref(v)).map(prune);
+    if (typeof value !== "object" || value === null) return value;
+    return Object.fromEntries(
+      Object.entries(value)
+        .filter(([key]) => !omit.has(key))
+        .map(([key, v]) => [
+          key,
+          key === "required" && Array.isArray(v) ? v.filter((n) => !omit.has(n)) : prune(v),
+        ]),
+    );
+  };
+  return prune(specification) as Spec;
+}
 export function generationMessages(plan: SemanticPlan, input: Input, repair: boolean) {
   const collections = input.collections ?? [];
   const view = project(input.pack, collections);
@@ -51,7 +86,7 @@ export function generationMessages(plan: SemanticPlan, input: Input, repair: boo
       role: "system" as const,
       content: generateSystemPrompt({
         cloud: true,
-        library: specification,
+        library: promptLibrary(input.pack.sources.length),
         promptOptions: { additionalRules },
       }),
     },
