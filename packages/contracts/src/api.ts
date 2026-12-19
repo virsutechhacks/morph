@@ -7,6 +7,8 @@ export const apiHealthSchema = z.object({
   generationPaused: z.boolean().optional(),
   workspacePaused: z.boolean().optional(),
   gatewayCredential: z.enum(["configured", "missing"]),
+  /** Where the active key came from. Never the key itself. */
+  credentialSource: z.enum(["secure-storage", "development", "none"]).optional(),
   models: z.object({ analysis: z.string(), generation: z.string() }),
 });
 export type ApiHealth = z.infer<typeof apiHealthSchema>;
@@ -31,8 +33,16 @@ export const apiBootstrapMessageSchema = z.object({
 });
 export type ApiBootstrapMessage = z.infer<typeof apiBootstrapMessageSchema>;
 
+/** Replaces (or, when absent, removes) the secure-storage key of the running API (AD-47). */
+export const apiCredentialMessageSchema = z.strictObject({
+  type: z.literal("credential"),
+  gatewayKey: z.string().min(1).max(512).optional(),
+});
+export type ApiCredentialMessage = z.infer<typeof apiCredentialMessageSchema>;
+
 export const apiReadyMessageSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("listening"), port: z.number().int().min(1).max(65535) }),
   z.object({ type: z.literal("fatal"), reason: z.string() }),
+  z.object({ type: z.literal("credential-applied") }),
 ]);
 export type ApiReadyMessage = z.infer<typeof apiReadyMessageSchema>;

@@ -286,6 +286,10 @@ export const morphEventSchema = z.strictObject({
     "loading",
   ]),
   message: z.string().max(2000),
+  /** Started by Auto Morph for an allowed origin rather than by a direct request. */
+  automatic: z.boolean().optional(),
+  /** The completed result was reused from this session without a Gateway request. */
+  reused: z.boolean().optional(),
   program: z.string().max(maxProgram).optional(),
   pack: contextPackSchema.optional(),
   collections: z.array(localCollectionSchema).max(maxCollections).optional(),

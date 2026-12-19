@@ -53,8 +53,13 @@ export const workspaceSourceSchema = workspaceSourceRefSchema.extend({
   local: count,
 });
 export type WorkspaceSource = z.infer<typeof workspaceSourceSchema>;
+/**
+ * confirming: a selected source became unavailable while it was read. The workspace waits for an
+ * explicit decision before it continues with fewer sources (AD-47).
+ */
 export const workspaceStateSchema = z.enum([
   "capturing",
+  "confirming",
   "analyzing",
   "generating",
   "streaming",
@@ -97,6 +102,8 @@ export const workspaceCommandSchema = z.discriminatedUnion("type", [
     consent: z.literal(true),
   }),
   z.strictObject({ ...generation, type: z.literal("cancel") }),
+  /** Continue with the sources that remain after one became unavailable. */
+  z.strictObject({ ...generation, type: z.literal("continue") }),
   z.strictObject({
     ...generation,
     type: z.literal("open"),

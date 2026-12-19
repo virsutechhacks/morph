@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { analysisEventSchema, analysisRequestSchema } from "./analysis.js";
 import { apiConnectionStateSchema } from "./api.js";
+import { autoMorphCommandSchema, autoMorphPreferencesSchema } from "./automorph.js";
 import {
   browserCommandResultSchema,
   browserCommandSchema,
@@ -14,6 +15,7 @@ import {
   viewBackdropSchema,
 } from "./browser.js";
 import { contextRequestSchema, databaseStatusSchema, inspectionSchema } from "./context.js";
+import { credentialStatusSchema, gatewayKeyInputSchema } from "./credentials.js";
 import { resultSchema } from "./errors.js";
 import { morphCommandSchema, morphEventSchema } from "./generation.js";
 import {
@@ -72,6 +74,21 @@ export const ipcContract = {
   "theme:get": { request: z.undefined(), response: resultSchema(themeStateSchema) },
   "theme:set": { request: themePreferenceSchema, response: resultSchema(themeStateSchema) },
   "api:get-state": { request: z.undefined(), response: resultSchema(apiConnectionStateSchema) },
+  /** Credential status only. The key crosses this boundary once, inbound, in credential:set. */
+  "credential:status": { request: z.undefined(), response: resultSchema(credentialStatusSchema) },
+  "credential:set": {
+    request: gatewayKeyInputSchema,
+    response: resultSchema(credentialStatusSchema),
+  },
+  "credential:remove": {
+    request: z.undefined(),
+    response: resultSchema(credentialStatusSchema),
+  },
+  "automorph:get": { request: z.undefined(), response: resultSchema(autoMorphPreferencesSchema) },
+  "automorph:command": {
+    request: autoMorphCommandSchema,
+    response: resultSchema(autoMorphPreferencesSchema),
+  },
   "browser:get-state": { request: z.undefined(), response: resultSchema(browserSnapshotSchema) },
   "browser:execute": {
     request: browserCommandSchema,
@@ -130,6 +147,7 @@ export const ipcEventContract = {
   "api:state-changed": apiConnectionStateSchema,
   "browser:state-changed": browserSnapshotSchema,
   "preferences:changed": browserPreferencesSchema,
+  "automorph:changed": autoMorphPreferencesSchema,
   "ui:command": uiCommandEventSchema,
   "capture:updated": captureUpdateEventSchema,
   "context:changed": tabIdSchema,
@@ -158,6 +176,16 @@ export interface MorphBridge {
   api: {
     getState(): Promise<IpcResponse<"api:get-state">>;
     onStateChanged(listener: (state: IpcEventPayload<"api:state-changed">) => void): () => void;
+  };
+  credential: {
+    status(): Promise<IpcResponse<"credential:status">>;
+    set(request: IpcRequest<"credential:set">): Promise<IpcResponse<"credential:set">>;
+    remove(): Promise<IpcResponse<"credential:remove">>;
+  };
+  autoMorph: {
+    get(): Promise<IpcResponse<"automorph:get">>;
+    command(request: IpcRequest<"automorph:command">): Promise<IpcResponse<"automorph:command">>;
+    onChanged(listener: (prefs: IpcEventPayload<"automorph:changed">) => void): () => void;
   };
   browser: {
     getState(): Promise<IpcResponse<"browser:get-state">>;
