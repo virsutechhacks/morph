@@ -34,7 +34,8 @@ export function contentTerms(text: string): string[] {
     if (word.length < 2 || STOP.has(word)) continue;
     terms.push(word.slice(0, 64));
     // "stages" also finds "stage"; "processes" also finds "process".
-    if (/[^s]s$/.test(word) && word.length > 3) terms.push(word.slice(0, -1));
+    if (/[^s]s$/.test(word) && !/(?:is|us|as|ous)$/.test(word) && word.length > 3)
+      terms.push(word.slice(0, -1));
     if (/(?:ss|x|ch|sh)es$/.test(word)) terms.push(word.slice(0, -2));
   }
   return [...new Set(terms)];
@@ -42,8 +43,9 @@ export function contentTerms(text: string): string[] {
 
 /**
  * Splits at colons, semicolons, question marks, sentence ends, commas and "and" before a new
- * question word. A single-part objective yields one requirement. Parts without content words
- * are dropped; at most five remain.
+ * question word. A single-part objective yields one requirement. A part made only of common
+ * words (such as "why it matters") is still a requirement: it retrieves with the objective's
+ * subject terms, so it is never silently ignored. At most five remain.
  */
 export function objectiveRequirements(objective: string): Requirement[] {
   const parts = objective
@@ -52,13 +54,17 @@ export function objectiveRequirements(objective: string): Requirement[] {
       /[:;?!]|\.(?:\s|$)|,\s*(?:and\s+|or\s+)?|\s+(?:and|or)\s+(?=(?:how|what|why|where|when|which|who|whether|its|their)\b)/i,
     )
     .map((part) => part.trim().replace(/^(?:and|or)\s+/i, ""))
-    .filter(Boolean);
+    .filter((part) => /[\p{L}\p{N}]{2,}/u.test(part));
+  const subject = contentTerms(objective).slice(0, 4);
   const out: Requirement[] = [];
   for (const part of parts) {
-    const terms = contentTerms(part).slice(0, 8);
-    if (!terms.length || out.length >= maxRequirements) continue;
-    if (out.some((r) => r.terms.join() === terms.join())) continue;
-    out.push({ id: `r${out.length + 1}`, text: part.slice(0, 200), terms });
+    if (out.length >= maxRequirements) break;
+    const own = contentTerms(part).slice(0, 8);
+    const words = (part.toLowerCase().match(/[\p{L}\p{N}]{2,}/gu) ?? []).slice(0, 8);
+    const terms = own.length ? own : subject.length ? subject : words;
+    const text = part.slice(0, 200);
+    if (!terms.length || out.some((r) => r.text.toLowerCase() === text.toLowerCase())) continue;
+    out.push({ id: `r${out.length + 1}`, text, terms });
   }
   return out;
 }
