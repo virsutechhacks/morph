@@ -159,7 +159,12 @@ export class SnapshotDatabase {
         index.run(
           item.order + 1,
           item.text,
-          [...item.headings, ...item.fields.map((f) => f.label)].join(" "),
+          [
+            ...item.headings,
+            item.table?.caption,
+            item.table?.rowLabel,
+            ...item.fields.map((f) => f.label),
+          ].join(" "),
         );
       }
       for (const h of graph.historicalEvidence)

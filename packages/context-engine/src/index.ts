@@ -60,7 +60,7 @@ function limitations(pack: ContextPack) {
   for (const r of pack.records) {
     if (r.reference.presence === "previously-observed") flags.add("previously-observed");
     if (r.confidence === "ambiguous") flags.add("ambiguous-identity");
-    const identity = r.fields[0]?.text;
+    const identity = r.table?.rowLabel ?? r.fields[0]?.text;
     for (const field of r.fields) {
       if (!field.text) flags.add("missing-values");
       const value = field.value;

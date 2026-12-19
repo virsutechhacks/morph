@@ -250,6 +250,17 @@ test("nested sections keep repeated text apart, and grouped tables keep their he
 
   const table = blocks(graph, "table")[0];
   expect(table?.caption).toBe("Revenue by region");
+  const context = await page.evaluate(async (captureId) => {
+    const status = await window.morph?.context.status();
+    const pin =
+      status?.ok && status.value.snapshots.find((s) => s.key.captureId === captureId)?.key;
+    if (!pin) throw new Error("Missing table snapshot");
+    return window.morph?.context.inspect({ objective: "West", sources: [pin] });
+  }, graph.captureId);
+  if (!context?.ok) throw new Error("Missing table context");
+  const west = context.value.pack.records.filter((r) => r.table?.rowLabel === "West");
+  expect(west).toHaveLength(2);
+  expect(west[1]?.fields[0]?.label).toBe("2025 / Q1");
   expect(table?.columns.map((c) => c.label)).toEqual([
     "Region",
     "2025 / Q1",

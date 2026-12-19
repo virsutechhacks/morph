@@ -51,6 +51,7 @@ export const snapshotInfoSchema = z.strictObject({
 });
 export type SnapshotInfo = z.infer<typeof snapshotInfoSchema>;
 const fieldSchema = z.strictObject({
+  columns: z.array(z.string().nullable()).max(64).optional(),
   label: z.string().nullable(),
   labelSource: z.enum(["markup", "class-name", "generated"]).nullable(),
   text: z.string().nullable(),
@@ -58,6 +59,9 @@ const fieldSchema = z.strictObject({
   url: z.string().nullable(),
 });
 export const evidenceSchema = z.strictObject({
+  table: z
+    .strictObject({ caption: z.string().nullable(), rowLabel: z.string().nullable() })
+    .optional(),
   reference: durableReferenceSchema,
   previousEvidenceId: evidenceIdSchema.nullable(),
   lastSeenRevision: count,

@@ -42,11 +42,13 @@ export function* projectEvidence(graph: PageGraphBody, key: SnapshotKey): Genera
       >,
       text: string,
       fields: Evidence["fields"],
+      table?: Evidence["table"],
     ): Evidence => {
       const ref = sourceReference({ ...graph, blocks: [host], historicalEvidence: [] }, unit.id);
       if (!ref || ref.presence === "removed" || unit.lastSeenRevision > key.captureRevision)
         throw new Error("Invalid evidence");
       return {
+        ...(table ? { table } : {}),
         reference: { ...ref, sessionId: key.sessionId, snapshotId: key.snapshotId },
         previousEvidenceId: unit.previousEvidenceId,
         lastSeenRevision: unit.lastSeenRevision,
@@ -58,24 +60,36 @@ export function* projectEvidence(graph: PageGraphBody, key: SnapshotKey): Genera
         text,
         fields,
         instructionLike:
-          block.instructionLike || isInstructionLike(text) || headings.some(isInstructionLike),
+          block.instructionLike ||
+          isInstructionLike(text) ||
+          headings.some(isInstructionLike) ||
+          fields.some((f) => isInstructionLike(f.label ?? "")) ||
+          isInstructionLike(table?.caption ?? "") ||
+          isInstructionLike(table?.rowLabel ?? ""),
       };
     };
     yield project(block, block, blockText(block), []);
     if (block.kind === "table") {
       for (const row of block.rows) {
-        const fields = row.cells.map((c) => ({
-          label: block.columns[c.column]?.label ?? null,
-          labelSource: "markup" as const,
-          text: c.text,
-          value: c.value,
-          url: c.links[0]?.url ?? null,
-        }));
+        const fields = row.cells.map((c) => {
+          const columns = block.columns
+            .slice(c.column, c.column + c.colspan)
+            .map((col) => col.label);
+          return {
+            columns,
+            label: columns.filter(Boolean).join(" | ") || null,
+            labelSource: "markup" as const,
+            text: c.text,
+            value: c.value,
+            url: c.links[0]?.url ?? null,
+          };
+        });
         yield project(
           { ...block, rows: [row] },
           row,
           row.cells.map((c) => c.text).join(" | "),
           fields,
+          { caption: block.caption, rowLabel: row.label },
         );
       }
     } else if (block.kind === "dataset") {
