@@ -43,6 +43,7 @@ import {
 import { hostOf, tabLabel } from "../../lib/url";
 import { toggleSidebar } from "../../lib/use-shell-sync";
 import { Favicon } from "../shell/favicon";
+import { switchView } from "../shell/morph-view";
 
 interface PaletteItem {
   id: string;
@@ -457,15 +458,17 @@ function buildItems(
     items.push(item);
   }
 
-  // 6. Future Morph capabilities: listed honestly as unavailable until their tasks ship.
+  // 6. Manual Morph is available on loaded pages.
   if (!query || matches(query, "morph", "workspace", "ai")) {
     items.push(
       {
         id: "morph",
-        group: "Not Available Yet",
+        group: "Commands",
         label: "Morph This Page",
         icon: Sparkles,
-        hint: "Future release",
+        ...(current?.lifecycle === "ready"
+          ? { run: () => switchView(current, "morph") }
+          : { hint: "Open a page first" }),
       },
       {
         id: "workspace",

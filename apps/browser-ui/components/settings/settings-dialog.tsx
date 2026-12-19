@@ -187,9 +187,13 @@ function Section({ section }: { section: SettingsSection }) {
             </Button>
           </Row>
           <Note>
-            To restore your session, MORPH stores tab addresses, titles and site icons. Page
-            content, form data and passwords are not stored by MORPH. Cookies and site data are kept
-            by the built-in Chromium engine.
+            MORPH stores tab addresses, titles and site icons for session restore. Morph keeps
+            captured excerpts and generated views in session memory. Closing the tab releases that
+            view. Chromium manages cookies and site data.
+          </Note>
+          <Note>
+            With your consent, OpenUI Gateway processes eligible public content and your objective.
+            Promotional models may use requests for training. Do not include private information.
           </Note>
           <Note>
             Website requests for the camera, microphone, location, notifications and devices are
@@ -228,7 +232,9 @@ function Section({ section }: { section: SettingsSection }) {
           <dt className="text-text-secondary-chrome">Local service</dt>
           <dd data-testid="api-state">{api?.state ?? "-"}</dd>
           <p className="col-span-2 pt-3 text-meta text-text-secondary-chrome">
-            Morph View and AI workspaces are not available in this build.
+            Manual Morph sends eligible public excerpts and your objective to OpenUI Gateway with
+            your consent. Free models may use requests for training. Auto Morph and workspaces are
+            off.
           </p>
         </dl>
       );

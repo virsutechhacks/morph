@@ -8,6 +8,7 @@ import { getBridge } from "../../lib/bridge";
 import { runCommand, useShell } from "../../lib/store";
 import { isCertificateError, tabLabel } from "../../lib/url";
 import { Favicon } from "./favicon";
+import { MorphViews } from "./morph-view";
 import { NewTabPage } from "./new-tab-page";
 
 /**
@@ -59,7 +60,10 @@ export function Canvas({ tab }: { tab: TabSnapshot | null }) {
       data-testid="canvas"
       className="relative mr-2 mb-2 min-h-0 min-w-0 flex-1 overflow-hidden rounded-canvas border border-border bg-canvas"
     >
-      <CanvasContent tab={tab} covered={overlay !== null} backdrop={backdrop} />
+      {tab?.viewMode !== "morph" && (
+        <CanvasContent tab={tab} covered={overlay !== null} backdrop={backdrop} />
+      )}
+      <MorphViews active={tab} />
     </main>
   );
 }

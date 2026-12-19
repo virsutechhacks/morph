@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { runCommand, useShell } from "../../lib/store";
 import { splitUrl } from "../../lib/url";
 import { toggleSidebar } from "../../lib/use-shell-sync";
+import { switchView } from "./morph-view";
 
 /** Navigation toolbar (44 px). Controls are enabled only when main reports they can act. */
 export function Toolbar({
@@ -67,6 +68,21 @@ export function Toolbar({
         )}
       </div>
       <AddressField tab={tab} />
+      {tab && (
+        <div className="morph-no-drag mv-switch">
+          {(["original", "morph"] as const).map((mode) => (
+            <button
+              key={mode}
+              type="button"
+              disabled={mode === "morph" && tab.lifecycle !== "ready"}
+              aria-pressed={(tab.viewMode ?? "original") === mode}
+              onClick={() => void switchView(tab, mode)}
+            >
+              {mode === "morph" ? "Morph" : "Original"}
+            </button>
+          ))}
+        </div>
+      )}
       <Notice tab={tab} />
       {loading ? (
         <div

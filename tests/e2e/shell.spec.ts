@@ -154,10 +154,13 @@ test("the palette searches open tabs and runs only implemented commands", async 
   await page.keyboard.press("Meta+k");
   await page.getByTestId("palette-input").fill("morph");
   const morph = page.getByTestId("palette-item").filter({ hasText: "Morph This Page" });
-  await expect(morph).toHaveAttribute("aria-disabled", "true");
-  await morph.click({ force: true });
-  await expect(page.getByTestId("palette-input")).toBeVisible();
-  await page.keyboard.press("Escape");
+  await expect(morph).toHaveAttribute("aria-disabled", "false");
+  await morph.click();
+  await expect(page.getByTestId("morph-view")).toBeVisible();
+  await expect(page.getByTestId("morph-view")).toContainText(/HTTPS|credential unavailable/);
+  await expect.poll(async () => (await views(app)).attached.length).toBe(0);
+  await page.getByRole("button", { name: "Original", exact: true }).click();
+  await expectViewFitsCanvas();
 });
 
 test("light and dark themes apply to the shell from main", async () => {

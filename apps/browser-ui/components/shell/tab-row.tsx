@@ -2,7 +2,7 @@
 
 import type { TabSnapshot } from "@morph/contracts";
 import { cn, Icon } from "@morph/design-system";
-import { X } from "lucide-react";
+import { PanelsTopLeft, X } from "lucide-react";
 import type { DragEvent, KeyboardEvent } from "react";
 import { getBridge } from "../../lib/bridge";
 import { runCommand } from "../../lib/store";
@@ -83,6 +83,7 @@ export function TabRow({
       >
         {label}
       </span>
+      {tab.viewMode === "morph" && <Icon icon={PanelsTopLeft} size={16} />}
       <button
         type="button"
         tabIndex={-1}

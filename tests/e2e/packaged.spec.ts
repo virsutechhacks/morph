@@ -2,7 +2,8 @@ import { existsSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { resolve } from "node:path";
 import { _electron as electron, expect, test } from "@playwright/test";
-import { tempProfile } from "./helpers";
+import { startFixtureServer } from "../fixtures/server";
+import { tempProfile, views } from "./helpers";
 
 // Packaged smoke test: runs only after `pnpm package:dir` (unsigned macOS arm64 build).
 const executablePath = resolve(
@@ -39,7 +40,24 @@ test("packaged app serves the static export with no Next server and starts the m
         : null;
     });
     expect(credential).toBe("missing");
-    // Page capture and its inspector are development-only until F04 (AD-42).
+    await page.keyboard.press("Escape");
+    const fx = await startFixtureServer();
+    try {
+      await page.getByTestId("new-tab-input").fill(`${fx.origin}/a`);
+      await page.getByTestId("new-tab-input").press("Enter");
+      const morph = page.getByRole("button", { name: "Morph", exact: true });
+      await expect(morph).toBeEnabled();
+      const id = (await views(app)).attached[0]?.webContentsId;
+      expect(id).toBeDefined();
+      await morph.click();
+      await expect(page.getByTestId("morph-view")).toContainText("Gateway credential unavailable");
+      await expect(page.getByRole("button", { name: "Morph this page" })).toHaveCount(0);
+      await page.getByRole("button", { name: "Original", exact: true }).click();
+      await expect.poll(async () => (await views(app)).attached[0]?.webContentsId).toBe(id);
+    } finally {
+      await fx.close();
+    }
+    // Raw capture and inspector controls stay development-only.
     expect(
       await app.evaluate(
         ({ Menu }) => !!Menu.getApplicationMenu()?.getMenuItemById("graph-inspector"),
