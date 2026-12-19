@@ -1,86 +1,18 @@
-# Phase 14 handoff, 2026-12-20
+# Phase 14 handoff · 20 December 2026
 
-AD-50 authorizes P14A–C only on `phase-7-context`. Clean start at `4e922cb`. P14A component and planning passes verified. P14B policy verified, shell work in progress. Reviewed the P13 audit gallery and verified the history of `93d9c14`. Preserve all 29 claims listed below. The owner confirmed replacement key configuration. No Phase 14 calls yet. The planning and service suites passed 27 tests. The ledger and API checks passed 18 tests. The design and generation tests passed 26 checks, and all five Electron gallery, Morph and workspace checks passed. Next authorized work is browser polish, secure packaging and live verification.
+**P14A–C verified under AD-50, awaiting owner review. Next authorized action is none.** Remain on `phase-7-context`. Started clean at `4e922cb`. Implementation through `dd58b43`, screenshots at `dca2b10`, followed by local verification records. No push, merge, amendment, dependency change or Phase 15 work.
 
-## Phase 13 baseline (historical)
+[Phase 14 report and exact commands](../engineering/P14_REPORT.md) · [Registry](../tasks/REGISTRY.md) · [Decision](../decisions/LOCK.md) · [Live gallery](../design/screenshots/p14-live/) · [Fixtures](../design/screenshots/p14-fixtures/)
 
-**Phase 13 (AD-49) is complete and awaits review.**
+## Verified
 
-- **Verified:** P13-01 to P13-06 and P13-08.
-- **P13-07:** the live workspace run was made once and failed in planning. Generation was never dispatched.
+- The orchestrator accepts one outer JSON fence before all strict checks and applies `morph-design-v1`. OpenUI presentation, browser chrome, motion, recovery, accounting and package verification changed. See the report for paths, history and evidence.
+- Hacker News displayed 30 verified records. Wikipedia passed after one invalid alias repair. Electron and Tauri completed in an extracted package, closing P13-07. One related pair had corroboration, two stayed separate. No local interaction spent a claim.
+- Build, typecheck, lint, 479 tests in 44 files, 74 Electron checks with 28 opt-in skips, 11 public smoke checks, all 4 extracted-package checks and final two-theme gallery passed. Production audit reported no known vulnerabilities.
+- Live images predate the final fixes for paragraph-length headings and repetitive metadata. The fixes passed offline. The final rebuilt ZIP passed independent extraction and packaged checks. One workspace renderer interval reached 367 ms. Wikipedia coverage was selective. First render took 17.7–24.1 s.
 
-[Report](../engineering/P13_REPORT.md) · [Decision](../decisions/LOCK.md) · [Open items](../decisions/OPEN_ITEMS.md) · [Registry](../tasks/REGISTRY.md)
+## Preserve
 
-## Results
+Keep the ignored empty numbered markers under `apps/api/`. Counts are P8 3, P9 11, P10 3, P12 7, P12V 3, P13 2 and P14 7, for **36/38**. One P14 slot and one protected reserve remain. No further calls planned or authorized by this handoff. No persistent development authorization. Rejection diagnostics cleared. The separate owner-configured benchmark profile was left intact. Never copy or commit credentials.
 
-- **Comparison.**
-  - **Input.** Validated plan `compare` pairs now feed deterministic alignment.
-  - **Related rows.** A pair becomes a related row, marked not proven equivalent, only when a shared distinctive term corroborates it. Unmatched and ambiguous points stay separate.
-  - **Verification.** Offline only.
-- **Planning.**
-  - **AD-48 fix.** Kept and pinned.
-  - **Field jobs.** Each plan field's job is now stated separately.
-  - **Repairs.** A repair now names the rule that was broken, without model or page text.
-- **Compatibility.**
-  - **Coverage.** Wikipedia, Hacker News, GitHub, MDN, arXiv, Electron, Tauri and a public infinite-scroll site, all in Electron with no Gateway requests.
-  - **Evidence.** 47 of 50 records matched exactly. The 3 partials are the documented Hacker News glue fields.
-- **Performance.**
-  - **Timings.** Tab switch 5 ms median. API ready 393 ms median. 800 streamed records completed in 1.1 s with no frame gap over 50 ms.
-  - **Changes.** None needed, so no improvement is claimed.
-- **Security.**
-  - **Critical issue, fixed.** Local macOS packages bundled `apps/api/.env.local`, ledgers and sources. They are now excluded and covered by a test.
-  - **Owner action.** If any earlier packaged build left this machine, rotate the key.
-- **Packaged.**
-  - **Benchmark accounting.** An operator ledger (`MORPH_BENCHMARK_LEDGER`) gives packaged builds restart-safe benchmark accounting, and health reports the mode.
-  - **Checks.** All 4 packaged checks pass.
-- **Visual audit.**
-  - **Gallery.** 22 captures in [`p13-audit`](../design/screenshots/p13-audit/).
-  - **Findings.** Listed by component in the report, for Phase 14.
-
-## Live run and ledger
-
-- **Attempt 1 (P13-1).** Rejected for a markdown fence around an otherwise valid, grounded plan.
-- **Repair (P13-2).** Related id e11, which no group cites.
-
-Preserve the ignored empty markers in `apps/api/`:
-
-- `.p8-budget/` (1–3);
-- `.p9-budget/` (1–11);
-- `.p10-budget/` (1–3);
-- `.p12-budget/` (1–7);
-- `.p12v-budget/` (1–3);
-- `.p13-budget/` (1–2).
-
-Combined use is **29/31**, and the protected reserve is unused.
-
-- **Authorization.** `MORPH_P13_AUTHORIZED` is removed.
-- **Diagnostics.** Cleared. The two retained texts are pinned as tests.
-- **Run conduct.** No implicit retries, BYOK, paid models or credential handling by the agent.
-
-## Owner decisions
-
-1. **The fence question.** Should a single outer JSON fence be accepted before strict validation (OPEN_ITEMS 37)?
-2. **A new live allocation.** One non-reserve attempt cannot cover a workspace's analysis and generation. Packaged path when authorized:
-   1. launch the packaged app with `MORPH_BENCHMARK_LEDGER=<repo>/apps/api`;
-   2. enter the key in Settings › API connection;
-   3. confirm `/v1/health` reports `accounting: "ledger"`.
-
-## Repository and checks
-
-- **Branch.** All work is local on `phase-7-context`, from `99a6704` through this documentation commit.
-- **Commits.** Small Conventional Commits with no attribution trailer.
-- **Not done.** No push, merge, amend, remote change or dependency change.
-
-Run after the last code change:
-
-- the build and the unsigned macOS arm64 package;
-- typecheck and lint;
-- 474 unit and integration tests in 42 files;
-- 74 Electron checks, with 28 opt-in tests skipped;
-- 11 of 11 public smoke tests;
-- 4 of 4 packaged checks;
-- `pnpm audit --prod`, with no known vulnerabilities.
-
-The compatibility and visual-audit suites passed separately. The live Gateway tests did not run without authorization.
-
-The decisions above are superseded by AD-50.
+The local unsigned, unnotarized Apple Silicon ZIP is `apps/desktop/release/MORPH-Phase14-macOS-arm64.zip`. SHA-256 `420bc691d8bf6f6881a7ed9287849d6d71f43c7e48318f11f8b19ca05e574ac0`. Quarantine any copy made before `93d9c14`. The previously affected application in the release directory was replaced. Owner approval is required before any new phase or release.
