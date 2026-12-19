@@ -1,0 +1,806 @@
+{
+  "root": "Stack",
+  "components": {
+    "Stack": {
+      "signature": "Stack(children: (Heading | Paragraph | Citation | SourcePreview | OpenSource | Metric | Article | Accordion | RecordList | CardCollection | DataTable | ComparisonTable | BarChart | LineChart | Timeline | Selection | Search | Filter | Sort | LoadMore | Grid | Section | Tabs)[])",
+      "description": "Root, a vertical sequence of content."
+    },
+    "Grid": {
+      "signature": "Grid(children: (Heading | Paragraph | Citation | SourcePreview | OpenSource | Metric | Article | Accordion | RecordList | CardCollection | DataTable | ComparisonTable | BarChart | LineChart | Timeline | Selection | Search | Filter | Sort | LoadMore)[])",
+      "description": "Responsive columns of content."
+    },
+    "Section": {
+      "signature": "Section(label: \"Overview\" | \"Details\" | \"Highlights\" | \"Records\" | \"Sources\" | \"Explore\" | \"Comparison\" | \"Timeline\" | \"Reading\" | \"Selection\" | \"More\" | \"Context\" | \"Summary\" | \"History\" | \"Resources\" | \"Related\" | \"Contents\" | \"Links\", children: (Heading | Paragraph | Citation | SourcePreview | OpenSource | Metric | Article | Accordion | RecordList | CardCollection | DataTable | ComparisonTable | BarChart | LineChart | Timeline | Selection | Search | Filter | Sort | LoadMore | Grid)[])",
+      "description": "Group related content with a short interface label."
+    },
+    "Tabs": {
+      "signature": "Tabs(children: Section[])",
+      "description": "Distinctly labelled Sections as switchable panels."
+    },
+    "Heading": {
+      "signature": "Heading(id: string)",
+      "description": "Display one captured evidence alias, e.g. e1 or e2.0. Never supply text or URLs."
+    },
+    "Paragraph": {
+      "signature": "Paragraph(id: string)",
+      "description": "Display one captured evidence alias, e.g. e1 or e2.0. Never supply text or URLs."
+    },
+    "Citation": {
+      "signature": "Citation(id: string)",
+      "description": "Display one captured evidence alias, e.g. e1 or e2.0. Never supply text or URLs."
+    },
+    "SourcePreview": {
+      "signature": "SourcePreview(id: string)",
+      "description": "Display one captured evidence alias, e.g. e1 or e2.0. Never supply text or URLs."
+    },
+    "OpenSource": {
+      "signature": "OpenSource(id: string)",
+      "description": "Display one captured evidence alias, e.g. e1 or e2.0. Never supply text or URLs."
+    },
+    "Metric": {
+      "signature": "Metric(id: string)",
+      "description": "One exact numeric field alias, never a literal."
+    },
+    "Article": {
+      "signature": "Article(ids: string[])",
+      "description": "An ordered array of distinct evidence aliases. Use whole record IDs for lists and tables."
+    },
+    "Accordion": {
+      "signature": "Accordion(ids: string[])",
+      "description": "An ordered array of distinct evidence aliases. Use whole record IDs for lists and tables."
+    },
+    "RecordList": {
+      "signature": "RecordList(ids: string[])",
+      "description": "An ordered array of distinct evidence aliases. Use whole record IDs for lists and tables."
+    },
+    "CardCollection": {
+      "signature": "CardCollection(ids: string[])",
+      "description": "An ordered array of distinct evidence aliases. Use whole record IDs for lists and tables."
+    },
+    "DataTable": {
+      "signature": "DataTable(ids: string[])",
+      "description": "An ordered array of distinct evidence aliases. Use whole record IDs for lists and tables."
+    },
+    "ComparisonTable": {
+      "signature": "ComparisonTable(ids: string[])",
+      "description": "An ordered array of distinct evidence aliases. Use whole record IDs for lists and tables."
+    },
+    "BarChart": {
+      "signature": "BarChart(ids: string[])",
+      "description": "Two or more comparable exact numeric field aliases with identical units."
+    },
+    "LineChart": {
+      "signature": "LineChart(ids: string[])",
+      "description": "Two or more comparable exact numeric field aliases with identical units."
+    },
+    "Timeline": {
+      "signature": "Timeline(ids: string[])",
+      "description": "An ordered array of distinct evidence aliases. Use whole record IDs for lists and tables."
+    },
+    "Selection": {
+      "signature": "Selection(ids: string[])",
+      "description": "An ordered array of distinct evidence aliases. Use whole record IDs for lists and tables."
+    },
+    "Search": {
+      "signature": "Search()",
+      "description": "Local control for lists, tables, selection and cards. No arguments."
+    },
+    "Filter": {
+      "signature": "Filter()",
+      "description": "Local control for lists, tables, selection and cards. No arguments."
+    },
+    "Sort": {
+      "signature": "Sort()",
+      "description": "Local control for lists, tables, selection and cards. No arguments."
+    },
+    "LoadMore": {
+      "signature": "LoadMore()",
+      "description": "Request bounded scrolling on the source page."
+    }
+  },
+  "schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "Stack": {
+        "$ref": "#/$defs/Stack"
+      },
+      "Grid": {
+        "$ref": "#/$defs/Grid"
+      },
+      "Section": {
+        "$ref": "#/$defs/Section"
+      },
+      "Tabs": {
+        "$ref": "#/$defs/Tabs"
+      },
+      "Heading": {
+        "$ref": "#/$defs/Heading"
+      },
+      "Paragraph": {
+        "$ref": "#/$defs/Paragraph"
+      },
+      "Citation": {
+        "$ref": "#/$defs/Citation"
+      },
+      "SourcePreview": {
+        "$ref": "#/$defs/SourcePreview"
+      },
+      "OpenSource": {
+        "$ref": "#/$defs/OpenSource"
+      },
+      "Metric": {
+        "$ref": "#/$defs/Metric"
+      },
+      "Article": {
+        "$ref": "#/$defs/Article"
+      },
+      "Accordion": {
+        "$ref": "#/$defs/Accordion"
+      },
+      "RecordList": {
+        "$ref": "#/$defs/RecordList"
+      },
+      "CardCollection": {
+        "$ref": "#/$defs/CardCollection"
+      },
+      "DataTable": {
+        "$ref": "#/$defs/DataTable"
+      },
+      "ComparisonTable": {
+        "$ref": "#/$defs/ComparisonTable"
+      },
+      "BarChart": {
+        "$ref": "#/$defs/BarChart"
+      },
+      "LineChart": {
+        "$ref": "#/$defs/LineChart"
+      },
+      "Timeline": {
+        "$ref": "#/$defs/Timeline"
+      },
+      "Selection": {
+        "$ref": "#/$defs/Selection"
+      },
+      "Search": {
+        "$ref": "#/$defs/Search"
+      },
+      "Filter": {
+        "$ref": "#/$defs/Filter"
+      },
+      "Sort": {
+        "$ref": "#/$defs/Sort"
+      },
+      "LoadMore": {
+        "$ref": "#/$defs/LoadMore"
+      }
+    },
+    "required": [
+      "Stack",
+      "Grid",
+      "Section",
+      "Tabs",
+      "Heading",
+      "Paragraph",
+      "Citation",
+      "SourcePreview",
+      "OpenSource",
+      "Metric",
+      "Article",
+      "Accordion",
+      "RecordList",
+      "CardCollection",
+      "DataTable",
+      "ComparisonTable",
+      "BarChart",
+      "LineChart",
+      "Timeline",
+      "Selection",
+      "Search",
+      "Filter",
+      "Sort",
+      "LoadMore"
+    ],
+    "additionalProperties": false,
+    "$defs": {
+      "Stack": {
+        "type": "object",
+        "properties": {
+          "children": {
+            "minItems": 1,
+            "maxItems": 32,
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/Heading"
+                    },
+                    {
+                      "$ref": "#/$defs/Paragraph"
+                    },
+                    {
+                      "$ref": "#/$defs/Citation"
+                    },
+                    {
+                      "$ref": "#/$defs/SourcePreview"
+                    },
+                    {
+                      "$ref": "#/$defs/OpenSource"
+                    },
+                    {
+                      "$ref": "#/$defs/Metric"
+                    },
+                    {
+                      "$ref": "#/$defs/Article"
+                    },
+                    {
+                      "$ref": "#/$defs/Accordion"
+                    },
+                    {
+                      "$ref": "#/$defs/RecordList"
+                    },
+                    {
+                      "$ref": "#/$defs/CardCollection"
+                    },
+                    {
+                      "$ref": "#/$defs/DataTable"
+                    },
+                    {
+                      "$ref": "#/$defs/ComparisonTable"
+                    },
+                    {
+                      "$ref": "#/$defs/BarChart"
+                    },
+                    {
+                      "$ref": "#/$defs/LineChart"
+                    },
+                    {
+                      "$ref": "#/$defs/Timeline"
+                    },
+                    {
+                      "$ref": "#/$defs/Selection"
+                    },
+                    {
+                      "$ref": "#/$defs/Search"
+                    },
+                    {
+                      "$ref": "#/$defs/Filter"
+                    },
+                    {
+                      "$ref": "#/$defs/Sort"
+                    },
+                    {
+                      "$ref": "#/$defs/LoadMore"
+                    }
+                  ]
+                },
+                {
+                  "$ref": "#/$defs/Grid"
+                },
+                {
+                  "$ref": "#/$defs/Section"
+                },
+                {
+                  "$ref": "#/$defs/Tabs"
+                }
+              ]
+            }
+          }
+        },
+        "required": [
+          "children"
+        ],
+        "additionalProperties": false,
+        "description": "Root, a vertical sequence of content."
+      },
+      "Heading": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^e[1-9]\\d?(?:\\.(?:0|[1-9]\\d?))?$"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false,
+        "description": "Display one captured evidence alias, e.g. e1 or e2.0. Never supply text or URLs."
+      },
+      "Paragraph": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^e[1-9]\\d?(?:\\.(?:0|[1-9]\\d?))?$"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false,
+        "description": "Display one captured evidence alias, e.g. e1 or e2.0. Never supply text or URLs."
+      },
+      "Citation": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^e[1-9]\\d?(?:\\.(?:0|[1-9]\\d?))?$"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false,
+        "description": "Display one captured evidence alias, e.g. e1 or e2.0. Never supply text or URLs."
+      },
+      "SourcePreview": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^e[1-9]\\d?(?:\\.(?:0|[1-9]\\d?))?$"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false,
+        "description": "Display one captured evidence alias, e.g. e1 or e2.0. Never supply text or URLs."
+      },
+      "OpenSource": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^e[1-9]\\d?(?:\\.(?:0|[1-9]\\d?))?$"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false,
+        "description": "Display one captured evidence alias, e.g. e1 or e2.0. Never supply text or URLs."
+      },
+      "Metric": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^e[1-9]\\d?(?:\\.(?:0|[1-9]\\d?))?$"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false,
+        "description": "One exact numeric field alias, never a literal."
+      },
+      "Article": {
+        "type": "object",
+        "properties": {
+          "ids": {
+            "minItems": 1,
+            "maxItems": 24,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^e[1-9]\\d?(?:\\.(?:0|[1-9]\\d?))?$"
+            }
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "additionalProperties": false,
+        "description": "An ordered array of distinct evidence aliases. Use whole record IDs for lists and tables."
+      },
+      "Accordion": {
+        "type": "object",
+        "properties": {
+          "ids": {
+            "minItems": 1,
+            "maxItems": 24,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^e[1-9]\\d?(?:\\.(?:0|[1-9]\\d?))?$"
+            }
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "additionalProperties": false,
+        "description": "An ordered array of distinct evidence aliases. Use whole record IDs for lists and tables."
+      },
+      "RecordList": {
+        "type": "object",
+        "properties": {
+          "ids": {
+            "minItems": 1,
+            "maxItems": 24,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^e[1-9]\\d?(?:\\.(?:0|[1-9]\\d?))?$"
+            }
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "additionalProperties": false,
+        "description": "An ordered array of distinct evidence aliases. Use whole record IDs for lists and tables."
+      },
+      "CardCollection": {
+        "type": "object",
+        "properties": {
+          "ids": {
+            "minItems": 1,
+            "maxItems": 24,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^e[1-9]\\d?(?:\\.(?:0|[1-9]\\d?))?$"
+            }
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "additionalProperties": false,
+        "description": "An ordered array of distinct evidence aliases. Use whole record IDs for lists and tables."
+      },
+      "DataTable": {
+        "type": "object",
+        "properties": {
+          "ids": {
+            "minItems": 1,
+            "maxItems": 24,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^e[1-9]\\d?(?:\\.(?:0|[1-9]\\d?))?$"
+            }
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "additionalProperties": false,
+        "description": "An ordered array of distinct evidence aliases. Use whole record IDs for lists and tables."
+      },
+      "ComparisonTable": {
+        "type": "object",
+        "properties": {
+          "ids": {
+            "minItems": 1,
+            "maxItems": 24,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^e[1-9]\\d?(?:\\.(?:0|[1-9]\\d?))?$"
+            }
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "additionalProperties": false,
+        "description": "An ordered array of distinct evidence aliases. Use whole record IDs for lists and tables."
+      },
+      "BarChart": {
+        "type": "object",
+        "properties": {
+          "ids": {
+            "minItems": 1,
+            "maxItems": 24,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^e[1-9]\\d?(?:\\.(?:0|[1-9]\\d?))?$"
+            }
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "additionalProperties": false,
+        "description": "Two or more comparable exact numeric field aliases with identical units."
+      },
+      "LineChart": {
+        "type": "object",
+        "properties": {
+          "ids": {
+            "minItems": 1,
+            "maxItems": 24,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^e[1-9]\\d?(?:\\.(?:0|[1-9]\\d?))?$"
+            }
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "additionalProperties": false,
+        "description": "Two or more comparable exact numeric field aliases with identical units."
+      },
+      "Timeline": {
+        "type": "object",
+        "properties": {
+          "ids": {
+            "minItems": 1,
+            "maxItems": 24,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^e[1-9]\\d?(?:\\.(?:0|[1-9]\\d?))?$"
+            }
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "additionalProperties": false,
+        "description": "An ordered array of distinct evidence aliases. Use whole record IDs for lists and tables."
+      },
+      "Selection": {
+        "type": "object",
+        "properties": {
+          "ids": {
+            "minItems": 1,
+            "maxItems": 24,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^e[1-9]\\d?(?:\\.(?:0|[1-9]\\d?))?$"
+            }
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "additionalProperties": false,
+        "description": "An ordered array of distinct evidence aliases. Use whole record IDs for lists and tables."
+      },
+      "Search": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false,
+        "description": "Local control for lists, tables, selection and cards. No arguments."
+      },
+      "Filter": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false,
+        "description": "Local control for lists, tables, selection and cards. No arguments."
+      },
+      "Sort": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false,
+        "description": "Local control for lists, tables, selection and cards. No arguments."
+      },
+      "LoadMore": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false,
+        "description": "Request bounded scrolling on the source page."
+      },
+      "Grid": {
+        "type": "object",
+        "properties": {
+          "children": {
+            "minItems": 1,
+            "maxItems": 12,
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Heading"
+                },
+                {
+                  "$ref": "#/$defs/Paragraph"
+                },
+                {
+                  "$ref": "#/$defs/Citation"
+                },
+                {
+                  "$ref": "#/$defs/SourcePreview"
+                },
+                {
+                  "$ref": "#/$defs/OpenSource"
+                },
+                {
+                  "$ref": "#/$defs/Metric"
+                },
+                {
+                  "$ref": "#/$defs/Article"
+                },
+                {
+                  "$ref": "#/$defs/Accordion"
+                },
+                {
+                  "$ref": "#/$defs/RecordList"
+                },
+                {
+                  "$ref": "#/$defs/CardCollection"
+                },
+                {
+                  "$ref": "#/$defs/DataTable"
+                },
+                {
+                  "$ref": "#/$defs/ComparisonTable"
+                },
+                {
+                  "$ref": "#/$defs/BarChart"
+                },
+                {
+                  "$ref": "#/$defs/LineChart"
+                },
+                {
+                  "$ref": "#/$defs/Timeline"
+                },
+                {
+                  "$ref": "#/$defs/Selection"
+                },
+                {
+                  "$ref": "#/$defs/Search"
+                },
+                {
+                  "$ref": "#/$defs/Filter"
+                },
+                {
+                  "$ref": "#/$defs/Sort"
+                },
+                {
+                  "$ref": "#/$defs/LoadMore"
+                }
+              ]
+            }
+          }
+        },
+        "required": [
+          "children"
+        ],
+        "additionalProperties": false,
+        "description": "Responsive columns of content."
+      },
+      "Section": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "enum": [
+              "Overview",
+              "Details",
+              "Highlights",
+              "Records",
+              "Sources",
+              "Explore",
+              "Comparison",
+              "Timeline",
+              "Reading",
+              "Selection",
+              "More",
+              "Context",
+              "Summary",
+              "History",
+              "Resources",
+              "Related",
+              "Contents",
+              "Links"
+            ]
+          },
+          "children": {
+            "minItems": 1,
+            "maxItems": 24,
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/Heading"
+                    },
+                    {
+                      "$ref": "#/$defs/Paragraph"
+                    },
+                    {
+                      "$ref": "#/$defs/Citation"
+                    },
+                    {
+                      "$ref": "#/$defs/SourcePreview"
+                    },
+                    {
+                      "$ref": "#/$defs/OpenSource"
+                    },
+                    {
+                      "$ref": "#/$defs/Metric"
+                    },
+                    {
+                      "$ref": "#/$defs/Article"
+                    },
+                    {
+                      "$ref": "#/$defs/Accordion"
+                    },
+                    {
+                      "$ref": "#/$defs/RecordList"
+                    },
+                    {
+                      "$ref": "#/$defs/CardCollection"
+                    },
+                    {
+                      "$ref": "#/$defs/DataTable"
+                    },
+                    {
+                      "$ref": "#/$defs/ComparisonTable"
+                    },
+                    {
+                      "$ref": "#/$defs/BarChart"
+                    },
+                    {
+                      "$ref": "#/$defs/LineChart"
+                    },
+                    {
+                      "$ref": "#/$defs/Timeline"
+                    },
+                    {
+                      "$ref": "#/$defs/Selection"
+                    },
+                    {
+                      "$ref": "#/$defs/Search"
+                    },
+                    {
+                      "$ref": "#/$defs/Filter"
+                    },
+                    {
+                      "$ref": "#/$defs/Sort"
+                    },
+                    {
+                      "$ref": "#/$defs/LoadMore"
+                    }
+                  ]
+                },
+                {
+                  "$ref": "#/$defs/Grid"
+                }
+              ]
+            }
+          }
+        },
+        "required": [
+          "label",
+          "children"
+        ],
+        "additionalProperties": false,
+        "description": "Group related content with a short interface label."
+      },
+      "Tabs": {
+        "type": "object",
+        "properties": {
+          "children": {
+            "minItems": 1,
+            "maxItems": 8,
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Section"
+            }
+          }
+        },
+        "required": [
+          "children"
+        ],
+        "additionalProperties": false,
+        "description": "Distinctly labelled Sections as switchable panels."
+      }
+    }
+  },
+  "id": "morph-v1"
+}
