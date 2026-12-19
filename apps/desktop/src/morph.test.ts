@@ -40,6 +40,7 @@ async function setup() {
   const context = {
     valid: vi.fn(() => true),
     status: async () => ({ snapshots: [source] }),
+    collection: vi.fn(),
     inspect: async () => ({ pack }),
     resolves: vi.fn(async () => true),
   };

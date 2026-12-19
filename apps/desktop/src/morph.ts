@@ -2,6 +2,7 @@ import { destination, resolveItem } from "@morph/action-engine";
 import { type CaptureService, urlEligibility } from "@morph/capture-engine";
 import {
   type ContextPack,
+  type LocalCollection,
   libraryVersion,
   type MorphCommand,
   MorphError,
@@ -11,6 +12,7 @@ import {
 } from "@morph/contracts";
 import type { ApiSupervisor } from "./api-supervisor.js";
 import type { BrowserController } from "./browser/controller.js";
+import { gatherCollections } from "./collections.js";
 import type { LocalContext } from "./context.js";
 
 type Start = Extract<MorphCommand, { type: "start" }>;
@@ -20,7 +22,7 @@ interface Ports {
     "capturePage" | "activeTabId" | "isMorph" | "setMorph" | "execute"
   >;
   capture: Pick<CaptureService, "capture" | "loadMore" | "cancel" | "observe">;
-  context: Pick<LocalContext, "inspect" | "status" | "valid" | "resolves">;
+  context: Pick<LocalContext, "inspect" | "status" | "valid" | "resolves" | "collection">;
   api: Pick<ApiSupervisor, "state" | "generate">;
   eligible: (source: SnapshotInfo) => Promise<boolean>;
   emit: (event: MorphEvent) => void;
@@ -38,6 +40,7 @@ class Job {
   readonly events = new Set<string>();
   key?: SnapshotKey;
   pack?: ContextPack;
+  collections: LocalCollection[] = [];
   // One validated session entry per live tab. Refresh always replaces it.
   cache?: { identity: string; program: string };
   identity() {
@@ -62,7 +65,10 @@ class Job {
   send(
     state: MorphEvent["state"],
     message: string,
-    extra: Pick<MorphEvent, "program" | "intent" | "pack" | "metrics" | "diagnostics"> = {},
+    extra: Pick<
+      MorphEvent,
+      "program" | "intent" | "pack" | "collections" | "metrics" | "diagnostics"
+    > = {},
   ) {
     if (this.abort.signal.aborted) return;
     this.state = state;
@@ -91,6 +97,7 @@ class Job {
     this.abort.abort();
     delete this.cache;
     delete this.pack;
+    this.collections = [];
     this.events.clear();
     if (cancel) this.ports.capture.cancel(this.request.tabId);
     this.disconnect();
@@ -154,7 +161,9 @@ class Job {
       if (!pack.records.length)
         return this.stop("failed", "No matching content was captured. Try words from the page.");
       this.pack = pack;
-      for (const record of pack.records) {
+      const { summaries, local } = await gatherCollections(context, pack, this.abort.signal);
+      this.collections = local;
+      for (const record of [...pack.records, ...local.flatMap((c) => c.records)]) {
         this.abort.signal.throwIfAborted();
         if (!(await context.resolves(record.reference)))
           return this.stop("stale", "A source is no longer available.");
@@ -166,7 +175,7 @@ class Job {
         return this.stop("failed", "Gateway credential unavailable. Continue in Original.");
       const identity = this.identity();
       await api.generate(
-        { generationId, consent: true, pack, collections: [] },
+        { generationId, consent: true, pack, collections: summaries },
         this.abort.signal,
         async (frame) => {
           this.abort.signal.throwIfAborted();
@@ -185,6 +194,7 @@ class Job {
               this.send("generating", "Composing the interface…", {
                 intent: frame.plan.intent,
                 pack,
+                collections: local,
               });
               break;
             case "repair":
@@ -323,8 +333,14 @@ export class MorphCoordinator {
     await job.verify();
     if (!current()) deny("The active source changed.");
     if (cmd.type === "open") {
-      const item = resolveItem(pack.records, cmd.alias);
-      const url = destination(pack, cmd.alias, cmd.destination);
+      let item: ReturnType<typeof resolveItem>;
+      let url: string;
+      try {
+        item = resolveItem(pack.records, cmd.alias, job.collections);
+        url = destination(pack, cmd.alias, cmd.destination, job.collections);
+      } catch {
+        return deny("Source unavailable.");
+      }
       if (
         urlEligibility(url, { allowLoopback: false }).length ||
         !(await context.resolves(item.record.reference)) ||

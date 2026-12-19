@@ -35,10 +35,12 @@ import { NetworkOriginTracker } from "./capture/network-origin.js";
 import { LocalContext } from "./context.js";
 import { broadcast, handle, trustWebContents, untrustWebContents } from "./ipc.js";
 import { isTrustedUrl } from "./ipc-security.js";
+import { ObservationLeases } from "./leases.js";
 import { MorphCoordinator } from "./morph.js";
 import { APP_ORIGIN, devServerUrl, preloadPath, uiRoot } from "./paths.js";
 import { JsonPreferencesRepository, PreferencesService } from "./preferences.js";
 import { handleAppScheme, registerAppScheme } from "./protocol.js";
+import { WorkspaceCoordinator } from "./workspace.js";
 
 const MIN_WIDTH = 800;
 const MIN_HEIGHT = 560;
@@ -61,6 +63,8 @@ let networkOrigins: NetworkOriginTracker | null = null;
 let capture: CaptureService;
 let context: LocalContext;
 let morph: MorphCoordinator;
+let workspaces: WorkspaceCoordinator;
+let leases: ObservationLeases;
 const analysis = new AnalysisCoordinator({
   inspect: (request) => context.inspect(request),
   current: (key) => context.valid(key),
@@ -180,6 +184,7 @@ function createWindow(): BrowserWindow {
   win.on("closed", () => {
     untrustWebContents(id);
     morph.close();
+    workspaces.close();
     analysis.cancel();
     capture?.dispose();
     controller.detachWindow();
@@ -242,11 +247,15 @@ function createCaptureService(): CaptureService {
         context.retain(graph);
         analysis.prune();
         morph?.prune();
+        workspaces?.prune();
       },
       onForgotten: (tabId) => context.forget(tabId),
       onUpdate: (event) => {
-        if (event.kind === "observation-changed" && !event.state.active)
+        if (event.kind === "observation-changed" && !event.state.active) {
+          leases?.ended(event.state.tabId);
           morph?.observationEnded(event.state.tabId);
+          workspaces?.observationEnded(event.state.tabId);
+        }
         if (!app.isPackaged) broadcast("capture:updated", event);
       },
     },
@@ -255,6 +264,8 @@ function createCaptureService(): CaptureService {
 
 function registerIpc(): void {
   handle("morph:command", (command) => done(() => morph.command(command)));
+  handle("workspace:command", (command) => done(() => workspaces.command(command)));
+  handle("workspace:list", () => ({ ok: true, value: workspaces.list() }));
   handle("app:get-info", () => {
     const info: AppInfo = appInfoSchema.parse({
       name: "MORPH",
@@ -363,6 +374,7 @@ void app.whenReady().then(() => {
     (tabId) => {
       analysis.prune();
       morph?.prune();
+      workspaces?.prune();
       if (!app.isPackaged) broadcast("context:changed", tabId);
     },
   );
@@ -376,16 +388,35 @@ void app.whenReady().then(() => {
       capture.prune(snapshot.tabs.map(tabDocument));
       analysis.prune();
       morph?.prune();
+      workspaces?.prune();
       broadcast("browser:state-changed", snapshot);
     },
   });
+  // Morph and workspaces share page observers through leases instead of superseding them.
+  leases = new ObservationLeases(capture);
+  const observe = leases.for("morph");
   morph = new MorphCoordinator({
     browser: controller,
     context,
-    capture,
+    capture: {
+      capture: (request) => capture.capture(request),
+      loadMore: (request) => capture.loadMore(request),
+      cancel: (tabId) => capture.cancel(tabId),
+      observe: observe.observe,
+    },
     api,
     eligible,
     emit: (event) => broadcast("morph:progress", event),
+  });
+  workspaces = new WorkspaceCoordinator({
+    browser: controller,
+    title: (tabId) => controller.snapshot().tabs.find((t) => t.id === tabId)?.title ?? "",
+    context,
+    capture,
+    leases,
+    api,
+    eligible,
+    emit: (event) => broadcast("workspace:progress", event),
   });
   registerIpc();
   installApplicationMenu(menuDeps);

@@ -5,6 +5,7 @@ import {
   type ApiConnectionState,
   apiHealthSchema,
   apiReadyMessageSchema,
+  type WorkspaceInput,
 } from "@morph/contracts";
 import { app, type UtilityProcess, utilityProcess } from "electron";
 import { type Analyze, analysisClient } from "./analysis-client.js";
@@ -43,6 +44,11 @@ export class ApiSupervisor {
   generate: Generate = async (...args) => {
     if (!this.#port || this.#state.state !== "ready") throw new Error("API unavailable");
     return generationClient(this.#port, this.#token)(...args);
+  };
+
+  workspace: Generate<WorkspaceInput> = async (...args) => {
+    if (!this.#port || this.#state.state !== "ready") throw new Error("API unavailable");
+    return generationClient(this.#port, this.#token, "workspace")(...args);
   };
 
   analyze: Analyze = async (...args) => {
