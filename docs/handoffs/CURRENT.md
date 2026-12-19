@@ -1,3 +1,16 @@
+# P7 in progress — 2026-12-19
+
+Authorized under AD-43 only. Local branch `phase-7-context` started from clean `main` at `894b19d` (verified ancestor). No remote changes. Decisions C23–C28 recorded. Original P6 record below is historical.
+
+Execution order and verification gates
+
+- [ ] Reproduce both sidebar resize tests in isolation, then verify the serial suite.
+- [ ] Validate durable references, worker operations and pack contracts in contracts and page-graph.
+- [ ] Test SQLite migrations, transactions, retention, FTS isolation, failure and worker shutdown in persistence.
+- [ ] Verify deterministic ranking, completeness, source diversity, race handling and serialized budgets in context-engine.
+- [ ] Integrate validated capture lifecycle, desktop IPC and development inspector. Verify native loading in both builds.
+- [ ] Run all verification gates, real public packs and measurements. Record results and limitations here. Stop at P7.
+
 # Current handoff: Phase 6 complete (dynamic synchronization, reconciliation and bounded infinite scroll)
 
 - **Phase / task:** P6 was executed 2026-12-18 under the owner's Phase 6 authorization following architect approval of P5 (`b1290b2`). Awaiting architect acceptance. No further task is authorized.
