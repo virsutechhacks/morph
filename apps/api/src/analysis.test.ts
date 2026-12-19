@@ -169,3 +169,33 @@ test("desktop through Fastify and SDK rechecks evidence for repair, completion a
     cacheHitMs: second.metrics?.durationMs,
   });
 });
+
+test("closing the authenticated stream aborts the in-flight SDK request without a retry", async () => {
+  const local = globalThis.fetch;
+  const started = Promise.withResolvers<AbortSignal>();
+  const network = vi.fn(
+    (_url: string, init: RequestInit) =>
+      new Promise<Response>((_, reject) => {
+        const signal = init.signal;
+        if (!signal) throw new Error("Missing SDK signal");
+        started.resolve(signal);
+        signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+      }),
+  );
+  vi.stubGlobal("fetch", network);
+  const app = setup("ready");
+  const base = await app.listen({ host: "127.0.0.1", port: 0 });
+  const abort = new AbortController();
+  const res = await local(base + url, {
+    method: "POST",
+    headers,
+    body: JSON.stringify(await fixture()),
+    signal: abort.signal,
+  });
+  expect(res.ok).toBe(true);
+  const upstream = await started.promise;
+  expect(upstream.aborted).toBe(false);
+  abort.abort();
+  await vi.waitFor(() => expect(upstream.aborted).toBe(true));
+  expect(network).toHaveBeenCalledTimes(1);
+});
