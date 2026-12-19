@@ -10,7 +10,7 @@ export const defaultModels = {
 
 export interface LoadConfigInput {
   env: NodeJS.ProcessEnv;
-  /** Key from Electron safeStorage (packaged). Takes precedence over the env file. */
+  /** Key from Electron safeStorage. A development env-file key takes precedence (AD-47). */
   gatewayKey?: string | undefined;
   devEnvFile?: string | undefined;
 }
@@ -22,11 +22,12 @@ export function loadConfig({ env, gatewayKey, devEnvFile }: LoadConfigInput): Ap
     devEnvFile && existsSync(devEnvFile) ? parseEnv(readFileSync(devEnvFile, "utf8")) : {};
   const values = devEnvFile ? local : env;
   const parsed = apiEnvironmentSchema.safeParse({
+    MORPH_P12_AUTHORIZED: local.MORPH_P12_AUTHORIZED,
     MORPH_P10_AUTHORIZED: local.MORPH_P10_AUTHORIZED,
     MORPH_P9_AUTHORIZED: local.MORPH_P9_AUTHORIZED,
     MORPH_P8_AUTHORIZED: local.MORPH_P8_AUTHORIZED,
     MORPH_P8_VERIFIED_FREE_MODEL: local.MORPH_P8_VERIFIED_FREE_MODEL,
-    THESYS_API_KEY: gatewayKey ?? (values.THESYS_API_KEY || undefined),
+    THESYS_API_KEY: values.THESYS_API_KEY || gatewayKey || undefined,
     MORPH_ANALYSIS_MODEL: values.MORPH_ANALYSIS_MODEL || defaultModels.MORPH_ANALYSIS_MODEL,
     MORPH_GENERATION_MODEL: values.MORPH_GENERATION_MODEL || defaultModels.MORPH_GENERATION_MODEL,
   });

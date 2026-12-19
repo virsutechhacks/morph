@@ -92,3 +92,4 @@ Thumbs.db
 /apps/api/.p9-budget/
 # AD-46 keeps at most three Phase 10 claims beside the recorded P8 and P9 ledgers.
 /apps/api/.p10-budget/
+/apps/api/.p12-budget/

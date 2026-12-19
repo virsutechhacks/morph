@@ -1,6 +1,4 @@
-import { dirname, join } from "node:path";
 import {
-  Budget,
   GenerationService,
   gateway,
   SemanticService,
@@ -15,6 +13,7 @@ import {
   workspaceInputSchema,
 } from "@morph/contracts";
 import type { FastifyInstance } from "fastify";
+import type { GatewayCredential } from "./credential.js";
 
 /** Packaged builds keep one in-memory allowance shared by Morph and workspaces. */
 export class SessionBudget {
@@ -34,22 +33,33 @@ export class SessionBudget {
     this.stopped = true;
   }
 }
-type Ledger = Pick<SessionBudget, "claim" | "stop" | "consumed">;
+export type Ledger = Pick<SessionBudget, "claim" | "stop" | "consumed">;
 
-function service(config: ApiEnvironment, budget: Ledger) {
-  const key = config.THESYS_API_KEY;
-  return key
-    ? new GenerationService(
-        new SemanticService({
+/**
+ * One service per key, so the in-memory analysis reuse survives between requests. A replaced or
+ * removed key takes effect on the next request; a running request keeps its transport.
+ */
+function service(config: ApiEnvironment, budget: Ledger, credential: GatewayCredential) {
+  let current: { key: string; service: GenerationService } | null = null;
+  return () => {
+    const key = credential.key;
+    if (!key) return null;
+    if (current?.key !== key)
+      current = {
+        key,
+        service: new GenerationService(
+          new SemanticService({
+            budget,
+            model: config.MORPH_ANALYSIS_MODEL,
+            transport: gateway(key),
+          }),
+          config.MORPH_GENERATION_MODEL,
+          streamingGateway(key),
           budget,
-          model: config.MORPH_ANALYSIS_MODEL,
-          transport: gateway(key),
-        }),
-        config.MORPH_GENERATION_MODEL,
-        streamingGateway(key),
-        budget,
-      )
-    : null;
+        ),
+      };
+    return current.service;
+  };
 }
 
 // One review handshake and SSE writer per route. The main process approves each plan.
@@ -58,7 +68,7 @@ function route(
   path: string,
   bodyLimit: number,
   schema: typeof generationInputSchema | typeof workspaceInputSchema,
-  generation: GenerationService | null,
+  services: () => GenerationService | null,
 ) {
   const approvals = new Map<string, () => void>();
   app.post(`${path}/approve`, { bodyLimit: 2048 }, async (request, reply) => {
@@ -72,6 +82,7 @@ function route(
   app.post(path, { bodyLimit }, async (request, reply) => {
     const parsed = schema.safeParse(request.body);
     if (!parsed.success) return reply.code(400).send();
+    const generation = services();
     if (!generation) return reply.code(503).send();
     const abort = new AbortController();
     reply.hijack();
@@ -116,24 +127,22 @@ function route(
   });
 }
 
-/** Single-tab Morph (C29 ledger in development). A 12k pack plus collection summaries. */
+/** Single-tab Morph: a 12k pack plus collection summaries. */
 export function registerGeneration(
   app: FastifyInstance,
   config: ApiEnvironment,
-  devEnvFile: string | undefined,
-  session: Ledger = new SessionBudget(),
+  budget: Ledger,
+  credential: GatewayCredential,
 ) {
-  const budget = devEnvFile ? new Budget(join(dirname(devEnvFile), ".p9-budget"), "p9") : session;
-  route(app, "/v1/morph", 14500, generationInputSchema, service(config, budget));
+  route(app, "/v1/morph", 14500, generationInputSchema, service(config, budget, credential));
 }
 
-/** Multi-source workspaces (AD-46 ledger in development). A 24k pack plus collection summaries. */
+/** Multi-source workspaces: a 24k pack plus collection summaries. */
 export function registerWorkspace(
   app: FastifyInstance,
   config: ApiEnvironment,
-  devEnvFile: string | undefined,
-  session: Ledger = new SessionBudget(),
+  budget: Ledger,
+  credential: GatewayCredential,
 ) {
-  const budget = devEnvFile ? new Budget(join(dirname(devEnvFile), ".p10-budget"), "p10") : session;
-  route(app, "/v1/workspace", 27500, workspaceInputSchema, service(config, budget));
+  route(app, "/v1/workspace", 27500, workspaceInputSchema, service(config, budget, credential));
 }

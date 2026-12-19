@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { apiHealthSchema } from "@morph/contracts";
 import { afterEach, describe, expect, test } from "vitest";
 import { defaultModels, loadConfig } from "./config.js";
+import { GatewayCredential } from "./credential.js";
 import { buildServer } from "./server.js";
 
 const token = randomBytes(32).toString("base64url");
@@ -46,6 +47,41 @@ describe("managed local API", () => {
       headers: { authorization: `Bearer ${token}` },
     });
     expect(apiHealthSchema.parse(res.json()).gatewayCredential).toBe("missing");
+  });
+
+  test("a replaced or removed secure-storage key changes status without a restart", async () => {
+    const credential = new GatewayCredential(undefined);
+    const app = buildServer({ sessionToken: token, config: loadConfig({ env: {} }), credential });
+    servers.push(app);
+    const health = async () =>
+      apiHealthSchema.parse(
+        (
+          await app.inject({
+            method: "GET",
+            url: "/v1/health",
+            headers: { authorization: `Bearer ${token}` },
+          })
+        ).json(),
+      );
+    expect(await health()).toMatchObject({
+      gatewayCredential: "missing",
+      credentialSource: "none",
+    });
+    credential.replace("sk-th-test-not-a-real-key");
+    expect(await health()).toMatchObject({
+      gatewayCredential: "configured",
+      credentialSource: "secure-storage",
+    });
+    credential.replace(undefined);
+    expect((await health()).gatewayCredential).toBe("missing");
+  });
+
+  test("a development key keeps precedence over a stored key", () => {
+    const credential = new GatewayCredential("dev-key-from-env-file", "stored-key-value");
+    expect(credential.source).toBe("development");
+    credential.replace(undefined);
+    expect(credential.key).toBe("dev-key-from-env-file");
+    expect(new GatewayCredential(undefined, "stored-key-value").source).toBe("secure-storage");
   });
 
   test("binds loopback only on a dynamically assigned port", async () => {

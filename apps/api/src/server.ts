@@ -1,4 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
+import { dirname, join } from "node:path";
+import { Budget } from "@morph/ai-orchestrator";
 import {
   type ApiEnvironment,
   type ApiHealth,
@@ -7,6 +9,7 @@ import {
 } from "@morph/contracts";
 import Fastify, { type FastifyInstance } from "fastify";
 import { registerAnalysis } from "./analysis.js";
+import { GatewayCredential } from "./credential.js";
 import { registerGeneration, registerWorkspace, SessionBudget } from "./generation.js";
 
 export const API_VERSION = "0.0.0";
@@ -15,6 +18,8 @@ export interface ServerOptions {
   sessionToken: string;
   config: ApiEnvironment;
   devEnvFile?: string | undefined;
+  /** Defaults to the configured key, treated as a secure-storage key. */
+  credential?: GatewayCredential | undefined;
 }
 
 function tokenMatches(header: string | undefined, expected: string): boolean {
@@ -27,7 +32,12 @@ function tokenMatches(header: string | undefined, expected: string): boolean {
  * Builds the API server. Every route requires the per-session bearer token (AD-08).
  * Analysis routes exist only in the development utility process.
  */
-export function buildServer({ sessionToken, config, devEnvFile }: ServerOptions): FastifyInstance {
+export function buildServer({
+  sessionToken,
+  config,
+  devEnvFile,
+  credential = new GatewayCredential(undefined, config.THESYS_API_KEY),
+}: ServerOptions): FastifyInstance {
   const app = Fastify({ logger: false, bodyLimit: 1_048_576, trustProxy: false });
 
   app.addHook("onRequest", async (request, reply) => {
@@ -42,12 +52,19 @@ export function buildServer({ sessionToken, config, devEnvFile }: ServerOptions)
     }
   });
 
-  // Development spends only recorded benchmark claims; each phase needs its own authorization.
-  const generationPaused = !!devEnvFile && config.MORPH_P9_AUTHORIZED !== "yes";
-  const workspacePaused = !!devEnvFile && config.MORPH_P10_AUTHORIZED !== "yes";
-  const session = new SessionBudget();
-  if (!generationPaused) registerGeneration(app, config, devEnvFile, session);
-  if (!workspacePaused) registerWorkspace(app, config, devEnvFile, session);
+  // Development spends only recorded benchmark claims. AD-47 authorizes the shared P12 ledger;
+  // the earlier P9 and P10 flags no longer enable dispatch. Packaged builds keep one in-memory
+  // allowance per API session, shared by Morph and workspaces.
+  const paused = !!devEnvFile && config.MORPH_P12_AUTHORIZED !== "yes";
+  const generationPaused = paused;
+  const workspacePaused = paused;
+  if (!paused) {
+    const budget = devEnvFile
+      ? new Budget(join(dirname(devEnvFile), ".p12-budget"), "p12")
+      : new SessionBudget();
+    registerGeneration(app, config, budget, credential);
+    registerWorkspace(app, config, budget, credential);
+  }
   if (devEnvFile) registerAnalysis(app, config, devEnvFile);
 
   app.get(
@@ -58,7 +75,8 @@ export function buildServer({ sessionToken, config, devEnvFile }: ServerOptions)
         version: API_VERSION,
         generationPaused,
         workspacePaused,
-        gatewayCredential: config.THESYS_API_KEY ? "configured" : "missing",
+        gatewayCredential: credential.key ? "configured" : "missing",
+        credentialSource: credential.source,
         models: {
           analysis: config.MORPH_ANALYSIS_MODEL,
           generation: config.MORPH_GENERATION_MODEL,

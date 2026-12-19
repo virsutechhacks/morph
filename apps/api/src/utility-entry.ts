@@ -1,6 +1,11 @@
 // Entry point for the Electron utility process (apps/desktop owns its lifecycle, AD-08).
-import { type ApiReadyMessage, apiBootstrapMessageSchema } from "@morph/contracts";
+import {
+  type ApiReadyMessage,
+  apiBootstrapMessageSchema,
+  apiCredentialMessageSchema,
+} from "@morph/contracts";
 import { loadConfig } from "./config.js";
+import { GatewayCredential } from "./credential.js";
 import { buildServer } from "./server.js";
 
 interface ParentPort {
@@ -15,8 +20,17 @@ if (!parentPort) {
 const port: ParentPort = parentPort;
 
 let started = false;
+let credential: GatewayCredential | null = null;
 port.on("message", (event) => {
-  if (started) return;
+  if (started) {
+    // Main replaces or removes the secure-storage key. Nothing is echoed or logged.
+    const message = apiCredentialMessageSchema.safeParse(event.data);
+    if (message.success && credential) {
+      credential.replace(message.data.gatewayKey);
+      port.postMessage({ type: "credential-applied" });
+    }
+    return;
+  }
   const bootstrap = apiBootstrapMessageSchema.safeParse(event.data);
   if (!bootstrap.success) {
     port.postMessage({ type: "fatal", reason: "Invalid bootstrap message" });
@@ -32,8 +46,9 @@ async function start(
   devEnvFile?: string,
 ): Promise<void> {
   try {
-    const config = loadConfig({ env: {}, gatewayKey, devEnvFile });
-    const app = buildServer({ sessionToken, config, devEnvFile });
+    const config = loadConfig({ env: {}, devEnvFile });
+    credential = new GatewayCredential(config.THESYS_API_KEY, gatewayKey);
+    const app = buildServer({ sessionToken, config, devEnvFile, credential });
     await app.listen({ host: "127.0.0.1", port: 0 });
     const address = app.server.address();
     if (!address || typeof address === "string") throw new Error("Unexpected listen address");

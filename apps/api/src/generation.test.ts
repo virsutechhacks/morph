@@ -122,52 +122,7 @@ test("a development credential alone cannot resume a stopped benchmark", async (
   }
 });
 
-test("P9 analysis, generation and repair share the same pre-dispatch claims across API restarts", async ({
-  onTestFinished,
-}) => {
-  const root = mkdtempSync(join(tmpdir(), "morph-c29-api-"));
-  onTestFinished(() => rmSync(root, { recursive: true, force: true }));
-  const dir = join(root, ".p9-budget");
-  for (const path of [dir, join(root, ".p8-budget")]) {
-    mkdirSync(path);
-    for (const slot of path === dir
-      ? ["1", "2", "3", "4", "5", "6", "7", "8", "9"]
-      : ["1", "2", "3"])
-      writeFileSync(join(path, slot), "", { flag: "wx" });
-  }
-  const claims: number[] = [];
-  vi.mocked(gateway).mockReturnValue(async () => {
-    claims.push(readdirSync(dir).length);
-    return { text: JSON.stringify(draft), finish: "stop", usage: null };
-  });
-  vi.mocked(streamingGateway).mockReturnValue(async (_m, _p, _s, delta) => {
-    claims.push(readdirSync(dir).length);
-    delta(claims.length === 2 ? "invalid" : 'root=Stack([Paragraph("e1")])');
-    return null;
-  });
-  async function run() {
-    const sessionToken = crypto.randomUUID();
-    const config = loadConfig({ env: {}, gatewayKey: "fixture" });
-    config.MORPH_P9_AUTHORIZED = "yes";
-    const app = buildServer({ sessionToken, config, devEnvFile: join(root, ".env.local") });
-    const url = await app.listen({ host: "127.0.0.1", port: 0 });
-    const client = generationClient(Number(new URL(url).port), sessionToken);
-    try {
-      await client(
-        { ...(await fixture()), collections: [] },
-        new AbortController().signal,
-        async () => {},
-      );
-    } finally {
-      await app.close();
-    }
-  }
-  await run();
-  await expect(run()).rejects.toMatchObject({ code: "gateway.budget_exhausted" });
-  expect(claims).toEqual([10, 11, 12]);
-});
-
-test("workspace streams validate every source and its own pause flag", async () => {
+test("workspace streams validate every source, and earlier phase flags no longer dispatch", async () => {
   const local = globalThis.fetch;
   vi.stubGlobal("fetch", (url: string, init: RequestInit) => {
     if (new URL(url).hostname !== "127.0.0.1") throw new Error("External request in loopback test");
@@ -189,17 +144,17 @@ test("workspace streams validate every source and its own pause flag", async () 
   const config = loadConfig({ env: {}, gatewayKey: "fixture" });
   const paused = buildServer({
     sessionToken,
-    config: { ...config, MORPH_P9_AUTHORIZED: "yes" },
+    config: { ...config, MORPH_P9_AUTHORIZED: "yes", MORPH_P10_AUTHORIZED: "yes" },
     devEnvFile: "unused",
   });
   const input = { ...(await fixture("Orchid flowers", 2, "flowers", 2)), collections: [] };
   try {
     const health = (await paused.inject({ method: "GET", url: "/v1/health", headers })).json();
-    expect(health).toMatchObject({ generationPaused: false, workspacePaused: true });
-    expect(
-      (await paused.inject({ method: "POST", url: "/v1/workspace", headers, payload: input }))
-        .statusCode,
-    ).toBe(404);
+    expect(health).toMatchObject({ generationPaused: true, workspacePaused: true });
+    for (const url of ["/v1/workspace", "/v1/morph"])
+      expect(
+        (await paused.inject({ method: "POST", url, headers, payload: input })).statusCode,
+      ).toBe(404);
   } finally {
     await paused.close();
   }
@@ -246,20 +201,21 @@ test("workspace streams validate every source and its own pause flag", async () 
   }
 });
 
-test("P10 claims require the recorded P8 and P9 ledgers and stop at three", async ({
+test("Morph and workspaces share the seven P12 claims across API restarts", async ({
   onTestFinished,
 }) => {
-  const root = mkdtempSync(join(tmpdir(), "morph-p10-api-"));
+  const root = mkdtempSync(join(tmpdir(), "morph-p12-api-"));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   for (const [name, count] of [
     [".p8-budget", 3],
     [".p9-budget", 11],
-    [".p10-budget", 0],
+    [".p10-budget", 3],
+    [".p12-budget", 3],
   ] as const) {
     mkdirSync(join(root, name));
     for (let n = 1; n <= count; n++) writeFileSync(join(root, name, String(n)), "", { flag: "wx" });
   }
-  const dir = join(root, ".p10-budget");
+  const dir = join(root, ".p12-budget");
   const claims: number[] = [];
   vi.mocked(gateway).mockReturnValue(async () => {
     claims.push(readdirSync(dir).length);
@@ -270,15 +226,17 @@ test("P10 claims require the recorded P8 and P9 ledgers and stop at three", asyn
     delta('root=Stack([Paragraph("e1")])');
     return null;
   });
-  async function run() {
+  async function run(route: "morph" | "workspace") {
     const sessionToken = crypto.randomUUID();
     const config = loadConfig({ env: {}, gatewayKey: "fixture" });
-    config.MORPH_P10_AUTHORIZED = "yes";
+    config.MORPH_P12_AUTHORIZED = "yes";
     const app = buildServer({ sessionToken, config, devEnvFile: join(root, ".env.local") });
     const url = await app.listen({ host: "127.0.0.1", port: 0 });
     try {
-      await generationClient(Number(new URL(url).port), sessionToken, "workspace")(
-        { ...(await fixture("Orchid flowers", 2, "flowers", 2)), collections: [] },
+      const input =
+        route === "workspace" ? await fixture("Orchid flowers", 2, "flowers", 2) : await fixture();
+      await generationClient(Number(new URL(url).port), sessionToken, route)(
+        { ...input, collections: [] },
         new AbortController().signal,
         async () => {},
       );
@@ -286,8 +244,15 @@ test("P10 claims require the recorded P8 and P9 ledgers and stop at three", asyn
       await app.close();
     }
   }
-  await run();
-  await expect(run()).rejects.toMatchObject({ code: "gateway.budget_exhausted" });
-  expect(claims).toEqual([1, 2, 3]);
-  expect(readdirSync(join(root, ".p9-budget"))).toHaveLength(11);
+  await run("morph");
+  await run("workspace");
+  await expect(run("morph")).rejects.toMatchObject({ code: "gateway.budget_exhausted" });
+  expect(claims).toEqual([4, 5, 6, 7]);
+  expect(readdirSync(dir)).toHaveLength(7);
+  for (const [name, count] of [
+    [".p8-budget", 3],
+    [".p9-budget", 11],
+    [".p10-budget", 3],
+  ] as const)
+    expect(readdirSync(join(root, name))).toHaveLength(count);
 });
