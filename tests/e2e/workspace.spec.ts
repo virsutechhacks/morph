@@ -246,7 +246,7 @@ test("listing tabs reads nothing; a synthetic two-source workspace renders, insp
       ],
     });
     await expect(view).toHaveAttribute("data-state", "stale");
-    await expect(view.getByRole("status")).toContainText("Refresh");
+    await expect(view.getByTestId("workspace-status")).toContainText("Refresh");
     await expect(view.locator(".mu")).toHaveAttribute("inert", "");
     await expect(strip).toContainText("Changed");
 
