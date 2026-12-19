@@ -179,6 +179,7 @@ The owner authorizes P9 and F04 parser recovery only. Use the installed official
 - **Packaged path.** Verify the macOS arm64 package with isolated test profiles. Resolve the packaged benchmark accounting limitation before any capped live run there. Never copy, print, bundle or enter the user's credential on their behalf.
 - **Budget.** The combined cap becomes 31. Previous use is 27. At most three further attempts, counting repairs, preserve all earlier claims and one protected reserve. The priority is one Electron and Tauri workspace run after offline verification, through the packaged application when the user has configured their key. Verified promotional free models only. No paid fallback, BYOK or implicit retries.
 - **Not authorized:** Phase 14 implementation, push, merge, history rewrite or remote changes.
+- **Outcome (2026-12-20).** P13-01 to P13-06 and P13-08 are verified. P13-07 used claims 1–2 and failed in planning, so combined use is 29/31 with the reserve intact. `MORPH_P13_AUTHORIZED` is removed, and no further dispatch is authorized. The single-outer-fence question awaits an owner decision (OPEN_ITEMS 37). See the [report](../engineering/P13_REPORT.md).
 
 ## Phase 13 and 14 requirements (owner, 2026-12-20, recorded)
 
