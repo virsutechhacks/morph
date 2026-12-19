@@ -27,7 +27,7 @@ test("P9 public single-tab generation and source fidelity", async () => {
   if (!target || test.info().retry || test.info().repeatEachIndex)
     throw new Error("Select one approved target. Repeats are disabled.");
   const [name, url, objective] = target;
-  const { app, page } = await launch();
+  const { app, page } = await launch(undefined, {}, "public");
   try {
     await expect
       .poll(() =>

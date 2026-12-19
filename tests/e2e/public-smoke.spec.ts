@@ -19,7 +19,7 @@ let app: ElectronApplication;
 let page: Page;
 
 test.beforeAll(async () => {
-  ({ app, page } = await launch());
+  ({ app, page } = await launch(undefined, {}, "public"));
 });
 test.afterAll(async () => {
   await app?.close();

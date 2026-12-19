@@ -3,7 +3,7 @@ import { homedir } from "node:os";
 import { resolve } from "node:path";
 import { _electron as electron, expect, test } from "@playwright/test";
 import { startFixtureServer } from "../fixtures/server";
-import { tempProfile, views } from "./helpers";
+import { offlineArgs, tempProfile, views } from "./helpers";
 
 // Packaged smoke test: runs only after `pnpm package:dir` (unsigned macOS arm64 build).
 const executablePath = resolve(
@@ -17,7 +17,10 @@ test("packaged app serves the static export with no Next server and starts the m
   // Packaged builds ignore MORPH_USER_DATA_DIR by design; Chromium's standard switch isolates
   // the profile instead, so the test never touches the real MORPH profile (AD-41).
   const profile = realpathSync(tempProfile());
-  const app = await electron.launch({ executablePath, args: [`--user-data-dir=${profile}`] });
+  const app = await electron.launch({
+    executablePath,
+    args: [...offlineArgs, `--user-data-dir=${profile}`],
+  });
   try {
     const userData = await app.evaluate(({ app }) => app.getPath("userData"));
     expect(realpathSync(userData)).toBe(profile);

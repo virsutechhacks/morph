@@ -30,12 +30,23 @@ export function testEnv(userData: string, extra: Record<string, string> = {}) {
   return env;
 }
 
+// Fail closed for Chromium traffic except loopback fixture servers. Only the
+// separately gated public suites opt in to an external browsing session.
+export const offlineArgs = [
+  "--proxy-server=http://127.0.0.1:0",
+  "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost",
+];
+
 /** Launches the built desktop app against the static export with an isolated profile. */
 export async function launch(
   userData = tempProfile(),
   extraEnv: Record<string, string> = {},
+  network: "local" | "public" = "local",
 ): Promise<Launched> {
-  const app = await electron.launch({ args: [desktopDir], env: testEnv(userData, extraEnv) });
+  const app = await electron.launch({
+    args: [...(network === "public" ? [] : offlineArgs), desktopDir],
+    env: testEnv(userData, extraEnv),
+  });
   const page = await app.firstWindow();
   await expect(page.getByTestId("canvas")).toBeVisible();
   return { app, page, userData };

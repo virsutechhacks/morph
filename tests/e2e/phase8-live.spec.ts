@@ -148,7 +148,7 @@ test("P8 public semantic benchmark", async () => {
   test.setTimeout(260000);
   if (test.info().retry || test.info().repeatEachIndex)
     throw new Error("Benchmark retries and repeats are disabled");
-  const { app, page } = await launch();
+  const { app, page } = await launch(undefined, {}, "public");
   try {
     await expect
       .poll(async () =>

@@ -17,7 +17,7 @@ let page: Page;
 
 test.beforeAll(async () => {
   mkdirSync(out, { recursive: true });
-  ({ app, page } = await launch());
+  ({ app, page } = await launch(undefined, {}, "public"));
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(1280, 800));
 });
 test.afterAll(async () => {

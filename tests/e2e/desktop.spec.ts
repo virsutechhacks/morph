@@ -5,14 +5,14 @@ import {
   type Page,
   test,
 } from "@playwright/test";
-import { desktopDir, tempProfile, testEnv } from "./helpers";
+import { desktopDir, offlineArgs, tempProfile, testEnv } from "./helpers";
 
 let app: ElectronApplication;
 let page: Page;
 
 test.beforeAll(async () => {
   // Static export via the secure app protocol, in an isolated profile.
-  app = await electron.launch({ args: [desktopDir], env: testEnv(tempProfile()) });
+  app = await electron.launch({ args: [...offlineArgs, desktopDir], env: testEnv(tempProfile()) });
   page = await app.firstWindow();
 });
 test.afterAll(async () => {
