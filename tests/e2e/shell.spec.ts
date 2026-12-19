@@ -15,6 +15,8 @@ test.beforeAll(async () => {
   fx = await startFixtureServer();
   ({ app, page, userData } = await launch());
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(1280, 800));
+  await open("/a");
+  await waitForTitle("Fixture A");
 });
 test.afterAll(async () => {
   await app?.close();
@@ -51,8 +53,6 @@ const expectViewFitsCanvas = () =>
     .toEqual({ x: 1, y: 1, w: 2, h: 2 });
 
 test("the native view follows sidebar collapse, expand and resize", async () => {
-  await open("/a");
-  await waitForTitle("Fixture A");
   await expectViewFitsCanvas();
   const wide = (await views(app)).attached[0]?.bounds;
 
@@ -71,8 +71,11 @@ test("the native view follows sidebar collapse, expand and resize", async () => 
   const resizer = page.getByTestId("sidebar-resizer");
   await resizer.focus();
   await page.keyboard.press("ArrowRight");
+  await expect(resizer).toHaveAttribute("aria-valuenow", "256");
   await page.keyboard.press("ArrowRight");
   await expect(resizer).toHaveAttribute("aria-valuenow", "264");
+  // Width preferences arrive before the CSS transition and native bounds settle.
+  await expect.poll(() => resizer.evaluate((node) => node.getBoundingClientRect().right)).toBe(264);
   await expectViewFitsCanvas();
   const handle = await resizer.boundingBox();
   if (!handle) throw new Error("no resizer");
