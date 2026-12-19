@@ -15,7 +15,7 @@ import {
 } from "../../lib/workspaces";
 import { Favicon } from "../shell/favicon";
 import { surfaceSources } from "../shell/morph-view";
-import { Progress } from "../shell/progress";
+import { Failure, Progress } from "../shell/progress";
 import { WorkspaceComposer } from "./workspace-composer";
 
 const busyStates = new Set(["capturing", "confirming", "analyzing", "generating", "streaming"]);
@@ -178,7 +178,11 @@ export function WorkspaceView({ workspaceId }: { workspaceId: string }) {
                 role={event.state === "confirming" ? "alert" : "status"}
                 data-testid="workspace-status"
               >
-                <span>{event.message}</span>
+                {event.state === "failed" ? (
+                  <Failure message={event.message} workspace />
+                ) : (
+                  <span>{event.message}</span>
+                )}
                 {event.state === "confirming" && (
                   <span className="ws-decide">
                     <button type="button" onClick={() => decide("continue")}>

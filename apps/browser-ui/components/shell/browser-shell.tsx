@@ -96,6 +96,10 @@ function ResizeHandle({
       className="morph-focusable absolute top-0 right-0 z-10 h-full w-1.5 cursor-col-resize hover:bg-border/60"
       onDoubleClick={() => onCommit(248)}
       onKeyDown={(event) => {
+        if (event.key === "Home" || event.key === "End") {
+          event.preventDefault();
+          onCommit(event.key === "Home" ? SIDEBAR_MIN_WIDTH : SIDEBAR_MAX_WIDTH);
+        }
         if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
           event.preventDefault();
           onCommit(clamp(width + (event.key === "ArrowLeft" ? -8 : 8)));
@@ -114,10 +118,12 @@ function ResizeHandle({
         const up = () => {
           target.removeEventListener("pointermove", move);
           target.removeEventListener("pointerup", up);
+          target.removeEventListener("pointercancel", up);
           onCommit(next);
         };
         target.addEventListener("pointermove", move);
         target.addEventListener("pointerup", up);
+        target.addEventListener("pointercancel", up);
       }}
     />
   );

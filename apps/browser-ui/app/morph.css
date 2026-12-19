@@ -177,10 +177,7 @@
   border-left: 1px solid var(--morph-border);
   background: var(--morph-elevated);
 }
-.mu article,
-.mv :where(aside) article,
-.mu details,
-.mu-Selection label {
+.mv :where(aside) article {
   border-top: 1px solid var(--morph-border);
   padding: 16px 0;
 }
@@ -213,134 +210,6 @@
   flex-wrap: wrap;
   gap: 4px;
 }
-.mu {
-  font-size: 15px;
-  line-height: 24px;
-}
-.mu-stack,
-.mu section,
-.mu-Article {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  justify-items: start;
-  gap: 16px;
-}
-.mu-stack {
-  gap: 24px;
-}
-.mu-stack > *,
-.mu :where(section) > * {
-  width: 100%;
-  min-width: 0;
-}
-.mu-stack > :is(button, input, select),
-.mu section > :is(button, input, select) {
-  width: auto;
-}
-.mu h3 {
-  font-size: 20px;
-  font-weight: 600;
-  line-height: 28px;
-  letter-spacing: -0.01em;
-}
-.mu p {
-  max-width: 74ch;
-  white-space: pre-line;
-}
-.mu small {
-  margin-bottom: 6px;
-}
-.mu summary {
-  font-weight: 500;
-  cursor: pointer;
-}
-.mu details p {
-  padding-top: 12px;
-}
-.mu-grid,
-.mu-CardCollection {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(232px, 100%), 1fr));
-  gap: 12px;
-  align-items: start;
-}
-.mu-grid > * {
-  min-width: 0;
-}
-.mu-CardCollection article,
-.mu-card,
-.mu figure,
-.mu-tabs {
-  border: 1px solid var(--morph-border);
-  border-radius: 8px;
-  background: var(--morph-elevated);
-  padding: 16px;
-}
-.mu .mu-tabs {
-  padding: 4px;
-  width: fit-content;
-  margin-bottom: 16px;
-}
-.mu-card strong {
-  font-size: 24px;
-  line-height: 32px;
-  font-weight: 600;
-}
-.mu figure svg {
-  max-width: 480px;
-  width: 100%;
-  margin: auto;
-}
-.mu figcaption {
-  font-size: 13px;
-  line-height: 20px;
-}
-.mu .mu-cite {
-  display: inline-flex;
-  width: auto;
-  vertical-align: middle;
-  padding: 0 5px;
-  min-height: 18px;
-  line-height: 16px;
-  font-size: 11px;
-  color: var(--morph-text-secondary-chrome);
-  background: var(--morph-elevated);
-}
-.mu blockquote,
-.mu-Timeline article {
-  border-left: 2px solid var(--morph-border);
-  padding: 8px 16px;
-}
-.mu-Timeline article {
-  border-top: 0;
-}
-.mu-table {
-  overflow-x: auto;
-}
-.mu table {
-  width: 100%;
-  overflow-wrap: break-word;
-  font-size: 14px;
-  line-height: 20px;
-  text-align: left;
-}
-.mu caption {
-  text-align: left;
-  margin-bottom: 12px;
-  font-weight: 500;
-}
-.mu th,
-.mu td {
-  padding: 12px 8px;
-  border-bottom: 1px solid var(--morph-border);
-  vertical-align: top;
-}
-.mu th {
-  font-weight: 500;
-}
-.mu thead {
-  background: var(--morph-elevated);
-}
 .mv-load {
   margin-top: 24px;
 }
@@ -365,32 +234,6 @@
   padding: 0 6px;
   font: 500 11px / 18px var(--morph-font-mono);
   color: var(--morph-text-secondary-chrome);
-}
-.mu-lead {
-  display: block;
-  font-weight: 500;
-}
-.mu-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 12px;
-  margin-top: 4px;
-  color: var(--morph-text-secondary);
-  font-size: 13px;
-  line-height: 20px;
-}
-.mu-CardCollection .mu-meta {
-  flex-direction: column;
-}
-.mu td[data-missing] {
-  color: var(--morph-text-secondary);
-  font-style: italic;
-}
-.mu td p {
-  margin: 0 0 6px;
-}
-.mu-stack > * {
-  animation: mv-enter 150ms cubic-bezier(0.2, 0, 0, 1);
 }
 @keyframes mv-enter {
   from {
@@ -449,7 +292,7 @@
   gap: 20px;
   max-width: 720px;
 }
-.ws fieldset {
+.ws .ws-compose fieldset {
   border: 0;
   min-width: 0;
 }
@@ -624,47 +467,143 @@
     min-width: 168px;
   }
 }
-/* Real stage progress (AD-47): no percentages, no looping animation. */
+
 .mv-progress {
+  margin-bottom: 20px;
+  color: var(--morph-text-secondary-chrome);
+}
+.mv-stage,
+.mv-progress ol,
+.mv-progress li,
+.mv-failure {
   display: flex;
   align-items: center;
+  gap: 8px;
+}
+.mv-stage {
   justify-content: space-between;
-  gap: 12px;
   margin-bottom: 16px;
-  font: 400 12px / 16px var(--morph-font-sans);
-  color: var(--morph-text-secondary);
+}
+.mv-stage strong,
+.mv-failure h2 {
+  font: 600 20px / 28px var(--morph-font-sans);
+  color: var(--morph-text-primary);
+  letter-spacing: -0.02em;
 }
 .mv-progress ol {
-  display: flex;
   flex-wrap: wrap;
-  gap: 4px 16px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.mv-progress li {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.mv-progress li::before {
-  content: "";
-  width: 6px;
-  height: 6px;
-  border: 1px solid currentColor;
-  border-radius: 50%;
-}
-.mv-progress li[data-stage="done"]::before,
-.mv-progress li[data-stage="current"]::before {
-  background: currentColor;
+  gap: 8px 20px;
+  font-size: 12px;
 }
 .mv-progress li[data-stage="current"] {
+  font-weight: 600;
   color: var(--morph-text-primary);
-  font-weight: 500;
+}
+.mv :where(.mv-progress li[data-stage="done"]) svg {
+  color: var(--morph-success);
+}
+.mv-skeleton {
+  display: grid;
+  gap: 14px;
+  margin: 36px 0 20px;
+  max-width: 68ch;
+  animation: mv-enter 240ms ease-out;
+}
+.mv-skeleton div {
+  height: 12px;
+  background: var(--morph-elevated);
+  border-radius: 6px;
+}
+.mv-skeleton div:first-child {
+  height: 26px;
+  width: 52%;
+  margin-bottom: 8px;
+}
+.mv-skeleton div:last-child {
+  width: 72%;
 }
 .mv-elapsed {
   font-family: var(--morph-font-mono);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.mv-failure {
+  align-items: flex-start;
+  gap: 14px;
+  max-width: 56ch;
+  color: var(--morph-text-primary);
+}
+.mv-failure svg {
+  color: var(--morph-warning);
+  margin-top: 4px;
+}
+.mv-failure p {
+  font-size: 14px;
+  line-height: 22px;
+  margin-top: 8px;
+  color: var(--morph-text-secondary-chrome);
+}
+.mv-failure details {
+  margin-top: 16px;
+  font-size: 12px;
+}
+.mv-failure summary {
+  cursor: pointer;
+  font-weight: 500;
+}
+.mv-failure details p {
+  font: 12px / 18px var(--morph-font-mono);
+}
+.mv .mv-suggest {
+  margin-bottom: 8px;
+}
+.mv footer .mv-suggest button {
+  background: var(--morph-elevated);
+  text-transform: capitalize;
+}
+.mv footer .mv-suggest button:hover {
+  background: var(--morph-hover);
+}
+.mv .mv-status:has(.mv-failure) {
+  align-items: start;
+  flex-wrap: wrap;
+  gap: 20px;
+  padding: 24px 0;
+}
+.mv .mv-body .mv-status:has(.mv-failure) button {
+  color: var(--morph-accent-foreground);
+  background: var(--morph-accent);
+  border-color: transparent;
+  opacity: 1;
+}
+.mv .mv-body .mv-status:has(.mv-failure) button:disabled {
+  background: var(--morph-selected);
+  color: var(--morph-text-secondary-chrome);
+}
+.mv aside {
+  animation: mv-enter var(--morph-duration-popover) ease-out;
+}
+.mv aside article {
+  line-height: 1.6;
+  padding-block: 16px;
+}
+.mv aside article small {
+  font: 11px / 18px var(--morph-font-mono);
+}
+.mv aside article p {
+  overflow-wrap: anywhere;
+  line-height: 1.65;
+}
+.mv.ws {
+  animation-duration: var(--morph-duration-workspace);
+}
+.mv-switch button[aria-pressed="true"] {
+  box-shadow: 0 1px 3px rgb(0 0 0 / 8%);
+}
+.mv .mv-body .mu-toolbar {
+  padding: 0;
+  border: none;
+  margin: 0;
 }
 .mv-auto {
   display: flex;
@@ -687,9 +626,4 @@
 }
 .mv[data-state="confirming"] .mv-status {
   color: var(--morph-warning);
-}
-.mu-count {
-  margin: 0 0 8px;
-  font: 400 12px / 16px var(--morph-font-sans);
-  color: var(--morph-text-secondary);
 }

@@ -6,7 +6,7 @@ import { startFixtureServer } from "../fixtures/server";
 import { captureWindow, launch, snapshot } from "./helpers";
 
 /**
- * P13-08 visual audit captures (AD-49). The real application renders real captured fixture
+ * Phase 14 visual audit captures (AD-50). The real application renders real captured fixture
  * evidence through the official OpenUI renderer and the registered MORPH library, in both themes:
  * loading stages, streaming, every registered component, and a failure. Programs are written here
  * to reach every component; they are labelled fixture captures, not live generations. No Gateway
@@ -14,7 +14,7 @@ import { captureWindow, launch, snapshot } from "./helpers";
  */
 test.skip(!process.env.MORPH_VISUAL_AUDIT, "set MORPH_VISUAL_AUDIT=1 to write audit screenshots");
 
-const shots = resolve(import.meta.dirname, "../../docs/design/screenshots/p13-audit");
+const shots = resolve(import.meta.dirname, "../../docs/design/screenshots/p14-fixtures");
 
 test("visual audit: loading, streaming, every component and failure in both themes", async () => {
   test.setTimeout(120_000);
@@ -88,6 +88,9 @@ test("visual audit: loading, streaming, every component and failure in both them
         await page.evaluate((t) => window.morph?.theme.set(t), theme);
         await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
         await page.waitForTimeout(400); // let colour transitions settle
+        expect(
+          await page.locator(".mv-scroll").evaluate((el) => el.scrollWidth <= el.clientWidth),
+        ).toBe(true);
         await captureWindow(app, resolve(shots, `fixture-${name}-${theme}.png`));
       }
     };
@@ -97,7 +100,7 @@ test("visual audit: loading, streaming, every component and failure in both them
         .locator(selector)
         .first()
         .evaluate((el) => el.scrollIntoView({ block: "start" }));
-    const list = JSON.stringify(aliases.slice(0, 6));
+    const list = JSON.stringify(aliases.slice(1, 6));
     const ids = JSON.stringify(numeric);
 
     await send({ ...base, state: "capturing", captureRevision: 0 });
@@ -117,6 +120,26 @@ test("visual audit: loading, streaming, every component and failure in both them
     await send({ ...base, state: "completed", program: records });
     await expect(page.locator(".mu-RecordList article").first()).toBeVisible();
     await shoot("records");
+    const resize = page.getByTestId("sidebar-resizer");
+    await resize.press("End");
+    await expect(resize).toHaveAttribute("aria-valuenow", "340");
+    await shoot("expanded");
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    expect(
+      await page
+        .locator(".mu-stack")
+        .evaluate((el) => getComputedStyle(el.children[0] ?? el).animationDuration),
+    ).toBe("0s");
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.getByRole("searchbox").fill("Graphite");
+    await expect(page.locator(".mu-RecordList article")).toHaveCount(1);
+    await page.getByRole("button", { name: "Reset", exact: true }).click();
+    await expect(page.locator(".mu-RecordList article")).toHaveCount(5);
+    await expect(page.locator(".mu-table thead th")).toHaveCount(5);
+    expect(await page.locator(".mu-table tbody").innerText()).not.toContain(" | ");
+    await expect(page.locator(".mu-RecordList article .mu-lead").first()).toHaveText(
+      "Graphite Notebook",
+    );
     await scroll(".mu-CardCollection, .mu-card");
     await shoot("records-cards");
     await scroll(".mu table");
@@ -130,13 +153,27 @@ test("visual audit: loading, streaming, every component and failure in both them
     await send({ ...base, state: "completed", program: insight });
     await expect(page.locator(".mu figure svg").first()).toBeVisible();
     await shoot("insight");
+    await scroll(".mu figure");
+    await shoot("charts");
     await scroll(".mu-Timeline");
     await shoot("insight-timeline");
     await scroll(".mu blockquote, .mu-SourcePreview");
     await shoot("insight-preview");
+    const summaries = await page.locator(".mu summary").allTextContents();
+    expect(new Set(summaries).size).toBe(5);
+    await page.locator(".mu summary").first().press("Enter");
+    await expect(page.locator(".mu details[open]")).toHaveCount(1);
+    await page.locator(".mu-tabs button").last().click();
+    await page.locator(".mu-Selection input").first().check();
+    await shoot("selection");
     await page.locator(".mv-scroll").evaluate((el) => el.scrollTo(0, 0));
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(820, 760));
+    await scroll(".mu figure");
     await shoot("insight-narrow");
+    const plots = await page
+      .locator(".mu figure")
+      .evaluateAll((nodes) => nodes.map((n) => n.getBoundingClientRect().left));
+    expect(plots[0]).toBe(plots[1]);
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(1280, 800));
 
     base.generationId = crypto.randomUUID();
@@ -148,6 +185,14 @@ test("visual audit: loading, streaming, every component and failure in both them
       message: "The plan references evidence outside the authorized selection.",
     });
     await shoot("failure");
+    await expect(page.getByText("Morph couldn’t finish this page")).toBeVisible();
+    await expect(
+      page.getByText("The plan references evidence outside the authorized selection."),
+    ).toBeHidden();
+    await page.getByText("Technical details").click();
+    await expect(
+      page.getByText("The plan references evidence outside the authorized selection."),
+    ).toBeVisible();
     await page.evaluate(() => window.morph?.theme.set("system"));
   } finally {
     await app.close();

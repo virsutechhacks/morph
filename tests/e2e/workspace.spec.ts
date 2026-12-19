@@ -5,7 +5,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { startFixtureServer } from "../fixtures/server";
 import { captureWindow, launch, snapshot, views } from "./helpers";
 
-const shots = resolve(import.meta.dirname, "../../docs/design/screenshots");
+const shots = resolve(import.meta.dirname, "../../docs/design/screenshots/p14-fixtures");
 
 async function open(page: Page, url: string, first: boolean) {
   if (first) {
@@ -222,15 +222,15 @@ test("listing tabs reads nothing; a synthetic two-source workspace renders, insp
     await page.evaluate(() => window.morph?.theme.set("light"));
     await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
     await page.waitForTimeout(400); // let colour transitions settle
-    await captureWindow(app, resolve(shots, "p10-fixture-workspace-light.png"));
+    await captureWindow(app, resolve(shots, "fixture-workspace-light.png"));
     await page.evaluate(() => window.morph?.theme.set("dark"));
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
     await page.waitForTimeout(400); // let colour transitions settle
-    await captureWindow(app, resolve(shots, "p10-fixture-workspace-dark.png"));
+    await captureWindow(app, resolve(shots, "fixture-workspace-dark.png"));
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(820, 760));
     await expect(aside).toBeVisible();
     await page.waitForTimeout(400); // let colour transitions settle
-    await captureWindow(app, resolve(shots, "p10-fixture-workspace-narrow.png"));
+    await captureWindow(app, resolve(shots, "fixture-workspace-narrow.png"));
     await page.evaluate(() => window.morph?.theme.set("system"));
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(1280, 800));
 
@@ -385,13 +385,13 @@ test("validated plan pairings align related points without claiming equivalence 
     await expect(aside).toBeVisible();
     await expect(aside.getByRole("region")).toHaveCount(1);
 
-    mkdirSync(resolve(shots, "p13"), { recursive: true });
+    mkdirSync(shots, { recursive: true });
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(1280, 800));
     for (const theme of ["light", "dark"] as const) {
       await page.evaluate((v) => window.morph?.theme.set(v), theme);
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
       await page.waitForTimeout(400); // let colour transitions settle
-      await captureWindow(app, resolve(shots, `p13/fixture-comparison-related-${theme}.png`));
+      await captureWindow(app, resolve(shots, `fixture-comparison-related-${theme}.png`));
     }
     await page.evaluate(() => window.morph?.theme.set("system"));
   } finally {

@@ -13,7 +13,7 @@ import { Component, type ReactNode, useEffect, useRef, useState } from "react";
 import { getBridge } from "../../lib/bridge";
 import { autoMorphCommand, useShell } from "../../lib/store";
 import { Favicon } from "./favicon";
-import { Progress } from "./progress";
+import { Failure, Progress } from "./progress";
 
 function identity(tab: TabSnapshot) {
   return {
@@ -316,14 +316,18 @@ function MorphView({ tab, visible }: { tab: TabSnapshot; visible: boolean }) {
                 {busy && event.state !== "loading" && (
                   <Progress state={event.state} since={since.current} />
                 )}
-                {event.message && (
+                {(event.message || busy || terminal) && (
                   <div className="mv-status" role="status">
-                    <span>
-                      {event.automatic ? "Auto Morph · " : ""}
-                      {event.message}
-                    </span>
+                    {event.state === "failed" ? (
+                      <Failure message={event.message} />
+                    ) : (
+                      <span>
+                        {event.automatic ? "Auto Morph · " : ""}
+                        {event.message}
+                      </span>
+                    )}
                     {terminal && (
-                      <button type="button" onClick={start} disabled={!goal || !!err}>
+                      <button type="button" onClick={start} disabled={!goal || !!err || !consent}>
                         <RefreshCw size={16} />
                         Try again
                       </button>
@@ -426,6 +430,7 @@ function MorphView({ tab, visible }: { tab: TabSnapshot; visible: boolean }) {
             <footer>
               {event.intent && (
                 <div className="mv-suggest">
+                  <small>Refine with</small>
                   {Array.from(new Set(event.intent.interactions)).map((x) => (
                     <button
                       key={x}
