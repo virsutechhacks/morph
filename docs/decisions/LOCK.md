@@ -84,6 +84,13 @@ These are approved decisions. Compatibility claims behind them stay **unverified
 - Authorize SQLite with FTS5 (better-sqlite3 13.2.0) in an application-owned dedicated worker. Namespace snapshots and evidence by session and document. Eligible captures are session-only by default. Only explicit retention may write snapshots to disk. No production save surface or migration of browser JSON.
 - Authorize deterministic retrieval and context packing for one or explicitly selected multiple tabs (12,000 and 24,000 estimated tokens respectively), developer inspection and verification. Inference, production Morph View, autonomous actions and Phase 8 remain outside scope.
 
+## Phase 8 authorization (owner, 2026-12-19)
+
+- AD-44 accepts P7 at `73f3ef4` and authorizes P8 semantic analysis only. Extend contracts, ai-orchestrator, managed API, desktop and development inspector with a versioned grounded plan, compact projection, explicit consent, request lifecycle, usage accounting, in-memory reuse and verification. Preserve P7 pins and budgets. No graph migration.
+- Use openai 7.77.0 only for ordinary Gateway Chat Completions. AD-14 candidates only, Flash first and Hydrogen optional for comparison. Keep Hydrogen as generation candidate. Strict JSON and local validation unless structured support is verified. One validation repair maximum, no implicit retries or model fallback.
+- AD-17 allocation is now at most six P8 attempts including failures and repairs, reserving at least six for P9. Require explicit benchmark authorization, local key, confirmed free account access and eligible public context. Stop on quota, promotion or billing refusal. Deterministic verification proceeds independently.
+- No generation, production UI, Auto Morph, workspace synthesis, Monid or page actions. P9 requires separate approval.
+
 ## Change control
 
-A proposal requires an ID, problem/evidence, options, selected outcome, owner/orchestrator approval, impacted contracts and migration/test plan. Record the approved decision before implementing. Agents cannot approve their own proposal. Schedules do not amend this document. Implementation is authorized only by recorded decisions (currently AD-43 for Phase 7). Phase 0 decision register: docs/decisions/OPEN_ITEMS.md. Candidate versions and the pending experiments: docs/decisions/COMPATIBILITY.md (candidates, not locked).
+A proposal requires an ID, problem/evidence, options, selected outcome, owner/orchestrator approval, impacted contracts and migration/test plan. Record the approved decision before implementing. Agents cannot approve their own proposal. Schedules do not amend this document. Implementation is authorized only by recorded decisions (currently AD-44 for Phase 8). Phase 0 decision register: docs/decisions/OPEN_ITEMS.md. Candidate versions and the pending experiments: docs/decisions/COMPATIBILITY.md (candidates, not locked).
