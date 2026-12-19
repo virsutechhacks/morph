@@ -32,7 +32,7 @@ async function setup() {
   const entered = Promise.withResolvers<AbortSignal>();
   const browser = {
     activeTabId: tabId,
-    capturePage: () => ({ ...document, url: source.url, contents: {} }),
+    capturePage: () => ({ ...document, url: source.url, lifecycle: "ready", contents: {} }),
     isMorph: () => true,
     setMorph: vi.fn(),
     execute: vi.fn(),
@@ -102,6 +102,7 @@ async function setup() {
       generate,
     },
     emit: (e: MorphEvent) => events.push(e),
+    onEligible: vi.fn(),
   };
   const coordinator = new MorphCoordinator(
     ports as unknown as ConstructorParameters<typeof MorphCoordinator>[0],
@@ -204,4 +205,90 @@ test("a lost observation invalidates the generation before actions can run", asy
   expect(signal.aborted).toBe(true);
   expect(events.at(-1)?.state).toBe("stale");
   expect(capture.observe).toHaveBeenCalledOnce();
+});
+
+test("the same objective on an unchanged page reuses the result without a request", async () => {
+  const { coordinator, start, gate, events, generate, browser, capture } = await setup();
+  gate.resolve();
+  await coordinator.command(start);
+  await vi.waitFor(() => expect(events.at(-1)?.state).toBe("completed"));
+  const again = { ...start, generationId: crypto.randomUUID() };
+  await coordinator.command(again);
+  expect(events.slice(-2).map((e) => [e.generationId, e.state, e.sequence])).toEqual([
+    [again.generationId, "capturing", 1],
+    [again.generationId, "completed", 2],
+  ]);
+  expect(events.at(-1)).toMatchObject({ reused: true, program: 'root = Stack([Paragraph("e1")])' });
+  expect(events.at(-1)?.pack).toBeDefined();
+  expect(generate).toHaveBeenCalledTimes(1);
+  // The reused result keeps its observer and accepts actions under the new generation.
+  expect(capture.observe).toHaveBeenCalledTimes(1);
+  await coordinator.command({
+    type: "open",
+    tabId: start.tabId,
+    pageInstanceId: start.pageInstanceId,
+    navigationEpoch: start.navigationEpoch,
+    generationId: again.generationId,
+    captureRevision: events.at(-1)?.captureRevision ?? 0,
+    eventId: crypto.randomUUID(),
+    alias: "e1",
+    destination: "source",
+  });
+  expect(browser.execute).toHaveBeenCalledTimes(1);
+});
+
+test("a changed objective or a changed page generates again", async () => {
+  const { coordinator, start, gate, events, generate, context } = await setup();
+  gate.resolve();
+  await coordinator.command(start);
+  await vi.waitFor(() => expect(events.at(-1)?.state).toBe("completed"));
+  if (start.type !== "start") throw new Error();
+  await coordinator.command({ ...start, generationId: crypto.randomUUID(), objective: "Other" });
+  await vi.waitFor(() => expect(generate).toHaveBeenCalledTimes(2));
+  await vi.waitFor(() => expect(events.at(-1)?.state).toBe("completed"));
+  context.valid.mockReturnValueOnce(false);
+  await coordinator.command({ ...start, generationId: crypto.randomUUID(), objective: "Other" });
+  await vi.waitFor(() => expect(generate).toHaveBeenCalledTimes(3));
+});
+
+test("Auto Morph starts once, reports itself, and reuses a valid result", async () => {
+  const { coordinator, start, gate, events, generate, ports, browser } = await setup();
+  if (start.type !== "start") throw new Error();
+  expect(coordinator.automatic(start.tabId, "Orchid facts")).toBe("started");
+  await vi.waitFor(() => expect(ports.onEligible).toHaveBeenCalledWith(start.tabId));
+  expect(coordinator.automatic(start.tabId, "Orchid facts")).toBe("busy");
+  gate.resolve();
+  await vi.waitFor(() => expect(events.at(-1)?.state).toBe("completed"));
+  expect(events.every((e) => e.automatic === true)).toBe(true);
+  expect(coordinator.automatic(start.tabId, "Orchid facts")).toBe("reused");
+  expect(browser.setMorph).toHaveBeenLastCalledWith(start.tabId, true);
+  expect(generate).toHaveBeenCalledTimes(1);
+});
+
+test.each(["original", "tab switch"] as const)("Auto Morph stops at once on %s", async (reason) => {
+  const { coordinator, start, entered, gate, events, browser } = await setup();
+  if (start.type !== "start") throw new Error();
+  coordinator.automatic(start.tabId, "Orchid facts");
+  const signal = await entered.promise;
+  if (reason === "original") {
+    const { generationId: _, objective: __, consent: ___, ...document } = start;
+    await coordinator.command({ ...document, type: "view", mode: "original" });
+  } else {
+    browser.activeTabId = "tab_other";
+    coordinator.prune();
+  }
+  expect(signal.aborted).toBe(true);
+  gate.resolve();
+  await new Promise((resolve) => setImmediate(resolve));
+  expect(events.at(-1)?.state).toBe("cancelled");
+  expect(events.some((e) => e.state === "completed")).toBe(false);
+});
+
+test("a manual request on another tab is never cancelled by switching tabs", async () => {
+  const { coordinator, start, entered, browser } = await setup();
+  await coordinator.command(start);
+  const signal = await entered.promise;
+  browser.activeTabId = "tab_other";
+  coordinator.prune();
+  expect(signal.aborted).toBe(false);
 });

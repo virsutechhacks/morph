@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { destination, resolveItem } from "@morph/action-engine";
 import { type CaptureService, urlEligibility } from "@morph/capture-engine";
 import {
@@ -26,6 +27,8 @@ interface Ports {
   api: Pick<ApiSupervisor, "state" | "generate">;
   eligible: (source: SnapshotInfo) => Promise<boolean>;
   emit: (event: MorphEvent) => void;
+  /** Auto Morph: the page passed capture and has relevant content. */
+  onEligible?: (tabId: string) => void;
 }
 function deny(message: string): never {
   throw new MorphError({
@@ -40,6 +43,7 @@ class Job {
   readonly events = new Set<string>();
   key?: SnapshotKey;
   pack?: ContextPack;
+  intent?: MorphEvent["intent"];
   collections: LocalCollection[] = [];
   // One validated session entry per live tab. Refresh always replaces it.
   cache?: { identity: string; program: string };
@@ -61,13 +65,67 @@ class Job {
   constructor(
     readonly request: Start,
     private ports: Ports,
+    /** Started by Auto Morph rather than a direct request (AD-47). */
+    readonly automatic = false,
   ) {}
+  get running() {
+    return (
+      !this.abort.signal.aborted &&
+      ["capturing", "analyzing", "generating", "streaming"].includes(this.state)
+    );
+  }
+  /** A completed result whose pinned snapshot, models and library are all still current. */
+  get reusable() {
+    return (
+      !this.abort.signal.aborted &&
+      this.state === "completed" &&
+      !!this.cache &&
+      !!this.key &&
+      this.ports.context.valid(this.key) &&
+      this.cache.identity === this.identity()
+    );
+  }
+  /**
+   * Takes over a reusable result and its page observer from the previous request for the same
+   * document, then reports it as completed. No capture and no Gateway request (AD-47).
+   */
+  reuse(previous: Job) {
+    const { key, pack, cache } = previous;
+    if (!key || !pack || !cache) return false;
+    this.key = key;
+    this.pack = pack;
+    const identity = this.identity();
+    if (!identity || identity !== cache.identity) {
+      delete this.key;
+      delete this.pack;
+      return false;
+    }
+    if (previous.intent) this.intent = previous.intent;
+    this.collections = previous.collections;
+    this.observing = previous.observing;
+    previous.observing = false;
+    previous.abort.abort();
+    this.cache = { identity, program: cache.program };
+    this.send("capturing", "Checking this page…");
+    this.send(
+      "completed",
+      "This page has not changed since the last result, so it was reused. No request was sent.",
+      {
+        program: cache.program,
+        pack,
+        collections: this.collections,
+        ...(this.intent ? { intent: this.intent } : {}),
+        reused: true,
+      },
+    );
+    return true;
+  }
   send(
     state: MorphEvent["state"],
     message: string,
     extra: Pick<
       MorphEvent,
-      "program" | "intent" | "pack" | "collections" | "metrics" | "diagnostics"
+      "program" | "intent" | "pack" | "collections" | "metrics" | "diagnostics" | "reused"
     > = {},
   ) {
     if (this.abort.signal.aborted) return;
@@ -83,6 +141,7 @@ class Job {
       sequence: ++this.sequence,
       captureRevision: this.key?.captureRevision ?? 0,
       library: libraryVersion,
+      ...(this.automatic ? { automatic: true } : {}),
       ...extra,
     });
   }
@@ -161,6 +220,8 @@ class Job {
       if (!pack.records.length)
         return this.stop("failed", "No matching content was captured. Try words from the page.");
       this.pack = pack;
+      // Auto Morph shows its progress only once the page proved eligible and relevant.
+      if (this.automatic) this.ports.onEligible?.(this.request.tabId);
       const { summaries, local } = await gatherCollections(context, pack, this.abort.signal);
       this.collections = local;
       for (const record of [...pack.records, ...local.flatMap((c) => c.records)]) {
@@ -191,6 +252,7 @@ class Job {
               break;
             case "review":
               await this.verify();
+              this.intent = frame.plan.intent;
               this.send("generating", "Composing the interface…", {
                 intent: frame.plan.intent,
                 pack,
@@ -264,6 +326,9 @@ export class MorphCoordinator {
       } else if (job.state === "loading") {
         if (id !== browser.activeTabId || !browser.isMorph(id))
           job.stop("cancelled", "Stopped loading the source.");
+      } else if (job.automatic && job.running && id !== browser.activeTabId) {
+        // Auto Morph never keeps generating for a tab the user left.
+        job.stop("cancelled", "Auto Morph stopped because you switched tabs.");
       } else if (
         job.cache &&
         this.ports.api.state.state === "ready" &&
@@ -274,6 +339,43 @@ export class MorphCoordinator {
         job.stop("stale", "The source changed. Refresh to use the latest evidence.");
       }
     }
+  }
+  /**
+   * Auto Morph entry (AD-47). Shows an existing valid result without any request. Otherwise it
+   * starts one automatic job for the active document unless one is already running.
+   */
+  automatic(tabId: string, objective: string): "reused" | "started" | "busy" | "denied" {
+    const { browser } = this.ports;
+    const page = browser.capturePage(tabId);
+    if (browser.activeTabId !== tabId || !page?.contents || page.lifecycle !== "ready")
+      return "denied";
+    const job = this.jobs.get(tabId);
+    const same =
+      job?.request.pageInstanceId === page.pageInstanceId &&
+      job.request.navigationEpoch === page.navigationEpoch;
+    if (same && job.reusable) {
+      browser.setMorph(tabId, true);
+      return "reused";
+    }
+    if (same && (job.running || job.state === "loading")) return "busy";
+    if (urlEligibility(page.url, { allowLoopback: false }).length) return "denied";
+    job?.stop("cancelled", "Replaced by Auto Morph.");
+    const next = new Job(
+      {
+        type: "start",
+        tabId,
+        pageInstanceId: page.pageInstanceId,
+        navigationEpoch: page.navigationEpoch,
+        generationId: randomUUID(),
+        objective,
+        consent: true,
+      },
+      this.ports,
+      true,
+    );
+    this.jobs.set(tabId, next);
+    void next.run();
+    return "started";
   }
   /** Stops generations in flight; completed results stay until their source changes. */
   interrupt(message: string) {
@@ -298,6 +400,10 @@ export class MorphCoordinator {
       deny("The active source changed.");
     if (cmd.type === "view") {
       browser.setMorph(id, cmd.mode === "morph");
+      const current = this.jobs.get(id);
+      // Returning to Original stops an automatic request that has not finished.
+      if (cmd.mode === "original" && current?.automatic && current.running)
+        current.stop("cancelled", "Auto Morph stopped. Morph this page whenever you want.");
       this.prune();
       return;
     }
@@ -307,8 +413,18 @@ export class MorphCoordinator {
       if (urlEligibility(page.url, { allowLoopback: false }).length)
         deny("Only eligible public HTTPS pages can be processed.");
       if (job?.request.generationId === cmd.generationId) deny("Generation already started.");
-      job?.stop("cancelled", "Replaced by a new request.");
       const next = new Job(cmd, this.ports);
+      // The same objective on an unchanged page reuses the validated result (AD-47).
+      if (
+        job?.reusable &&
+        job.request.objective === cmd.objective &&
+        job.request.pageInstanceId === cmd.pageInstanceId &&
+        job.request.navigationEpoch === cmd.navigationEpoch
+      ) {
+        this.jobs.set(id, next);
+        if (next.reuse(job)) return;
+      }
+      job?.stop("cancelled", "Replaced by a new request.");
       this.jobs.set(id, next);
       void next.run();
       return;
