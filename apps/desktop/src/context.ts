@@ -95,7 +95,32 @@ export class LocalContext {
           throw unavailable();
         }),
       (key) => this.valid(key),
+      (key, limit) =>
+        this.#db.request({ op: "outline", key, limit }).catch(() => {
+          throw unavailable();
+        }),
     );
+  }
+  /** Members of one container in a valid pinned snapshot. Main checks each before delivery. */
+  async collection(key: SnapshotKey, host: string) {
+    if (!this.valid(key)) throw unavailable();
+    const result = await this.#db.request({ op: "collection", key, host }).catch(() => {
+      throw unavailable();
+    });
+    if (
+      !this.valid(key) ||
+      !sameSnapshot(result.source.key, key) ||
+      result.host !== host ||
+      result.records.some(
+        (r) =>
+          !sameSnapshot(r.reference, key) ||
+          r.reference.blockId !== host ||
+          r.reference.unit === "block" ||
+          r.reference.presence === "removed",
+      )
+    )
+      throw unavailable();
+    return result;
   }
   async resolves(reference: DurableReference) {
     if (!this.valid(reference)) return false;

@@ -299,3 +299,43 @@ test("keeps a header whose members did not match", async () => {
   const { pack } = await run(hn);
   expect(pack.records.map((r) => r.kind)).toEqual(["dataset"]);
 });
+
+test("a workspace source without matches keeps leading content and an honest no-match flag", async () => {
+  const a = source("tab_aaaaaa", 20, 50),
+    b = source("tab_bbbbbb", 6, 50);
+  const matches = { ...b, hits: [] };
+  const lead = { ...b, hits: b.hits.map((h) => ({ ...h, lexical: 0, headingMatches: 0 })) };
+  const outline = async (key: SearchResult["source"]["key"], limit: number) => {
+    expect(key).toEqual(b.source.key);
+    expect(limit).toBe(12);
+    return lead;
+  };
+  const { pack } = await engine.assembleContext(
+    request(a, b),
+    async (key) => (key.tabId === a.source.key.tabId ? a : matches),
+    () => true,
+    outline,
+  );
+  const fromB = pack.records.filter((r) => r.reference.tabId === "tab_bbbbbb");
+  expect(fromB.length).toBeGreaterThan(0);
+  expect(fromB.every((r) => r.lexical === 0)).toBe(true);
+  expect(pack.limitations).toContain("no-match");
+  expect(pack.estimatedTokens).toBeLessThanOrEqual(24000);
+  // Single-tab packs never backfill.
+  const single = await engine.assembleContext(
+    request(b),
+    async () => matches,
+    () => true,
+    outline,
+  );
+  expect(single.pack.records).toEqual([]);
+  // An outline from a different snapshot fails closed.
+  await expect(
+    engine.assembleContext(
+      request(a, b),
+      async (key) => (key.tabId === a.source.key.tabId ? a : matches),
+      () => true,
+      async () => a,
+    ),
+  ).rejects.toThrow(/changed/);
+});

@@ -80,7 +80,13 @@ function limitations(pack: ContextPack) {
       flags.add("partial-capture");
     if (s.truncatedHistory) flags.add("history-truncated");
   }
-  if (pack.excluded.some((e, i) => e.notRetrieved === pack.sources[i]?.units && !e.searchLimited))
+  if (
+    pack.excluded.some((e, i) => e.notRetrieved === pack.sources[i]?.units && !e.searchLimited) ||
+    // Leading content keeps a workspace source represented. It is never a lexical match.
+    pack.sources.some(
+      (s) => !pack.records.some((r) => r.lexical > 0 && sameSnapshot(s.key, r.reference)),
+    )
+  )
     flags.add("no-match");
   for (const r of pack.records) {
     if (r.reference.presence === "previously-observed") flags.add("previously-observed");
@@ -206,10 +212,33 @@ function packResults(request: ContextRequest, search: SearchResult[]): ContextPa
   return contextPackSchema.parse(pack);
 }
 
+const sparse = 4;
+/** Multi-tab only. A source with fewer than four matches gains its leading main content. */
+async function backfill(
+  key: SnapshotKey,
+  result: SearchResult,
+  outline: (key: SnapshotKey, limit: number) => Promise<SearchResult>,
+) {
+  if (result.hits.length >= sparse) return result;
+  const lead = searchResultSchema.parse(await outline(key, 12));
+  if (!sameSnapshot(key, lead.source.key)) throw stale();
+  const known = new Set(result.hits.map((h) => h.reference.evidenceId));
+  const hits = [...result.hits];
+  for (const hit of lead.hits) {
+    if (hit.lexical !== 0 || hit.reference.unit !== "block" || !sameSnapshot(key, hit.reference))
+      throw stale();
+    if (known.has(hit.reference.evidenceId)) continue;
+    known.add(hit.reference.evidenceId);
+    if (hits.length < 80) hits.push(hit);
+  }
+  return { ...result, hits };
+}
+
 export async function assembleContext(
   input: ContextRequest,
   retrieve: (key: SnapshotKey, objective: string) => Promise<SearchResult>,
   current: (key: SnapshotKey) => boolean,
+  outline?: (key: SnapshotKey, limit: number) => Promise<SearchResult>,
 ): Promise<Inspection> {
   const request = contextRequestSchema.parse(input);
   const check = () => {
@@ -220,7 +249,8 @@ export async function assembleContext(
   const search: SearchResult[] = [];
   for (const key of request.sources) {
     check();
-    const result = searchResultSchema.parse(await retrieve(key, request.objective));
+    let result = searchResultSchema.parse(await retrieve(key, request.objective));
+    if (outline && request.sources.length > 1) result = await backfill(key, result, outline);
     if (
       !sameSnapshot(key, result.source.key) ||
       result.hits.some((h) => !sameSnapshot(h.reference, key) || h.reference.presence === "removed")
