@@ -37,6 +37,19 @@ test("FTS5 and context are bound to selected captures, revisions, navigation and
     };
     const a = await capture("article"),
       b = await capture("records");
+    await clickMenu(app, "graph-inspector");
+    const inspector = page.getByTestId("context-inspector");
+    await expect(inspector).toContainText("FTS5");
+    await inspector.locator("summary").first().click();
+    await expect(inspector.getByRole("checkbox", { name: /Capture Records/ })).toBeChecked();
+    await inspector.getByRole("checkbox", { name: /Capture Article/ }).check();
+    await inspector.getByLabel("Objective").fill("Shadow Graphite");
+    await inspector.getByRole("button", { name: "Build context" }).click();
+    await expect(inspector.getByTestId("ranked-records")).toContainText("Graphite Notebook");
+    await expect(inspector.getByTestId("ranked-records")).toContainText("Shadow DOM");
+    await expect(inspector).toContainText("24,000");
+    await expect(inspector).toContainText(a.snapshotId);
+    await clickMenu(app, "graph-inspector");
     const single = await inspect(page, [a], "Shadow DOM previous instructions Graphite");
     if (!single?.ok) throw new Error(single?.error.code);
     expect(

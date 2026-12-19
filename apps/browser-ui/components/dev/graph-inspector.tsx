@@ -15,6 +15,7 @@ import { X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { getBridge } from "../../lib/bridge";
 import { useShell } from "../../lib/store";
+import { ContextInspector } from "./context-inspector";
 
 type CaptureState =
   | { status: "idle" }
@@ -207,6 +208,7 @@ export function GraphInspector({ tab }: { tab: TabSnapshot | null }) {
         </span>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto">
+        <ContextInspector key={activeTabId} activeId={activeTabId} />
         {state.status === "done" && state.outcome.status === "ineligible" ? (
           <Section title="Not captured">
             <ul data-testid="graph-reasons" className="list-disc pl-4">
