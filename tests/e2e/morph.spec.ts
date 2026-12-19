@@ -2,6 +2,7 @@ import type { MorphEvent } from "@morph/contracts";
 import { expect, test } from "@playwright/test";
 import { startFixtureServer } from "../fixtures/server";
 import { captureWindow, inView, launch, snapshot, views } from "./helpers";
+import { measureMorph } from "./morph-measure";
 
 test("detaching the document preserves identity, scroll, history and load-more capability", async () => {
   const fx = await startFixtureServer();
@@ -78,9 +79,11 @@ test("synthetic model stream on captured fixture evidence renders progressively 
       { tabId: tab.id, pageInstanceId: tab.pageInstanceId },
     );
     expect(pack.records.length).toBeGreaterThanOrEqual(2);
+    await captureWindow(app, "/private/tmp/morph-p9-fixture-original.png");
     const mode = async (name: string) => page.getByRole("button", { name, exact: true }).click();
     await mode("Morph");
     await expect(page.getByTestId("morph-view")).toBeVisible();
+    const finish = await measureMorph(page, tab.id);
     const base = {
       tabId: tab.id,
       pageInstanceId: tab.pageInstanceId,
@@ -121,6 +124,10 @@ test("synthetic model stream on captured fixture evidence renders progressively 
     await expect(page.locator(".mu-RecordList article")).toHaveCount(1);
     await page.locator(".mu-RecordList .mu-cite").first().click();
     await expect(page.getByLabel("Source inspection")).toContainText("Story");
+    const report = await finish();
+    expect(report).toMatchObject({ previews: 1, bindings: 6, matched: 6, sourceMatches: true });
+    expect(report.firstComponentMs).not.toBeNull();
+    expect(report.completionMs).not.toBeNull();
     await page.getByLabel("Close sources").click();
     await mode("Original");
     await expect.poll(async () => (await views(app)).attached.length).toBe(1);
@@ -150,8 +157,32 @@ test("synthetic model stream on captured fixture evidence renders progressively 
       ).toBe(true);
       await captureWindow(app, `/private/tmp/morph-p9-fixture-${theme}.png`);
     }
-    await send({ ...base, state: "stale", sequence: 5, message: "Source changed" });
-    await send({ ...base, state: "completed", sequence: 6, program });
+    // Exercise the other registered components through the same official renderer.
+    const numeric = pack.records
+      .flatMap((record, i) =>
+        record.fields.flatMap((field, j) =>
+          field.value?.unit === "points" && field.value.number !== null ? [`e${i + 1}.${j}`] : [],
+        ),
+      )
+      .slice(0, 2);
+    expect(numeric).toHaveLength(2);
+    const ids = JSON.stringify(numeric);
+    const remaining = `root=Stack([Heading("e1"),Article(["e2"]),SourcePreview("e1"),Citation("e1"),CardCollection(["e2"]),DataTable(["e1"]),ComparisonTable(["e1","e2"]),Timeline(["e2"]),Metric("${numeric[0]}"),BarChart(${ids}),LineChart(${ids}),OpenSource("e1"),LoadMore()])`;
+    base.generationId = crypto.randomUUID();
+    await send({ ...base, sequence: 1, state: "capturing", captureRevision: 0 });
+    await send({ ...base, sequence: 2, state: "generating", pack });
+    await send({ ...base, sequence: 3, state: "completed", program: remaining });
+    await expect(page.locator(".mu h2")).toContainText("Story");
+    await expect(
+      page.locator(".mu-Article, .mu-CardCollection, .mu-Timeline, .mu-card, .mu blockquote"),
+    ).toHaveCount(5);
+    await expect(page.locator(".mu table")).toHaveCount(2);
+    await expect(page.locator(".mu figure svg")).toHaveCount(2);
+    await expect(page.locator(".mu rect")).toHaveCount(2);
+    await expect(page.locator(".mu circle")).toHaveCount(2);
+    await expect(page.locator(".mu").getByRole("button", { name: "Load more" })).toBeEnabled();
+    await send({ ...base, state: "stale", sequence: 4, message: "Source changed" });
+    await send({ ...base, state: "completed", sequence: 5, program });
     await expect(page.getByTestId("morph-view")).toHaveAttribute("data-state", "stale");
     await expect(page.locator(".mu")).toHaveAttribute("inert", "");
   } finally {
