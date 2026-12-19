@@ -314,7 +314,11 @@ test("a packaged build given a benchmark ledger spends its restart-safe claims, 
         url: "/v1/health",
         headers: { authorization: `Bearer ${sessionToken}` },
       });
-      expect(health.json()).toMatchObject({ generationPaused: false, workspacePaused: false });
+      expect(health.json()).toMatchObject({
+        generationPaused: false,
+        workspacePaused: false,
+        accounting: "ledger",
+      });
       await generationClient(Number(new URL(url).port), sessionToken, "morph")(
         { ...(await fixture()), collections: [] },
         new AbortController().signal,

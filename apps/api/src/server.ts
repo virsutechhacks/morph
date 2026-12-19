@@ -83,6 +83,7 @@ export function buildServer({
         workspacePaused,
         gatewayCredential: credential.key ? "configured" : "missing",
         credentialSource: credential.source,
+        accounting: ledger ? "ledger" : "session",
         models: {
           analysis: config.MORPH_ANALYSIS_MODEL,
           generation: config.MORPH_GENERATION_MODEL,

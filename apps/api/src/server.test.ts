@@ -36,6 +36,8 @@ describe("managed local API", () => {
     const health = apiHealthSchema.parse(res.json());
     expect(health.gatewayCredential).toBe("configured");
     expect(health.models.analysis).toBe(defaultModels.MORPH_ANALYSIS_MODEL);
+    // Without a benchmark ledger a packaged build counts requests per API session (AD-49).
+    expect(health.accounting).toBe("session");
   });
 
   test("reports a missing credential", async () => {

@@ -9,6 +9,11 @@ export const apiHealthSchema = z.object({
   gatewayCredential: z.enum(["configured", "missing"]),
   /** Where the active key came from. Never the key itself. */
   credentialSource: z.enum(["secure-storage", "development", "none"]).optional(),
+  /**
+   * How requests are counted (AD-49): the restart-safe benchmark ledger, or the in-memory
+   * allowance of one API session. Never a path or a count.
+   */
+  accounting: z.enum(["ledger", "session"]).optional(),
   models: z.object({ analysis: z.string(), generation: z.string() }),
 });
 export type ApiHealth = z.infer<typeof apiHealthSchema>;
