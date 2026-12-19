@@ -32,10 +32,10 @@ ADR-001 to ADR-008 and AD-01 to AD-25 in LOCK.md, plus the architect-specified b
 
 1. **Credential setup** was verified in P8. The development API detected the local credential in Git-ignored `apps/api/.env.local`.
 2. **Compatibility experiments:** DONE. All 14 passed (COMPATIBILITY.md 2b); versions locked (AD-31).
-3. **Gateway benchmark** passed for [P8](../engineering/P8_GATEWAY.md). [P9](../engineering/P9_MORPH.md) stopped after a dummy-credential authentication refusal in a test batch. Count three P8 attempts and conservatively three P9 attempts. Hydrogen account access and live generation remain unverified. See C29.
+3. **Gateway benchmark** passed for [P8](../engineering/P8_GATEWAY.md). [P9](../engineering/P9_MORPH.md) reached validated Flash analysis, then Hydrogen ended without a successful finish. Combined usage is 8/12 with the three-request reserve intact. See C29 and C30.
 4. **Versions to confirm:** CLOSED by AD-32.
 5. **Runtime:** resolved without global changes. Node 24.24.0 is supplied per project by pnpm (AD-29).
-6. **AI-processing disclosure UX (AD-18).** F04 discloses external processing and training risk and requires consent per submission. Live verification is pending. Auto Morph remains disabled.
+6. **AI-processing disclosure UX (AD-18).** F04 discloses external processing and training risk and requires consent per submission. The live Hacker News workflow exercised consent before capture. Auto Morph remains disabled.
 7. **Derived design tokens:** CLOSED by AD-33 (#616161 and the tested semantic colors approved).
 8. **Theme persistence:** CLOSED by AD-34 (interim JSON with a repository migration boundary).
 9. **Next agent guidance:** CLOSED by AD-35 (root AGENTS.md is authoritative).
@@ -73,4 +73,7 @@ ADR-001 to ADR-008 and AD-01 to AD-25 in LOCK.md, plus the architect-specified b
 27. **Cancellation (closed, AD-43).** Bounded logical cancellation and stale rejection accepted. Already-running isolated scripts can finish after cancellation.
 28. **Edited content (closed, AD-43).** P6 logical identity, version links and bounded historical evidence accepted.
 
-29. **P9 dispatch and accounting approved (C29, 2026-12-19).** The owner accepted deterministic P9 and approved the separate ignored ledger, previous claims 1–3, atomic pre-dispatch claims and a persistent stop marker. The prior stop is lifted for one Hacker News workflow only, after isolation, restart and concurrency verification. At most three new attempts, including one possible repair, preserving the combined three-request reserve.
+29. **C29 closed, approved and verified on 2026-12-19.** Prior claims preserved in separate ignored ledgers. Concurrency, restart, refusal, network isolation and pre-dispatch accounting checks passed. The authorized Hacker News run used slots 4 and 5. Authorization was removed. No further dispatch is authorized.
+30. **P9 and F04 live acceptance blocked.** In the [C29 run](../engineering/P9_MORPH.md) Hydrogen returned an unsuccessful finish before any validated preview. The adapter does not distinguish the underlying finish reason in its public error. The session-only plan expired on close. One remaining slot cannot fund a fresh analysis and generation.
+    - **Recommendation pending owner approval.** Keep the reserve and stop in place. Before another live test, authorize recording an allowlisted finish category and available aggregate usage on failure, with deterministic failure tests. This would affect the orchestrator, event contracts, desktop relay and live harness. No raw response, credential or page logging and no database migration.
+    - **Alternative.** Keep the current diagnostics and leave live acceptance outstanding. A new two-stage run requires a separately approved allocation that preserves the three protected requests. Do not reuse a stale plan or infer the failure cause from elapsed time.

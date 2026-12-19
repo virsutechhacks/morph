@@ -2,19 +2,51 @@
 
 **P9 and F04 remain open.** The implementation and deterministic checks cover manual, single-tab Morph under AD-45, including the switching criteria transferred from F03 by AD-38. The live public transformation required by [F04](../tasks/FRONTEND_PLAN.md) and [verification policy](VERIFICATION.md) has not passed. Phase 10 is neither ready nor authorized.
 
-## Authentication stop and request accounting
+## Hacker News live verification under C29
 
-While testing the authenticated SSE route, the test created the Gateway SDK client before installing the fetch stub. The client retained the original fetch. The first case reported a Gateway authentication failure. The other two cases in the same test batch also bypassed the stub. All three had finished when the failure was seen. Their inputs were a dummy credential and synthetic flower records. No configured credential, real page, cookies or private inputs were supplied to those requests. The failure says nothing about the owner's account. No further live requests were made.
+The owner accepted the deterministic implementation at `ad4cb24`, approved C29 and authorized a single live workflow with up to three additional dispatches. The [OpenUI catalog](https://www.openui.com/cloud/gateway/models) listed both exact IDs under promotional free models on 2026-12-19. Each dispatch still counts toward the call allowance. No paid fallback, BYOK, implicit SDK retry or repair was used.
 
-Treat all three attempted dispatches as spent. This is conservative local accounting. Provider acceptance, billing and token counts are unknown.
+| Stage                                    | Live result                                                                                                                                                                                                                                                  |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Browser and consent                      | Opened the [public Hacker News front page](https://news.ycombinator.com/) in an isolated Electron profile. Entered Morph and submitted the objective with consent through the production UI                                                                  |
+| Capture and retrieval                    | Revision 1 reported complete capture. The compact context was truncated to three selected records. Repeating retrieval against the same pin matched the request ID and all three records exactly                                                             |
+| Claim 4, `google/gemini-3.6-flash-free`  | Semantic planning passed validation and main approved the pinned intent and source scope before generation                                                                                                                                                   |
+| Claim 5, `google/gemini-4-hydrogen-free` | Stream failed with `generation.incomplete`. The adapter reported “Gateway stopped before finishing the interface.” No preview passed validation and no component rendered                                                                                    |
+| Output quality and interactions          | No generated evidence bindings or factual values were displayed. Composition, visual hierarchy, themes, responsive layout, controls, source actions and live return to Original could not be evaluated                                                       |
+| Measurements                             | Zero validated previews. No first rendered component or generation completion occurred. Provider usage was unavailable on the failure path. The 21.4-second Playwright test duration includes app startup and browsing and cannot measure generation latency |
 
-| Allocation          | Attempts counted | Remaining                                   |
-| ------------------- | ---------------: | ------------------------------------------- |
-| Accepted P8         |                3 | Closed. Existing empty claims 1–3 preserved |
-| P9 maximum 6        |                3 | 3 paused, including any repair or failure   |
-| Combined maximum 12 |                6 | 6, including 3 reserved                     |
+[Original application screenshot](../design/screenshots/p9-hacker-news-original.png) shows the public source in the running application. No generated screenshot exists. Synthetic screenshots and tests do not count toward live acceptance.
 
-The corrected route tests replace both transport factories before server construction, block SDK creation and allow only loopback fetches. Vitest setup installs a non-loopback fetch guard before test modules load and refuses redirects. The development API omits generation routes unless explicitly enabled in backend configuration. A configured credential alone cannot resume generation. The new flag was left unset. There is no new disk ledger. The in-memory development counter starts at three and cannot carry additional claims or a refusal across restarts. **Do not resume dispatch.** See [decision request C29](../decisions/OPEN_ITEMS.md) for separate approval of restart-safe accounting and renewed authorization. P8 markers must stay unchanged.
+The SDK adapter reached its non-null, non-`stop` finish branch. The exact reason was not retained. Neither a token limit nor a provider policy refusal can be inferred. The shared repair path can correct a completed program that fails validation. This attempt ended inside the stream transport before that point. The isolated app closed, releasing the session-only validated plan. Spending the last available slot on a new analysis would leave no slot for generation.
+
+### Final accounting and isolation
+
+| Allocation | Counted | Remaining                             |
+| ---------- | ------: | ------------------------------------- |
+| P8         |       3 | Closed, claims 1–3 preserved          |
+| P9         |  5 of 6 | One unused, no further authorization  |
+| Combined   | 8 of 12 | Four unused including three protected |
+
+The new ignored `apps/api/.p9-budget/` directory was provisioned once with empty claims 1–3 for the previous incident. The development API verifies the three P8 claims and contiguous P9 history before reserving a slot. It exclusively creates and flushes an empty owner-only marker before each dispatch. A missing or inconsistent ledger fails closed. Refusal markers persist across restarts. The scope is concurrent processes sharing this checkout. The temporary authorization flag was removed in a finally block. The compiled backend loader confirmed both P8 and P9 flags were off and P9 consumed five slots. No credential value was printed or logged.
+
+Vitest installs loopback-only fetch and TCP guards before SDK initialization. Route tests mock both provider factories before server construction. The regression created SDK clients before a deliberately late mock and verified two blocked fetches and zero socket attempts. Default Electron test launches restrict Chromium networking to local fixtures. Public suites opt in explicitly. Eight competing test processes obtained exactly slots 4–6 with five refusals. A separate API test verified pre-dispatch reservations for analysis, generation and repair, followed by refusal after API restart.
+
+### C29 command record
+
+- `pnpm exec vitest run packages/ai-orchestrator/src/budget.test.ts apps/api/src/generation.test.ts` passed 8 tests. `pnpm exec vitest run packages/ai-orchestrator/src/offline.test.ts` passed 2. `pnpm exec vitest run packages/ai-orchestrator/src/generation.test.ts` passed 11 including combined usage on repair.
+- `pnpm run build && pnpm test` passed with 346 tests in 33 files. `pnpm run test:e2e` passed 63 tests with 16 opt-in checks skipped. `pnpm exec playwright test tests/e2e/morph.spec.ts` passed 2 tests after the measurement changes. `pnpm run typecheck`, `pnpm run typecheck:e2e`, `pnpm run lint`, `git diff --check` and `git diff --staged --check` passed.
+- `MORPH_P9_TARGET=news MORPH_P9_BENCHMARK=consent-live pnpm exec playwright test tests/e2e/phase9-live.spec.ts --retries=0` ran with temporary backend authorization. The first launch stopped on an ambiguous form locator before any dispatch. The ledger remained at three. The corrected textbox selector reached the live failure above. The marker count rose to five. No further call was made.
+- Local commits `fa27088`, `a4cb31e`, `4472f7d`, `ce89140`, `26d4f49` and `7782178` record authorization, accounting, isolation, repair usage, measurement and the form selector. The documentation commit includes this result and the Original screenshot.
+
+## Earlier deterministic implementation record
+
+The sections below describe the initial implementation at `ad4cb24`. The live results and C29 accounting above supersede the earlier stop and session counter.
+
+### Initial authentication stop and request accounting
+
+While testing the authenticated SSE route, the test created the Gateway SDK client before installing the fetch stub. The client retained the original fetch. The first case reported a Gateway authentication failure. The other two cases in the same test batch also bypassed the stub. All three had finished when the failure was seen. Their inputs were a dummy credential and synthetic flower records. No configured credential, real page, cookies or private inputs were supplied to those requests. The failure says nothing about the owner's account. No further live requests were made before the owner approved C29.
+
+All three attempted dispatches were counted conservatively. Provider acceptance, billing and token counts for this earlier batch are unknown. The corrected route tests replace both transport factories before server construction, block SDK creation and allow only loopback fetches. C29 replaced the temporary in-memory development counter.
 
 ## What works and what was verified
 
@@ -38,15 +70,13 @@ The corrected route tests replace both transport factories before server constru
 
 The library uses the official component registration API and Zod. The CLI specification is compared to the registered library in tests. The [OpenUI Renderer](https://www.openui.com/docs/openui-lang/renderer) consumes normalized OpenUI Lang. The [Gateway generation guide](https://www.openui.com/docs/gateway/generate-openui-lang) informed the library-derived prompt. The model chooses components and order. Desktop supplies the authorized records. The runtime permits only exact aliases and fixed section labels. Charts require comparable typed fields and render accessible value captions. Numeric validation does not establish the semantic relevance of a comparison.
 
-## Missing live evidence
+## Measurement scope
 
-No successful P9 live examples, provider usage, source-match rate, first-component timing, total latency or live screenshots exist for Wikipedia, GitHub or Hacker News. The earlier [P8 live results](P8_GATEWAY.md) cover semantic planning only. Hydrogen availability and streaming behavior are unverified. Three paused attempts could fund one fresh two-stage run and one repair. They cannot cover all three fresh targets.
-
-The opt-in `tests/e2e/phase9-live.spec.ts` selects one public target at a time, checks backend readiness and exact models, requires explicit test consent and rejects repeated runs within a test invocation. It drives the real form, checks source inspection and native identity, and captures both views after completion. Its measurement helper records elapsed time from the capturing event to the first visible component layout and to completion, preview count, backend metrics and source matches. The probe was tested on the synthetic renderer path. The live harness was skipped. Assess relevance, visual quality and interaction correctness on actual generated output before acceptance.
+The [P8 live results](P8_GATEWAY.md) cover semantic planning only. The P9 probe starts timing at the first capture event and measures the first component with a visible layout box and the completed event separately. Neither milestone occurred during the live run.
 
 The deterministic E2E captures are temporary local files named `/private/tmp/morph-p9-fixture-{original,light,dark}.png`. They show the running Electron app on a loopback test page with synthetic OpenUI responses. They are excluded from Git and from live evidence.
 
-## Verification record
+## Pre-C29 verification record
 
 macOS arm64, Node 24.24.0, pnpm 12.29.0, Electron 45.8.1. UI tests used isolated temporary profiles. Commands below ran at the repository root.
 
@@ -71,7 +101,7 @@ macOS arm64, Node 24.24.0, pnpm 12.29.0, Electron 45.8.1. UI tests used isolated
 | `git ls-files 'apps/api/.env*'` and `ls -A apps/api/.p8-budget`                                                                                       | Only the example is tracked. Existing P8 claims are 1, 2 and 3                                                                                               |
 | `git diff 16c5228 --check` and `git diff --staged --check`                                                                                            | Passed                                                                                                                                                       |
 
-## Local commits
+## Pre-C29 local commits
 
 | Commit           | Change                                                              |
 | ---------------- | ------------------------------------------------------------------- |
