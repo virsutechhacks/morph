@@ -17,6 +17,7 @@ export {
   type RecordCaptureMeta,
 } from "./build.js";
 export { diffGraphs } from "./diff.js";
+export { projectEvidence } from "./evidence.js";
 export {
   createLedger,
   type DatasetMemory,

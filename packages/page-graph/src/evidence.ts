@@ -1,0 +1,102 @@
+import { type Evidence, type GraphBlock, type SnapshotKey, sameSnapshot } from "@morph/contracts";
+import type { PageGraphBody } from "./build.js";
+import { sourceReference } from "./reference.js";
+import { isInstructionLike } from "./text.js";
+
+function blockText(block: GraphBlock): string {
+  switch (block.kind) {
+    case "list":
+      return block.items.map((item) => [item.term, item.text].filter(Boolean).join(" ")).join("\n");
+    case "image":
+      return [block.alt, block.caption].filter(Boolean).join(" ");
+    case "dataset":
+      return block.fields.map((field) => field.label).join(" | ");
+    case "table":
+      return [block.caption, ...block.columns.map((c) => c.label)].filter(Boolean).join(" | ");
+    default:
+      return block.text;
+  }
+}
+
+/** A linear walk. Restrict the existing citation resolver to one host and one child to
+ * avoid scanning the entire graph again per record. History keeps its original capture. */
+export function* projectEvidence(graph: PageGraphBody, key: SnapshotKey): Generator<Evidence> {
+  if (!sameSnapshot(key, { ...key, ...graph.source, captureId: graph.captureId }))
+    throw new Error("Capture identity mismatch");
+  const sections = new Map(graph.sections.map((section) => [section.id, section]));
+  let order = 0;
+  for (const block of graph.blocks) {
+    const headings: string[] = [];
+    let sectionId = block.sectionId;
+    while (sectionId) {
+      const section = sections.get(sectionId);
+      if (!section || headings.length >= 6) throw new Error("Invalid section path");
+      headings.unshift(section.title);
+      sectionId = section.parentId;
+    }
+    const project = (
+      host: GraphBlock,
+      unit: Pick<
+        GraphBlock,
+        "id" | "lastSeenRevision" | "identityConfidence" | "previousEvidenceId"
+      >,
+      text: string,
+      fields: Evidence["fields"],
+    ): Evidence => {
+      const ref = sourceReference({ ...graph, blocks: [host], historicalEvidence: [] }, unit.id);
+      if (!ref || ref.presence === "removed" || unit.lastSeenRevision > key.captureRevision)
+        throw new Error("Invalid evidence");
+      return {
+        reference: { ...ref, sessionId: key.sessionId, snapshotId: key.snapshotId },
+        previousEvidenceId: unit.previousEvidenceId,
+        lastSeenRevision: unit.lastSeenRevision,
+        confidence: unit.identityConfidence,
+        kind: block.kind,
+        region: block.region,
+        order: order++,
+        headings,
+        text,
+        fields,
+        instructionLike:
+          block.instructionLike || isInstructionLike(text) || headings.some(isInstructionLike),
+      };
+    };
+    yield project(block, block, blockText(block), []);
+    if (block.kind === "table") {
+      for (const row of block.rows) {
+        const fields = row.cells.map((c) => ({
+          label: block.columns[c.column]?.label ?? null,
+          labelSource: "markup" as const,
+          text: c.text,
+          value: c.value,
+          url: c.links[0]?.url ?? null,
+        }));
+        yield project(
+          { ...block, rows: [row] },
+          row,
+          row.cells.map((c) => c.text).join(" | "),
+          fields,
+        );
+      }
+    } else if (block.kind === "dataset") {
+      for (const record of block.records) {
+        const fields = block.fields.map((f, i) => {
+          const v = record.values[i];
+          return {
+            label: f.label,
+            labelSource: f.labelSource,
+            text: v?.text ?? null,
+            value: v?.value ?? null,
+            url: v?.url ?? null,
+          };
+        });
+        yield project(
+          { ...block, records: [record] },
+          record,
+          fields.map((f) => f.text).join(" | "),
+          fields,
+        );
+      }
+    }
+  }
+}
