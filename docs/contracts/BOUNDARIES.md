@@ -95,3 +95,14 @@ Development dispatch requires `MORPH_P10_AUTHORIZED=yes` and a provisioned `apps
   - It never holds the key, objective, request or evidence text.
   - Packaged builds never retain responses.
 - **Interactions.** The plan's `interactions` vocabulary is local controls only. The parser drops relationship intents (`compare`, `group`, `order`, `inspect-together`) found there.
+
+## P13 comparison, accounting and repair (AD-49)
+
+- **Comparison input.** Workspace rendering passes the validated plan's `compare` relationships to `ComparisonTable` as `pairs`. A pair yields a *related* row only when it links cited points from different sources that share a distinctive term touching a label. Otherwise the points stay separate as unmatched or ambiguous. Equivalent rows still require the same normalized label. No value is invented, and every value keeps its citation.
+- **Dispatch.** Development dispatch requires `MORPH_P13_AUTHORIZED=yes` and a provisioned `apps/api/.p13-budget/` that allows three claims. That ledger requires the P8, P9, P10, P12 and P12V ledgers to hold exactly 1–3, 1–11, 1–3, 1–7 and 1–3. A missing or unreadable ledger refuses dispatch as `gateway.budget_exhausted`.
+- **Packaged accounting.** In packaged builds only, `MORPH_BENCHMARK_LEDGER` names an absolute, real (non-symlink) directory that contains `.p13-budget/`.
+  - Main passes it in the API bootstrap as `benchmarkLedger`.
+  - With it, the API uses the same P13 ledger and diagnostics as development. Without it, the API keeps the in-memory session allowance.
+  - `/v1/health` reports `accounting: "ledger" | "session"`.
+- **Repair feedback.** A planning repair prompt names the rules the rejected attempt broke. Each is a fixed sentence built only from the reason kind, the JSON path and the Zod code, with at most six. It never includes model output, page text or offending values.
+- **Packaging.** The packaged app excludes `.env*`, `.p*-budget`, `.planning-diagnostics` and the sources, scripts, tests and TypeScript configuration of every `@morph` package.

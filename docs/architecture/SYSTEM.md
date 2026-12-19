@@ -204,6 +204,13 @@ Pins are rechecked on every frame. A navigated, closed or changed source makes t
 - **Planning diagnostics (AD-48).** Authorized development benchmarks retain rejected planning responses in a restricted ignored file for offline replay. The first diagnosed cause was a relationship intent listed under interactions.
 - **Live record.** See the [verification record](../engineering/P12_ACCEPTANCE.md).
 
+### Reliability, compatibility and packaging (P13, AD-49)
+
+- **Comparison.** Rows align deterministically. Equal labels make *equivalent* rows. A validated plan `compare` pair makes a *related* row only when a shared distinctive term corroborates it. Everything else stays separate. The model proposes pairs but never decides alignment.
+- **Packaged benchmarks.** An operator-provided ledger directory gives packaged builds the same restart-safe accounting as development. Health reports which mode applies.
+- **Packaging.** Development credentials, ledgers, diagnostics and package sources are excluded from the asar, and a packaged test checks this.
+- **Verification.** Real-site compatibility, performance and visual-audit suites are opt-in Electron tests. See the [Phase 13 report](../engineering/P13_REPORT.md).
+
 The broader planned SQLite model includes tabs, page_snapshots, content_blocks, source_references, datasets, workspaces, workspace_sources, generations, generation_state, preferences, content_search (FTS5), plus schema migration history. The P7 subset and its concrete schema are documented above. Browser cookies/history owned by Chromium; no separate credential store or replicated auth tokens. Local persistence uses a serialized repository/worker boundary for thread safety; migration tests and user clear/delete path. Tab closure cancels live work; saved workspaces can retain explicit snapshots. Privacy and retention settings visible to user. No raw sensitive telemetry.
 
 ## Repository plan (future, not created by this pack)
