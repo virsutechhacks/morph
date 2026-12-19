@@ -98,6 +98,10 @@ These are approved decisions. Compatibility claims behind them stay **unverified
 - Use the F00 pins for react-lang and lang-core 1.3.1 and development CLI 0.6.6. Generate the library spec with telemetry disabled. Only registered evidence-bound components and application-owned interactions may render. Preserve existing eligibility, snapshot, privacy, budget and retention checks. No graph or database migration.
 - Deterministic checks precede live verification. At most six additional dispatches including failures and repairs, at most one repair per operation. Preserve the three P8 claims and at least three combined requests. Flash analysis and Hydrogen generation use only AD-14 free models. The first generation can verify Hydrogen access. Stop on authentication, billing, promotion or quota refusal. No fallback.
 
+### C29 approval and P9 live verification (owner, 2026-12-19)
+
+The owner accepted the deterministic implementation at `ad4cb24` and approved C29. Preserve all three P8 claims. Record the previous three P9 attempts as exclusive empty markers 1–3 in ignored `apps/api/.p9-budget/`. Reserve slots 4–6 atomically before dispatch, including failed attempts and at most one shared repair. A refusal stops the benchmark across restarts. Verify offline transport isolation and concurrent claims before enabling the single authorized Hacker News workflow with the AD-45 models. Preserve three combined requests. No other live work or Phase 10 is authorized.
+
 ## Change control
 
 A proposal requires an ID, problem/evidence, options, selected outcome, owner/orchestrator approval, impacted contracts and migration/test plan. Record the approved decision before implementing. Agents cannot approve their own proposal. Schedules do not amend this document. Implementation is authorized only by recorded decisions (currently AD-45 for Phase 9). Phase 0 decision register: docs/decisions/OPEN_ITEMS.md. Candidate versions and the pending experiments: docs/decisions/COMPATIBILITY.md (candidates, not locked).
