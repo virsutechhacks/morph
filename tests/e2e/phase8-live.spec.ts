@@ -7,6 +7,14 @@ import { launch, snapshot } from "./helpers";
 
 const mode = process.env.MORPH_P8_BENCHMARK;
 const model = "google/gemini-3.6-flash-free";
+// Distinguish a local model mismatch from a billing refusal without logging provider text.
+const safeErrors = new Set([
+  "Unexpected model identifier. Benchmark stopped.",
+  "Unexpected billing requirement. Benchmark stopped.",
+  "Free model allowance exhausted.",
+  "Gateway rate or quota limit reached.",
+  "Gateway rejected the credential.",
+]);
 const cases = [
   {
     name: "Wikipedia",
@@ -174,6 +182,10 @@ test("P8 public semantic benchmark", async () => {
           state: event.state,
           metrics: event.metrics,
           code: "error" in event ? event.error.code : undefined,
+          message:
+            "error" in event && safeErrors.has(event.error.message)
+              ? event.error.message
+              : undefined,
         }),
       );
       if (
