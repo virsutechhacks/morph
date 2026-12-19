@@ -1,0 +1,429 @@
+import { mkdirSync, readdirSync } from "node:fs";
+import { resolve } from "node:path";
+import type { ContextPack, LocalCollection, WorkspaceEvent } from "@morph/contracts";
+import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
+import { captureWindow, inView, launch, snapshot, views } from "./helpers";
+import { exerciseQueries, measureMorph } from "./morph-measure";
+
+/**
+ * P12 live acceptance (AD-47). `probe` captures and indexes the target locally with no Gateway
+ * call. `live` runs exactly one Morph or workspace generation for one target, then exercises
+ * only local controls and checks the P12 ledger did not move. One target per run, no retries;
+ * only counts, timings, application-owned status text and usage are printed, never page text.
+ */
+const single = {
+  wikipedia: {
+    url: "https://en.wikipedia.org/wiki/Photosynthesis",
+    objective:
+      "Learn how photosynthesis works: its stages, where it happens in the cell, and why it matters for life on Earth.",
+  },
+  news: {
+    url: "https://news.ycombinator.com/",
+    objective:
+      "Explore stories, points and comments. Show whole story records with search, sorting, filtering and source inspection.",
+  },
+} as const;
+const pair = {
+  title: "Electron and Tauri process models",
+  objective:
+    "Compare the Electron and Tauri process models: main or core process, renderer or webview processes, isolation and inter-process communication.",
+  urls: [
+    "https://www.electronjs.org/docs/latest/tutorial/process-model",
+    "https://v2.tauri.app/concept/process-model/",
+  ],
+} as const;
+const mode = process.env.MORPH_P12_BENCHMARK;
+const target = process.env.MORPH_P12_TARGET;
+const shots = resolve(import.meta.dirname, "../../docs/design/screenshots/p12-live");
+const ledger = resolve(import.meta.dirname, "../../apps/api/.p12-budget");
+const claims = () => {
+  try {
+    return readdirSync(ledger).filter((n) => n !== "stop").length;
+  } catch {
+    return 0;
+  }
+};
+
+async function open(page: Page, url: string, first: boolean) {
+  if (!first) await page.getByTestId("new-tab-button").click();
+  await page.getByTestId("new-tab-input").fill(url);
+  await page.getByTestId("new-tab-input").press("Enter");
+  const ready = async () =>
+    (await snapshot(page)).tabs.find(
+      (t) => t.url?.split("#")[0] === url && t.lifecycle === "ready",
+    );
+  await expect.poll(async () => !!(await ready()), { timeout: 30000 }).toBe(true);
+  await expect.poll(async () => (await ready())?.loading, { timeout: 30000 }).toBe(false);
+  const tab = await ready();
+  if (!tab) throw new Error("Source did not load");
+  return tab;
+}
+
+function ready(page: Page, live: boolean) {
+  return expect
+    .poll(() =>
+      page.evaluate(async (live) => {
+        const state = await window.morph?.api.getState();
+        if (!state?.ok || state.value.state !== "ready") return false;
+        const { health } = state.value;
+        return (
+          health.generationPaused === !live &&
+          health.workspacePaused === !live &&
+          health.gatewayCredential === "configured" &&
+          health.models.analysis === "google/gemini-3.6-flash-free" &&
+          health.models.generation === "google/gemini-4-hydrogen-free"
+        );
+      }, live),
+    )
+    .toBe(true);
+}
+
+function shooter(app: ElectronApplication, page: Page, name: string) {
+  return async (suffix: string) => {
+    await page.waitForTimeout(400);
+    // Written outside test-results, which Playwright clears at the start of every run.
+    mkdirSync(shots, { recursive: true });
+    await captureWindow(app, resolve(shots, `${name}-${suffix}.png`));
+  };
+}
+const theme = (page: Page, value: "light" | "dark") =>
+  page.evaluate((v) => window.morph?.theme.set(v), value);
+
+// Local capture and context assembly only. Counts, never text.
+function probe(page: Page, refs: { tabId: string; pageInstanceId: number }[], objective: string) {
+  return page.evaluate(
+    async ({ refs, objective }) => {
+      const outcomes = [];
+      const datasets: number[][] = [];
+      for (const ref of refs) {
+        const r = await window.morph?.capture.page(ref);
+        outcomes.push(r?.ok ? r.value.status : r?.error.code);
+        if (r?.ok && r.value.status === "captured")
+          datasets.push(
+            r.value.graph.blocks.flatMap((b) =>
+              "records" in b && Array.isArray(b.records) ? [b.records.length] : [],
+            ),
+          );
+      }
+      const state = await window.morph?.context.status();
+      const keys = state?.ok
+        ? refs.flatMap((ref) => {
+            const key = state.value.snapshots.find((s) => s.key.tabId === ref.tabId)?.key;
+            return key ? [key] : [];
+          })
+        : [];
+      const data =
+        keys.length === refs.length
+          ? await window.morph?.context.inspect({ objective, sources: keys })
+          : null;
+      const pack = data?.ok ? data.value.pack : null;
+      return {
+        outcomes,
+        datasets,
+        sources: pack?.sources.map((s) => ({
+          records: pack.records.filter((r) => r.reference.snapshotId === s.key.snapshotId).length,
+          coverage: s.coverage.status,
+          pageType: s.pageType,
+        })),
+        tokens: pack?.estimatedTokens,
+        truncated: pack?.truncated,
+        limitations: pack?.limitations,
+      };
+    },
+    { refs, objective },
+  );
+}
+
+test("P12 live single-tab acceptance", async () => {
+  const chosen = single[target as keyof typeof single];
+  test.skip(
+    (mode !== "probe" && mode !== "live") || !chosen,
+    "Requires MORPH_P12_BENCHMARK=probe|live and MORPH_P12_TARGET=wikipedia|news",
+  );
+  if (!chosen || test.info().retry || test.info().repeatEachIndex)
+    throw new Error("Select one approved target. Repeats are disabled.");
+  test.setTimeout(240000);
+  const name = target as string;
+  const { app, page } = await launch(undefined, {}, "public");
+  try {
+    await ready(page, mode === "live");
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(1280, 800));
+    await theme(page, "light");
+    const tab = await open(page, chosen.url, true);
+    await page.waitForTimeout(1500);
+    if (mode === "probe") {
+      const report = await probe(
+        page,
+        [{ tabId: tab.id, pageInstanceId: tab.pageInstanceId }],
+        chosen.objective,
+      );
+      console.info(`P12 probe ${name}`, JSON.stringify(report));
+      expect(report.outcomes).toEqual(["captured"]);
+      expect(report.sources?.[0]?.records).toBeGreaterThan(0);
+      return;
+    }
+
+    const capture = shooter(app, page, name);
+    const nativeId = (await views(app)).attached[0]?.webContentsId;
+    const originalTime = await inView<number>(app, "performance.timeOrigin");
+    await capture("original-light");
+    await theme(page, "dark");
+    await capture("original-dark");
+    await theme(page, "light");
+    const mode_ = (label: string) => page.getByRole("button", { name: label, exact: true }).click();
+    await mode_("Morph");
+    const surface = page.getByTestId("morph-view");
+    // Auto Morph stays off: the form offers Settings, and nothing starts before consent.
+    await expect(surface.getByTestId("auto-morph-site")).toContainText("Auto Morph is off.");
+    await expect(surface).toHaveAttribute("data-state", "idle");
+    const startClaims = claims();
+    await surface.getByRole("textbox", { name: "Objective", exact: true }).fill(chosen.objective);
+    await surface.getByRole("checkbox").check();
+    const finish = await measureMorph(page, tab.id);
+    const local = await page.evaluateHandle((id) => {
+      const seen: { stages: string[]; collections?: LocalCollection[] } = { stages: [] };
+      const stop = window.morph?.generation.onProgress((event) => {
+        if (event.tabId !== id) return;
+        if (seen.stages.at(-1) !== event.state) seen.stages.push(event.state);
+        if (event.collections) seen.collections = event.collections;
+      });
+      return () => {
+        stop?.();
+        return {
+          stages: seen.stages,
+          collections: seen.collections?.map((c) => ({
+            alias: c.alias,
+            held: c.records.length,
+            limited: c.limited,
+          })),
+        };
+      };
+    }, tab.id);
+    const stageText: string[] = [];
+    const watch = setInterval(() => {
+      void surface
+        .locator(".mv-progress [aria-current=step]")
+        .first()
+        .textContent({ timeout: 200 })
+        .then((t) => {
+          if (t && stageText.at(-1) !== t) stageText.push(t);
+        })
+        .catch(() => {});
+    }, 150);
+    await surface.getByRole("button", { name: "Morph this page" }).click();
+    await expect
+      .poll(() => surface.getAttribute("data-state"), { timeout: 150000 })
+      .toMatch(/^(completed|cancelled|stale|failed)$/);
+    clearInterval(watch);
+    const generated = claims();
+    const state = await surface.getAttribute("data-state");
+    if (state !== "completed") {
+      console.info(
+        "Terminal state",
+        state,
+        await surface.locator(".mv-status").first().textContent(),
+        JSON.stringify(await finish()),
+        JSON.stringify({ claims: generated - startClaims }),
+      );
+      await capture("failure");
+      throw new Error("Live generation did not complete");
+    }
+    await expect(surface.locator(".mu-stack")).toBeVisible();
+    await capture("morph-light");
+    const overflow = () =>
+      surface.locator(".mv-scroll").evaluate((el) => el.scrollWidth > el.clientWidth);
+    const desktopOverflow = await overflow();
+    await theme(page, "dark");
+    await capture("morph-dark");
+    await theme(page, "light");
+    await surface.locator(".mu-cite").first().click();
+    await expect(surface.locator("aside article p")).toBeVisible();
+    const report = await finish();
+    await capture("source-light");
+    await theme(page, "dark");
+    await capture("source-dark");
+    await theme(page, "light");
+    await surface.getByLabel("Close sources").click();
+    const counts = await surface.locator(".mu-count").allTextContents();
+    const checks = await exerciseQueries(surface, report.linked);
+    const seen = await local.evaluate((read) => read());
+    console.info(
+      `P12 ${name}`,
+      JSON.stringify({ report, seen, stageText, counts, checks, desktopOverflow }),
+    );
+
+    // Original keeps the same live document; Morph returns to the completed result.
+    await mode_("Original");
+    await expect.poll(async () => (await views(app)).attached[0]?.webContentsId).toBe(nativeId);
+    expect(await inView<number>(app, "performance.timeOrigin")).toBe(originalTime);
+    await mode_("Morph");
+    await expect(surface).toHaveAttribute("data-state", "completed");
+    // Asking again for the same objective on the same document reuses the result.
+    await surface.getByRole("button", { name: "Refresh" }).click();
+    await expect(surface.locator(".mv-status")).toContainText("No request was sent", {
+      timeout: 15000,
+    });
+    await expect(surface).toHaveAttribute("data-state", "completed");
+    await expect(surface.locator(".mu-stack")).toBeVisible();
+    const after = claims();
+    console.info(
+      "P12 usage",
+      JSON.stringify({ generationClaims: generated - startClaims, localClaims: after - generated }),
+    );
+    expect(after).toBe(generated);
+    expect(report.metrics?.analysis.evidence).toBe("verified");
+    expect(report.matched).toBe(report.bindings);
+    expect(report.pinned).toBe(true);
+    expect(report.sourceMatches).toBe(true);
+    expect(desktopOverflow).toBe(false);
+    expect(Object.values(checks)).not.toContain(false);
+    expect(seen.stages).not.toContain("failed");
+  } finally {
+    await app.close();
+  }
+});
+
+test("P12 live workspace acceptance", async () => {
+  test.skip(
+    (mode !== "probe" && mode !== "live") || target !== "workspace",
+    "Requires MORPH_P12_BENCHMARK=probe|live and MORPH_P12_TARGET=workspace",
+  );
+  if (test.info().retry || test.info().repeatEachIndex) throw new Error("Repeats are disabled.");
+  test.setTimeout(300000);
+  const { app, page } = await launch(undefined, {}, "public");
+  try {
+    await ready(page, mode === "live");
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(1280, 800));
+    await theme(page, "light");
+    const tabs = [];
+    for (const [i, url] of pair.urls.entries()) tabs.push(await open(page, url, i === 0));
+    await page.waitForTimeout(1500);
+    if (mode === "probe") {
+      const report = await probe(
+        page,
+        tabs.map((t) => ({ tabId: t.id, pageInstanceId: t.pageInstanceId })),
+        pair.objective,
+      );
+      console.info("P12 probe workspace", JSON.stringify(report));
+      expect(report.outcomes).toEqual(["captured", "captured"]);
+      expect(report.sources?.every((s) => s.records > 0)).toBe(true);
+      return;
+    }
+
+    const capture = shooter(app, page, "workspace");
+    const startClaims = claims();
+    const probeHandle = await page.evaluateHandle(() => {
+      let start = 0;
+      let completed: number | null = null;
+      let last: WorkspaceEvent | undefined;
+      let pack: ContextPack | undefined;
+      const stages: string[] = [];
+      const stop = window.morph?.workspace.onProgress((event) => {
+        if (event.state === "capturing" && event.sequence === 1) start = performance.now();
+        if (stages.at(-1) !== event.state) stages.push(event.state);
+        last = { ...last, ...event } as WorkspaceEvent;
+        if (event.pack) pack = event.pack;
+        if (event.state === "completed") completed = performance.now() - start;
+      });
+      return () => {
+        stop?.();
+        const program = last?.program ?? "";
+        const sourceOf = (alias: string) => {
+          const record = pack?.records[Number(alias.slice(1).split(".")[0]) - 1];
+          return pack?.sources.findIndex((s) => s.key.snapshotId === record?.reference.snapshotId);
+        };
+        const cited = Array.from(program.matchAll(/"(e\d+(?:\.\d+)?)"/g), (m) => m[1] ?? "");
+        return {
+          state: last?.state,
+          stages,
+          completionMs: completed,
+          components: Array.from(program.matchAll(/([A-Z][a-zA-Z]+)\(/g), (m) => m[1]),
+          sources: last?.sources.map((s) => ({ status: s.status, evidence: s.evidence })),
+          packRecords: pack?.records.length,
+          packTokens: pack?.estimatedTokens,
+          citedBySource: [0, 1].map((n) => cited.filter((a) => sourceOf(a) === n).length),
+          metrics: last?.metrics,
+          diagnostics: last?.diagnostics,
+        };
+      };
+    });
+    await page.getByTestId("workspace-button").click();
+    const composer = page.getByTestId("workspace-composer");
+    await expect(composer).toBeVisible();
+    for (const tab of tabs)
+      await composer.locator(`li[data-tab-id="${tab.id}"]`).getByRole("checkbox").check();
+    await composer.getByRole("textbox", { name: "Objective" }).fill(pair.objective);
+    await composer.getByRole("textbox", { name: "Title" }).fill(pair.title);
+    await composer.getByRole("checkbox", { name: /Send this objective/ }).check();
+    await composer.getByRole("button", { name: "Create workspace" }).click();
+    const view = page.getByTestId("workspace-view");
+    await expect(view).toBeVisible();
+    await expect
+      .poll(() => view.getAttribute("data-state"), { timeout: 200000 })
+      .toMatch(/^(completed|cancelled|stale|failed)$/);
+    const generated = claims();
+    const report = await probeHandle.evaluate((finish) => finish());
+    console.info("P12 workspace", JSON.stringify(report));
+    if (report.state !== "completed") {
+      console.info(
+        "Terminal status",
+        await view.getByTestId("workspace-status").textContent(),
+        JSON.stringify({ claims: generated - startClaims }),
+      );
+      await capture("failure");
+      throw new Error("Live workspace did not complete");
+    }
+    await expect(view.locator(".mu-stack")).toBeVisible();
+    await capture("light");
+    // Comparison shape only: row counts, absent cells and per-column citations, never values.
+    const comparison = await view.locator(".mu-table table").evaluateAll((tables) =>
+      tables
+        .filter((t) => t.querySelector("caption")?.textContent?.startsWith("Source comparison"))
+        .map((t) => {
+          const rows = Array.from(t.querySelectorAll("tbody tr"));
+          const other = rows.filter((r) =>
+            ["Other points", "Points"].includes(r.querySelector("th")?.textContent ?? ""),
+          );
+          return {
+            caption: t.querySelector("caption")?.textContent,
+            aligned: rows.length - other.length,
+            missing: t.querySelectorAll("td[data-missing]").length,
+            citesBySource: [1, 2].map(
+              (n) => t.querySelectorAll(`.mu-cite[data-source="${n}"]`).length,
+            ),
+            uncited: Array.from(t.querySelectorAll("td p")).filter(
+              (p) => !p.querySelector(".mu-cite"),
+            ).length,
+          };
+        }),
+    );
+    await theme(page, "dark");
+    await capture("dark");
+    await theme(page, "light");
+    await view.locator(".mu-cite").first().click();
+    const aside = view.getByLabel("Evidence by source");
+    await expect(aside).toBeVisible();
+    await aside.getByRole("button", { name: "All evidence" }).click();
+    const evidenceGroups = await aside.getByRole("region").count();
+    await capture("evidence-light");
+    await theme(page, "dark");
+    await capture("evidence-dark");
+    await theme(page, "light");
+    const after = claims();
+    console.info(
+      "P12 workspace checks",
+      JSON.stringify({
+        comparison,
+        evidenceGroups,
+        generationClaims: generated - startClaims,
+        localClaims: after - generated,
+      }),
+    );
+    expect(after).toBe(generated);
+    expect(report.sources?.every((s) => s.status === "captured" && s.evidence > 0)).toBe(true);
+    expect(report.metrics?.analysis.evidence).toBe("verified");
+    expect(comparison.every((c) => c.uncited === 0)).toBe(true);
+  } finally {
+    await app.close();
+  }
+});
