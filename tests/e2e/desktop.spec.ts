@@ -5,14 +5,17 @@ import {
   type Page,
   test,
 } from "@playwright/test";
-import { desktopDir, offlineArgs, tempProfile, testEnv } from "./helpers";
+import { desktopDir, keychainArgs, offlineArgs, tempProfile, testEnv } from "./helpers";
 
 let app: ElectronApplication;
 let page: Page;
 
 test.beforeAll(async () => {
   // Static export via the secure app protocol, in an isolated profile.
-  app = await electron.launch({ args: [...offlineArgs, desktopDir], env: testEnv(tempProfile()) });
+  app = await electron.launch({
+    args: [...keychainArgs, ...offlineArgs, desktopDir],
+    env: testEnv(tempProfile()),
+  });
   page = await app.firstWindow();
 });
 test.afterAll(async () => {
@@ -34,6 +37,8 @@ test("renderer is isolated: no Node globals, only the narrow bridge", async () =
     workspaceKeys: Object.keys(window.morph?.workspace ?? {}),
     analysisKeys: Object.keys(window.morph?.analysis ?? {}),
     contextKeys: Object.keys(window.morph?.context ?? {}),
+    credentialKeys: Object.keys(window.morph?.credential ?? {}),
+    autoMorphKeys: Object.keys(window.morph?.autoMorph ?? {}),
     frozen: Object.isFrozen((window as unknown as { morph: object }).morph),
   }));
   expect(globals).toEqual({
@@ -43,13 +48,18 @@ test("renderer is isolated: no Node globals, only the narrow bridge", async () =
     // Typed workspace commands, the session list and progress events only (AD-46).
     workspaceKeys: ["command", "list", "onProgress"],
     analysisKeys: ["start", "cancel", "onProgress"],
+    // Status-only credential operations and typed Auto Morph commands (AD-47).
+    credentialKeys: ["status", "set", "remove"],
+    autoMorphKeys: ["get", "command", "onChanged"],
     bridgeKeys: [
       "analysis",
       "api",
       "app",
+      "autoMorph",
       "browser",
       "capture",
       "context",
+      "credential",
       "generation",
       "menu",
       "preferences",

@@ -3,7 +3,7 @@ import { homedir } from "node:os";
 import { resolve } from "node:path";
 import { _electron as electron, expect, test } from "@playwright/test";
 import { startFixtureServer } from "../fixtures/server";
-import { offlineArgs, tempProfile, views } from "./helpers";
+import { keychainArgs, offlineArgs, tempProfile, views } from "./helpers";
 
 // Packaged smoke test: runs only after `pnpm package:dir` (unsigned macOS arm64 build).
 const executablePath = resolve(
@@ -19,7 +19,7 @@ test("packaged app serves the static export with no Next server and starts the m
   const profile = realpathSync(tempProfile());
   const app = await electron.launch({
     executablePath,
-    args: [...offlineArgs, `--user-data-dir=${profile}`],
+    args: [...keychainArgs, ...offlineArgs, `--user-data-dir=${profile}`],
   });
   try {
     const userData = await app.evaluate(({ app }) => app.getPath("userData"));
@@ -112,6 +112,62 @@ test("packaged app serves the static export with no Next server and starts the m
       ok: false,
       error: expect.objectContaining({ code: "capture.unavailable" }),
     });
+  } finally {
+    await app.close();
+  }
+});
+
+// AD-47: a packaged build uses only the key its user saved, through the managed local API. The
+// fake key is never submitted to Morph, so no request can reach the Gateway with it.
+test("packaged app accepts, keeps across restarts and removes a user-configured key", async () => {
+  const profile = realpathSync(tempProfile());
+  const fakeKey = "test-key-not-a-real-credential-0002";
+  const start = async () => {
+    const app = await electron.launch({
+      executablePath,
+      args: [...keychainArgs, ...offlineArgs, `--user-data-dir=${profile}`],
+    });
+    const page = await app.firstWindow();
+    await expect(page.getByTestId("sidebar")).toBeVisible();
+    await app.evaluate(({ Menu }) =>
+      Menu.getApplicationMenu()?.getMenuItemById("settings")?.click(),
+    );
+    await page.getByRole("button", { name: "API connection" }).click();
+    return { app, page };
+  };
+  const health = (page: import("@playwright/test").Page) =>
+    page.evaluate(async () => {
+      const state = await window.morph?.api.getState();
+      return state?.ok && state.value.state === "ready" ? state.value.health : null;
+    });
+  let { app, page } = await start();
+  try {
+    await expect.poll(async () => (await health(page))?.gatewayCredential).toBe("missing");
+    await expect(page.getByTestId("credential-state")).toContainText("No key configured");
+    await page.getByPlaceholder("Paste your key").fill(fakeKey);
+    await page.getByRole("button", { name: "Save key" }).click();
+    await expect(page.getByTestId("credential-stored")).toHaveText(
+      "Saved, encrypted with the system keychain",
+    );
+    await expect
+      .poll(async () => health(page))
+      .toMatchObject({ gatewayCredential: "configured", credentialSource: "secure-storage" });
+    await expect(page.getByTestId("credential-state")).toContainText(
+      "Connected · Your key, from secure storage",
+    );
+    expect(await page.content()).not.toContain(fakeKey);
+  } finally {
+    await app.close();
+  }
+  // A restart decrypts the saved key and hands it to the new API process.
+  ({ app, page } = await start());
+  try {
+    await expect
+      .poll(async () => health(page))
+      .toMatchObject({ gatewayCredential: "configured", credentialSource: "secure-storage" });
+    await page.getByRole("button", { name: "Remove key" }).click();
+    await expect(page.getByTestId("credential-stored")).toHaveText("None");
+    await expect.poll(async () => (await health(page))?.gatewayCredential).toBe("missing");
   } finally {
     await app.close();
   }

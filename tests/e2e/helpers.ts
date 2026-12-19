@@ -36,6 +36,8 @@ export const offlineArgs = [
   "--proxy-server=http://127.0.0.1:0",
   "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost",
 ];
+/** safeStorage uses Chromium's mock keychain in tests, never the user's real keychain (AD-41). */
+export const keychainArgs = ["--use-mock-keychain"];
 
 /** Launches the built desktop app against the static export with an isolated profile. */
 export async function launch(
@@ -44,7 +46,7 @@ export async function launch(
   network: "local" | "public" = "local",
 ): Promise<Launched> {
   const app = await electron.launch({
-    args: [...(network === "public" ? [] : offlineArgs), desktopDir],
+    args: [...keychainArgs, ...(network === "public" ? [] : offlineArgs), desktopDir],
     env: testEnv(userData, extraEnv),
   });
   const page = await app.firstWindow();
