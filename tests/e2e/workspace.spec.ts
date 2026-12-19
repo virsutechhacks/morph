@@ -190,7 +190,16 @@ test("listing tabs reads nothing; a synthetic two-source workspace renders, insp
     await expect(view.locator(".mu-RecordList").first().locator("article")).toHaveCount(
       members.length,
     );
-    await expect(view.locator("table")).toContainText(/Not in captured evidence|S1|S2/);
+    // Differently labelled points sit side by side; absence is never claimed for them.
+    const labels = [first[0], second[0]].map((alias) => {
+      const record = pack.records[Number(alias?.slice(1)) - 1];
+      return (record?.fields.find((f) => f.label)?.label ?? record?.headings.at(-1) ?? "").trim();
+    });
+    const table = view.locator("table").first();
+    await expect(table.locator(".mu-cite", { hasText: "S1" })).toHaveCount(1);
+    await expect(table.locator(".mu-cite", { hasText: "S2" })).toHaveCount(1);
+    if (labels[0]?.toLowerCase() !== labels[1]?.toLowerCase())
+      await expect(table).not.toContainText("Not in captured evidence");
 
     // Local interactions: search and sort change only the rendered records.
     const search = view.getByRole("searchbox");

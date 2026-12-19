@@ -190,6 +190,8 @@ const normalize = (label: string) => label.normalize("NFKC").trim().toLowerCase(
  * Rows align only when sources use the same label. A different label is not treated as the
  * same attribute, and an absent value is shown as missing, never filled in.
  */
+// Rows align only on labels two or more sources share. Sources often name the same topic
+// differently, so other cited points are listed per source instead of being marked absent.
 function Comparison({ rows }: { rows: Item[] }) {
   const { sources } = useSurface();
   const columns = sources.map((_, i) => i + 1);
@@ -201,10 +203,24 @@ function Comparison({ rows }: { rows: Item[] }) {
     row.cells.set(source, [...(row.cells.get(source) ?? []), item]);
     grid.set(key, row);
   }
+  const aligned = [...grid.values()].filter((row) => row.cells.size > 1);
+  const separate = new Map<number, Item[]>();
+  for (const row of grid.values())
+    if (row.cells.size === 1)
+      for (const [n, items] of row.cells) separate.set(n, [...(separate.get(n) ?? []), ...items]);
+  const cite = (item: Item, label: boolean) => (
+    <p key={item.alias}>
+      {label && <b className="mu-lead">{item.label}</b>}
+      {item.text} <Cite item={item} />
+    </p>
+  );
   return (
     <div className="mu-table">
       <table>
-        <caption>Source comparison · rows align by label</caption>
+        <caption>
+          Source comparison ·{" "}
+          {aligned.length ? "shared labels align by row" : "each source in its own column"}
+        </caption>
         <thead>
           <tr>
             <th>Attribute</th>
@@ -216,25 +232,27 @@ function Comparison({ rows }: { rows: Item[] }) {
           </tr>
         </thead>
         <tbody>
-          {[...grid.values()].map((row) => (
+          {aligned.map((row) => (
             <tr key={row.label}>
               <th scope="row">{row.label}</th>
               {columns.map((n) => {
                 const cell = row.cells.get(n);
                 return (
                   <td key={n} data-missing={cell ? undefined : ""}>
-                    {cell
-                      ? cell.map((item) => (
-                          <p key={item.alias}>
-                            {item.text} <Cite item={item} />
-                          </p>
-                        ))
-                      : "Not in captured evidence"}
+                    {cell ? cell.map((item) => cite(item, false)) : "Not in captured evidence"}
                   </td>
                 );
               })}
             </tr>
           ))}
+          {separate.size > 0 && (
+            <tr>
+              <th scope="row">{aligned.length ? "Other points" : "Points"}</th>
+              {columns.map((n) => (
+                <td key={n}>{separate.get(n)?.map((item) => cite(item, true))}</td>
+              ))}
+            </tr>
+          )}
         </tbody>
       </table>
     </div>

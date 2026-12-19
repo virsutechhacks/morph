@@ -30,7 +30,7 @@ const rules = [
 // AD-46: several explicitly selected sources. The application titles each source.
 const multiRules = [
   "Records carry a source number. Keep sources distinct and never present one source's record as another's. Use SourceSection(n, [...]) for findings from source n only; the application supplies its title.",
-  'Compare shared attributes with ComparisonTable using field or record ids from different sources; rows align by label and absent values appear as missing, so never pair unrelated ids or fill gaps. Use Section labels "Shared", "Differences", "Complementary", "Possible conflicts", "Gaps" or "Findings" to organize research. Different wording is not a conflict.',
+  'Compare shared attributes with ComparisonTable using field or record ids from different sources; rows align where sources share a label and other cited points are listed per source, so never pair unrelated ids or fill gaps. Use Section labels "Shared", "Differences", "Complementary", "Possible conflicts", "Gaps" or "Findings" to organize research. Different wording is not a conflict.',
 ];
 const collectionRule =
   'Collections such as "c1" show every captured record of that container locally. Use a collection id alone in RecordList, CardCollection, DataTable or Selection, e.g. RecordList(["c1"]), instead of listing its sampled records; inside SourceSection use only that source\'s collections.';
