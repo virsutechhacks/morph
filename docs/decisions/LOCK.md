@@ -157,9 +157,32 @@ The owner authorizes P9 and F04 parser recovery only. Use the installed official
   - Use the packaged application with a user-configured key where practical, without extra requests or bundled credentials.
 - **Not authorized:** Phase 13, push, merge or remote changes.
 
-## Phase 13 and 14 requirements (owner, 2026-12-20, recorded, not yet authorized)
+## Phase 13 authorization (owner, 2026-12-20)
 
-These requirements bind the work when each phase is authorized. Nothing here may start before then.
+- AD-49 records the owner's acceptance of Phases 0–12, with Phase 12 completed at `ac8b599`. Phase 11 remains deferred. It authorizes Phase 13 only on `phase-7-context`: reliability, security, performance, real-website compatibility and the outstanding comparison correction. No architecture redesign and no repeat of completed work. Tasks:
+  - P13-01: comparison alignment from validated plan relationships.
+  - P13-02: semantic planning reliability.
+  - P13-03: real-website compatibility.
+  - P13-04: reliability and performance.
+  - P13-05: security audit.
+  - P13-06: packaged application verification and packaged benchmark accounting.
+  - P13-07: live benchmark.
+  - P13-08: Phase 14 visual audit (documentation and screenshots only).
+- **Comparison.** Validated `compare` relationships from the semantic plan become inputs to deterministic row alignment.
+  - Only relationships that passed plan validation and grounding are used, and every participating value needs evidence from its own source.
+  - Original source labels and values are preserved, and every displayed value keeps its evidence navigation.
+  - Related concepts are shown as distinct from proven equivalent attributes. A model proposal alone never aligns unrelated concepts.
+  - Ambiguous and unmatched attributes stay separate, and missing values are never invented.
+- **Planning.** Keep the AD-48 correction and regression coverage for the exact rejected response. Validation is not weakened, and unknown capabilities are never silently accepted. The instructions must clearly separate presentation, relationships and local interactions. Diagnostic capture is used only for explicitly authorized eligible public benchmarks, and stays bounded, Git-ignored, access-restricted and removable. Raw model responses are treated as potentially sensitive.
+- **Compatibility.** Open real public pages in the running Electron browser: Wikipedia, Hacker News, GitHub, MDN, arXiv, Electron and Tauri documentation, and a real public infinite-scroll site. Record navigation, eligibility, extraction quality, content types, evidence correctness, processing time and limitations. Use deterministic extraction and context inspection with no Gateway requests, and never bypass website restrictions.
+- **Performance and security.** Measure before and after any optimization, and claim no improvement without measurement. Generation must not block browsing. Fix discovered security issues without unrelated architectural change, and never weaken security to pass a test.
+- **Packaged path.** Verify the macOS arm64 package with isolated test profiles. Resolve the packaged benchmark accounting limitation before any capped live run there. Never copy, print, bundle or enter the user's credential on their behalf.
+- **Budget.** The combined cap becomes 31. Previous use is 27. At most three further attempts, counting repairs, preserve all earlier claims and one protected reserve. The priority is one Electron and Tauri workspace run after offline verification, through the packaged application when the user has configured their key. Verified promotional free models only. No paid fallback, BYOK or implicit retries.
+- **Not authorized:** Phase 14 implementation, push, merge, history rewrite or remote changes.
+
+## Phase 13 and 14 requirements (owner, 2026-12-20, recorded)
+
+These requirements bind the work when each phase is authorized. Phase 13 is authorized by AD-49. Phase 14 is not.
 
 1. Local fixture tests remain necessary for regression, but are not proof of real-world product quality.
 2. Final product acceptance needs real eligible public websites, opened in the actual Electron browser. It also needs genuine Gateway-generated interfaces, working interactions and actual screenshots.
@@ -175,4 +198,4 @@ These requirements bind the work when each phase is authorized. Nothing here may
 
 ## Change control
 
-A proposal requires an ID, problem/evidence, options, selected outcome, owner/orchestrator approval, impacted contracts and migration/test plan. Record the approved decision before implementing. Agents cannot approve their own proposal. Schedules do not amend this document. Implementation is authorized only by recorded decisions (currently AD-47 for Phase 12 and AD-48 for its live verification and planning diagnostics). Phase 0 decision register: docs/decisions/OPEN_ITEMS.md. Candidate versions and the pending experiments: docs/decisions/COMPATIBILITY.md (candidates, not locked).
+A proposal requires an ID, problem/evidence, options, selected outcome, owner/orchestrator approval, impacted contracts and migration/test plan. Record the approved decision before implementing. Agents cannot approve their own proposal. Schedules do not amend this document. Implementation is authorized only by recorded decisions (currently AD-49 for Phase 13). Phase 0 decision register: docs/decisions/OPEN_ITEMS.md. Candidate versions and the pending experiments: docs/decisions/COMPATIBILITY.md (candidates, not locked).
