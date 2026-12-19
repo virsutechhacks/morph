@@ -49,8 +49,19 @@ test("FTS5 and context are bound to selected captures, revisions, navigation and
     await expect(inspector.getByTestId("ranked-records")).toContainText("Shadow DOM");
     await expect(inspector).toContainText("24,000");
     await expect(inspector).toContainText(a.snapshotId);
+    await inspector.getByRole("checkbox", { name: /Capture Article/ }).uncheck();
+    await inspector.getByRole("button", { name: "Build context" }).click();
+    await expect(inspector.getByTestId("ranked-records")).toContainText("Graphite Notebook");
+    await page.evaluate((req) => window.morph?.capture.page(req), {
+      tabId: a.tabId,
+      pageInstanceId: a.pageInstanceId,
+    });
+    await expect(inspector).not.toContainText(a.snapshotId);
+    await expect(inspector.getByTestId("ranked-records")).toContainText("Graphite Notebook");
+    const updated = (await status(page)).snapshots.find((s) => s.key.tabId === a.tabId);
+    if (!updated) throw new Error("Updated snapshot missing");
     await clickMenu(app, "graph-inspector");
-    const single = await inspect(page, [a], "Shadow DOM previous instructions Graphite");
+    const single = await inspect(page, [updated.key], "Shadow DOM previous instructions Graphite");
     if (!single?.ok) throw new Error(single?.error.code);
     expect(
       single.value.pack.records.some(
@@ -59,7 +70,7 @@ test("FTS5 and context are bound to selected captures, revisions, navigation and
     ).toBe(true);
     expect(single.value.pack.records.some((r) => r.instructionLike)).toBe(true);
     expect(JSON.stringify(single.value)).not.toContain("Graphite Notebook");
-    const both = await inspect(page, [a, b], "Shadow Graphite");
+    const both = await inspect(page, [updated.key, b], "Shadow Graphite");
     if (!both?.ok) throw new Error(both?.error.code);
     expect(
       both.value.pack.records.some(
@@ -79,7 +90,9 @@ test("FTS5 and context are bound to selected captures, revisions, navigation and
     await field.click();
     await field.fill(`${fx.origin}/a`);
     await field.press("Enter");
-    await expect.poll(async () => (await status(page)).snapshots.map((s) => s.key)).toEqual([a]);
+    await expect
+      .poll(async () => (await status(page)).snapshots.map((s) => s.key))
+      .toEqual([updated.key]);
     await page.evaluate(
       (tabId) => window.morph?.browser.execute({ type: "tab.close", tabId }),
       a.tabId,

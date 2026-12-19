@@ -15,15 +15,18 @@ export function ContextInspector({ activeId }: { activeId: string | null }) {
   const [result, setResult] = useState<Inspection | null>(null);
   const [pending, setPending] = useState(false);
   const generation = useRef(0);
+  const inspected = useRef<SnapshotKey[]>([]);
   useEffect(() => {
     const api = getBridge()?.context;
     if (!api) return;
     let version = 0;
-    function refresh() {
+    function refresh(changedTab?: string) {
       const ticket = ++version;
-      generation.current++;
-      setPending(false);
-      setResult(null);
+      if (inspected.current.some((source) => source.tabId === changedTab)) {
+        generation.current++;
+        setPending(false);
+        setResult(null);
+      }
       void api
         ?.status()
         .then((response) => {
@@ -67,6 +70,7 @@ export function ContextInspector({ activeId }: { activeId: string | null }) {
   }
   async function inspect() {
     const ticket = ++generation.current;
+    inspected.current = sources;
     setError("");
     setResult(null);
     setPending(true);
