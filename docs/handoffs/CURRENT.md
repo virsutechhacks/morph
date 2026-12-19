@@ -1,4 +1,8 @@
-# Phase 13 handoff, 2026-12-20
+# Phase 14 handoff, 2026-12-20
+
+AD-50 authorizes P14A–C only on `phase-7-context`. Clean start at `4e922cb`. P14A in progress. Reviewed the P13 audit gallery and verified the history of `93d9c14`. Preserve all 29 claims listed below. The owner confirmed replacement key configuration. No Phase 14 calls yet. Next authorized work is the offline redesign, verification and secure build before live testing.
+
+## Phase 13 baseline (historical)
 
 **Phase 13 (AD-49) is complete and awaits review.**
 
@@ -79,8 +83,4 @@ Run after the last code change:
 
 The compatibility and visual-audit suites passed separately. The live Gateway tests did not run without authorization.
 
-## Next
-
-Phase 14 requirements are recorded in LOCK.md and are not authorized.
-
-**Next authorized action: none.** Do not begin Phase 14.
+The decisions above are superseded by AD-50.

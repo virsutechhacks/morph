@@ -183,7 +183,7 @@ The owner authorizes P9 and F04 parser recovery only. Use the installed official
 
 ## Phase 13 and 14 requirements (owner, 2026-12-20, recorded)
 
-These requirements bind the work when each phase is authorized. Phase 13 is authorized by AD-49. Phase 14 is not.
+These requirements bind the work when each phase is authorized. Phase 13 is authorized by AD-49. Phase 14 is authorized under AD-50.
 
 1. Local fixture tests remain necessary for regression, but are not proof of real-world product quality.
 2. Final product acceptance needs real eligible public websites, opened in the actual Electron browser. It also needs genuine Gateway-generated interfaces, working interactions and actual screenshots.
@@ -197,6 +197,12 @@ These requirements bind the work when each phase is authorized. Phase 13 is auth
 7. Preserve genuine model-driven composition. Never hardcode interfaces for specific webpages.
 8. Complete the Phase 12 live verification first.
 
+## AD-50 — Phase 14A–14C (owner approval, 2026-12-20)
+
+The owner accepts Phase 13 engineering with live verification outstanding. Approve normalization of one complete outer JSON fence before strict plan validation. Keep AD-48 and all evidence and capability checks. Deliver the registered component and browser redesign, versioned cloud prompt policy and examples, secure unsigned arm64 packaging, inspection and verification. Keep the current architecture, dependencies, IPC, eligibility, models and native isolation. No remote release or Phase 15.
+
+The owner confirmed replacement key configuration for development and packaged use. Verify offline first, then promotional availability and restart-safe accounting before live verification on Hacker News, Wikipedia and an Electron/Tauri workspace. Preserve all 29 claims through P13. Share at most eight more across all stages, failures and repairs, leaving one protected under 38. Stop on billing, authentication or quota refusal. No paid route, BYOK or implicit retries.
+
 ## Change control
 
-A proposal requires an ID, problem/evidence, options, selected outcome, owner/orchestrator approval, impacted contracts and migration/test plan. Record the approved decision before implementing. Agents cannot approve their own proposal. Schedules do not amend this document. Implementation is authorized only by recorded decisions (currently AD-49 for Phase 13). Phase 0 decision register: docs/decisions/OPEN_ITEMS.md. Candidate versions and the pending experiments: docs/decisions/COMPATIBILITY.md (candidates, not locked).
+A proposal requires an ID, problem/evidence, options, selected outcome, owner/orchestrator approval, impacted contracts and migration/test plan. Record the approved decision before implementing. Agents cannot approve their own proposal. Schedules do not amend this document. Implementation is authorized only by recorded decisions (currently AD-50 for Phase 14). Phase 0 decision register: docs/decisions/OPEN_ITEMS.md. Candidate versions and the pending experiments: docs/decisions/COMPATIBILITY.md (candidates, not locked).
