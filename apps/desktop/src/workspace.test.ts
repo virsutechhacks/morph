@@ -68,7 +68,21 @@ async function setup(options: { table?: number; extra?: boolean } = {}) {
       );
     }),
     status: async () => ({ snapshots: infos }),
-    inspect: vi.fn(async () => ({ pack })),
+    // Like the context engine, a pack holds only the requested sources.
+    inspect: vi.fn(async ({ sources }: { sources: { tabId: string }[] }) => {
+      const keep = infos.filter((i) => sources.some((k) => k.tabId === i.key.tabId));
+      return keep.length === infos.length
+        ? { pack }
+        : {
+            pack: {
+              ...pack,
+              sources: keep,
+              records: pack.records.filter((r) =>
+                keep.some((k) => k.key.tabId === r.reference.tabId),
+              ),
+            },
+          };
+    }),
     resolves: vi.fn(async () => true),
     collection: vi.fn(async (key: (typeof infos)[number]["key"], host: string) => {
       const records = pack.records
@@ -230,22 +244,65 @@ test("an observed current pin is reused instead of capturing a new revision", as
   expect(capture.capture).not.toHaveBeenCalled();
 });
 
-test("a closed selection is excluded while the remaining source proceeds", async () => {
-  const { coordinator, start, events, gate, pages, context, capture } = await setup();
+test("a closed selection pauses for confirmation and never generates with fewer sources by itself", async () => {
+  const { coordinator, start, events, gate, pages, context, capture, workspace } = await setup();
   if (start.type !== "start") throw new Error();
   const closed = start.sources[1]?.tabId as string;
   pages.set(closed, null);
-  context.inspect.mockRejectedValueOnce(new Error("offline fixture"));
   await coordinator.command(start);
-  gate.resolve();
-  await vi.waitFor(() => expect(events.at(-1)?.state).toBe("failed"));
-  expect(context.inspect.mock.calls[0]?.[0].sources).toHaveLength(1);
+  await vi.waitFor(() => expect(events.at(-1)?.state).toBe("confirming"));
+  const waiting = events.at(-1);
+  expect(waiting?.message).toMatch(/is unavailable\. Continue with 1 of 2 sources/);
+  expect(waiting?.sources[1]).toMatchObject({ status: "closed", key: null });
+  expect(waiting?.sources[0]).toMatchObject({ status: "captured" });
+  // Waiting reads nothing more and sends nothing.
+  await new Promise((resolve) => setImmediate(resolve));
+  expect(context.inspect).not.toHaveBeenCalled();
+  expect(vi.mocked(workspace)).not.toHaveBeenCalled();
   expect(capture.capture).toHaveBeenCalledOnce();
-  expect(events.at(-1)?.sources[1]).toMatchObject({ status: "closed", key: null });
+  // Only an explicit decision continues, and only once.
+  await coordinator.command({ ...start, type: "continue" } as never);
+  await expect(coordinator.command({ ...start, type: "continue" } as never)).rejects.toThrow(
+    /Nothing is waiting/,
+  );
+  gate.resolve();
+  await vi.waitFor(() => expect(vi.mocked(workspace)).toHaveBeenCalledOnce());
+  expect(events.some((e) => e.message === "Continuing with 1 of 2 sources…")).toBe(true);
+  expect(context.inspect.mock.calls[0]?.[0].sources).toHaveLength(1);
+  // Only the kept source reaches the model; the unavailable one keeps its status and reason.
+  expect(vi.mocked(workspace).mock.calls[0]?.[0].pack.sources).toHaveLength(1);
+  expect(events.at(-1)?.sources[1]).toMatchObject({
+    status: "closed",
+    reason: "The tab was closed.",
+  });
 });
 
-test("navigation during capture excludes that source", async () => {
-  const { coordinator, start, events, capture, pages, context } = await setup();
+test("stopping at the confirmation sends nothing, and a kept source that changes makes it stale", async () => {
+  for (const outcome of ["cancel", "stale"] as const) {
+    const { coordinator, start, events, pages, revoked, workspace } = await setup();
+    if (start.type !== "start") throw new Error();
+    pages.set(start.sources[1]?.tabId as string, null);
+    await coordinator.command(start);
+    await vi.waitFor(() => expect(events.at(-1)?.state).toBe("confirming"));
+    if (outcome === "cancel")
+      await coordinator.command({
+        type: "cancel",
+        workspaceId: start.workspaceId,
+        generationId: start.generationId,
+      });
+    else {
+      revoked.add(start.sources[0]?.tabId as string);
+      coordinator.prune();
+    }
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(events.at(-1)?.state).toBe(outcome === "cancel" ? "cancelled" : "stale");
+    expect(vi.mocked(workspace)).not.toHaveBeenCalled();
+    await expect(coordinator.command({ ...start, type: "continue" } as never)).rejects.toThrow();
+  }
+});
+
+test("navigation during capture is named and waits for confirmation", async () => {
+  const { coordinator, start, events, capture, pages } = await setup();
   if (start.type !== "start") throw new Error();
   const moved = start.sources[0]?.tabId as string;
   capture.capture.mockImplementationOnce(async ({ tabId }) => {
@@ -253,10 +310,25 @@ test("navigation during capture excludes that source", async () => {
     if (page) pages.set(tabId, { ...page, navigationEpoch: page.navigationEpoch + 1 });
     return { status: "captured", graph: { captureId: "cap_moved" } };
   });
-  context.inspect.mockRejectedValueOnce(new Error("offline fixture"));
   await coordinator.command(start);
-  await vi.waitFor(() => expect(events.at(-1)?.state).toBe("failed"));
+  await vi.waitFor(() => expect(events.at(-1)?.state).toBe("confirming"));
   expect(events.at(-1)?.sources.find((s) => s.tabId === moved)?.status).toBe("navigated");
+  expect(events.at(-1)?.message).toContain("moved to another page");
+});
+
+test("a confirming workspace blocks another start until the user decides", async () => {
+  const { coordinator, start, events, pages } = await setup();
+  if (start.type !== "start") throw new Error();
+  pages.set(start.sources[1]?.tabId as string, null);
+  await coordinator.command(start);
+  await vi.waitFor(() => expect(events.at(-1)?.state).toBe("confirming"));
+  await expect(
+    coordinator.command({
+      ...start,
+      workspaceId: crypto.randomUUID(),
+      generationId: crypto.randomUUID(),
+    }),
+  ).rejects.toThrow(/still generating/);
 });
 
 test.each(["closure", "update", "cancel", "observation"] as const)(

@@ -34,7 +34,13 @@ export interface WorkspacePorts {
   emit: (event: WorkspaceEvent) => void;
 }
 const strict = { allowLoopback: false };
-const running: readonly WorkspaceState[] = ["capturing", "analyzing", "generating", "streaming"];
+const running: readonly WorkspaceState[] = [
+  "capturing",
+  "confirming",
+  "analyzing",
+  "generating",
+  "streaming",
+];
 function deny(message: string): never {
   throw new MorphError({
     code: "browser.invalid_operation",
@@ -57,6 +63,7 @@ class Job {
   pack?: ContextPack;
   local: LocalCollection[] = [];
   last?: WorkspaceEvent;
+  private confirmed: (() => void) | null = null;
   constructor(
     readonly request: Start,
     private ports: WorkspacePorts,
@@ -162,6 +169,37 @@ class Job {
       return "Gateway credential unavailable in this build.";
     if (api.state.health.workspacePaused) return "Workspace generation is paused.";
     return null;
+  }
+  /** The user chose to continue with the sources that remain. */
+  confirm() {
+    if (this.state !== "confirming" || !this.confirmed || this.abort.signal.aborted)
+      deny("Nothing is waiting for confirmation.");
+    this.confirmed();
+    this.confirmed = null;
+  }
+  /**
+   * A selected source became unavailable. Comparing fewer sources can change what the user
+   * asked for, so the workspace names what is missing and waits. It never continues by itself.
+   */
+  private async confirmReduced(lost: WorkspaceSource[], kept: number) {
+    const names = lost.map((s) => `${s.title || "A source"} (${s.reason ?? "unavailable"})`);
+    const total = this.sources.length;
+    this.send(
+      "confirming",
+      `${names.join("; ")} ${lost.length === 1 ? "is" : "are"} unavailable. Continue with ${kept} of ${total} sources, or stop and choose the tabs again.`.slice(
+        0,
+        2000,
+      ),
+    );
+    const signal = this.abort.signal;
+    await new Promise<void>((resolve, reject) => {
+      const abort = () => reject(signal.reason);
+      this.confirmed = () => {
+        signal.removeEventListener("abort", abort);
+        resolve();
+      };
+      signal.addEventListener("abort", abort, { once: true });
+    });
   }
   /** A source whose pinned snapshot no longer matches its tab, with the reason. */
   changed() {
@@ -269,10 +307,9 @@ class Job {
     const { generationId, objective } = this.request;
     const { api, context } = this.ports;
     const signal = this.abort.signal;
-    const timer = setTimeout(
-      () => this.stop("failed", "The workspace timed out. Try again."),
-      150000,
-    );
+    const limit = () =>
+      setTimeout(() => this.stop("failed", "The workspace timed out. Try again."), 150000);
+    let timer = limit();
     try {
       this.send("capturing", "Checking the selected sources…");
       const unavailable = this.unavailable();
@@ -290,6 +327,15 @@ class Job {
       }
       const keys = this.keys();
       if (!keys.length) return this.stop("failed", "None of the selected sources could be used.");
+      const lost = this.sources.filter((s) => s.status !== "captured");
+      if (lost.length) {
+        // Waiting for the user is not processing time.
+        clearTimeout(timer);
+        await this.confirmReduced(lost, keys.length);
+        signal.throwIfAborted();
+        timer = limit();
+        this.send("capturing", `Continuing with ${keys.length} of ${this.sources.length} sources…`);
+      }
       const { pack } = await context.inspect({ sources: keys, objective });
       signal.throwIfAborted();
       if (!pack.records.length)
@@ -404,6 +450,10 @@ export class WorkspaceCoordinator {
   list() {
     return [...this.jobs.values()].flatMap((job) => (job.last ? [job.last] : []));
   }
+  /** Stops generations in flight; completed workspaces keep their pinned result. */
+  interrupt(text: string) {
+    for (const job of this.jobs.values()) if (job.active) job.stop("cancelled", text);
+  }
   close() {
     for (const job of this.jobs.values()) job.stop("cancelled", "Window closed.");
     this.jobs.clear();
@@ -432,6 +482,10 @@ export class WorkspaceCoordinator {
     if (!job || job.request.generationId !== cmd.generationId) deny("This request expired.");
     if (cmd.type === "cancel") {
       job.stop("cancelled", "Workspace stopped.");
+      return;
+    }
+    if (cmd.type === "continue") {
+      job.confirm();
       return;
     }
     const pack = job.pack;
