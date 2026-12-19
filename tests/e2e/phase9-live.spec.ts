@@ -69,7 +69,7 @@ test("P9 public single-tab generation and source fidelity", async () => {
     const mode = (label: string) => page.getByRole("button", { name: label, exact: true }).click();
     await mode("Morph");
     const surface = page.getByTestId("morph-view");
-    await surface.getByLabel("Objective").fill(objective);
+    await surface.getByRole("textbox", { name: "Objective", exact: true }).fill(objective);
     await surface.getByRole("checkbox").check();
     const finish = await measureMorph(page, tab.id);
     await surface.getByRole("button", { name: "Morph this page" }).click();
