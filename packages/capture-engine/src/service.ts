@@ -399,7 +399,11 @@ export class CaptureService {
 
   async #captureInternal(
     request: CaptureRequest,
-    opts: { captureMode: "full" | "full-fallback"; endOfContent: boolean },
+    opts: {
+      captureMode: "full" | "full-fallback";
+      endOfContent: boolean;
+      observer?: ObservationSession;
+    },
   ): Promise<CaptureOutcome> {
     const ports = this.#ports;
     const budget = this.#budgetMs;
@@ -468,7 +472,11 @@ export class CaptureService {
     stopped: Promise<never>,
     started: number,
     deadline: number,
-    opts: { captureMode: "full" | "full-fallback"; endOfContent: boolean },
+    opts: {
+      captureMode: "full" | "full-fallback";
+      endOfContent: boolean;
+      observer?: ObservationSession;
+    },
   ): Promise<CaptureOutcome> {
     const ports = this.#ports;
     const budget = this.#budgetMs;
@@ -490,6 +498,11 @@ export class CaptureService {
     const capturedAt = ports.clock().toISOString();
     this.#assertCurrent(request, target, revision);
 
+    if (
+      opts.observer &&
+      (!opts.observer.active || this.#observers.get(request.tabId) !== opts.observer)
+    )
+      throw fail("capture.stale", "Observation ended during capture.");
     const raw = this.#parseRaw(result);
     if (withoutFragment(raw.url) !== withoutFragment(target.url))
       throw fail("capture.stale", "The page changed while it was being read.");
@@ -793,12 +806,14 @@ export class CaptureService {
           session.pageInstanceId,
           session.navigationEpoch,
         );
+        const previousRevision = this.#revisions.get(session.tabId);
         if (batch.targetedEligible && batch.targetTokens.length > 0 && previousEntry) {
           const targeted = await this.#tryTargetedCapture(
             { tabId: session.tabId, pageInstanceId: session.pageInstanceId },
             current,
             batch.targetTokens,
             previousEntry,
+            session,
           );
           if (targeted.kind === "outcome") {
             outcome = targeted.outcome;
@@ -810,10 +825,27 @@ export class CaptureService {
         }
 
         if (!outcome) {
+          // A rejected script can settle after disable, replacement, navigation or eviction.
+          if (!session.active || this.#observers.get(session.tabId) !== session) return;
+          const now = ports.target(session.tabId);
+          if (
+            !now ||
+            now.pageInstanceId !== session.pageInstanceId ||
+            now.navigationEpoch !== session.navigationEpoch ||
+            withoutFragment(now.url) !== withoutFragment(session.url)
+          )
+            throw fail("capture.stale", "The observed page changed.");
+          if (
+            this.#revisions.get(session.tabId) !== previousRevision ||
+            this.#retained.get(session.tabId) !== (previousEntry ?? undefined) ||
+            this.#inFlight.has(session.tabId) ||
+            this.#loaders.has(session.tabId)
+          )
+            continue;
           const mode = batch.targetedEligible || fallbackReason ? "full-fallback" : "full";
           outcome = await this.#captureInternal(
             { tabId: session.tabId, pageInstanceId: session.pageInstanceId },
-            { captureMode: mode, endOfContent: false },
+            { captureMode: mode, endOfContent: false, observer: session },
           );
           captureMode = mode;
           session.fullFallbackCaptures += 1;
@@ -875,6 +907,7 @@ export class CaptureService {
     target: CaptureTarget,
     targetTokens: string[],
     previousEntry: RetainedEntry,
+    session: ObservationSession,
   ): Promise<{ kind: "outcome"; outcome: CaptureOutcome } | { kind: "fallback"; reason: string }> {
     const ports = this.#ports;
     const budget = this.#budgetMs;
@@ -919,7 +952,8 @@ export class CaptureService {
       this.#retained.get(request.tabId) !== previousEntry ||
       (this.#revisions.get(request.tabId) ?? 0) + 1 !== revision ||
       this.#inFlight.has(request.tabId) ||
-      !this.#observers.get(request.tabId)?.active
+      !session.active ||
+      this.#observers.get(request.tabId) !== session
     )
       throw fail("capture.stale", "A newer capture superseded this update.");
     const rawTargeted = this.#parseTargeted(result);

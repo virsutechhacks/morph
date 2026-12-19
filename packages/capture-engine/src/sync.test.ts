@@ -613,3 +613,47 @@ describe("bounded infinite-scroll loading", () => {
     });
   });
 });
+
+test.each(["navigation", "disable", "replace"])(
+  "discards a late targeted script after observer %s",
+  async (reason) => {
+    const request = { tabId: TAB_A, pageInstanceId: 1 };
+    await service.observe({ ...request, enabled: true });
+    const script = host.scripts.find((s) => s.kind === "observer-install")?.script ?? "";
+    const token = /"token":"(obs_[0-9a-f]+)"/.exec(script)?.[1] ?? "";
+    const payload = host.onTargeted(TAB_A);
+    const pending = Promise.withResolvers<unknown>();
+    host.onTargeted = () => pending.promise;
+    host.emitBatch(TAB_A, {
+      kind: "batch",
+      token,
+      seq: 1,
+      rawMutations: 1,
+      meaningfulMutations: 1,
+      ignoredMutations: 0,
+      categories: { added: 1, removed: 0, text: 0, attributes: 0, shadow: 0, lazy: 0 },
+      targetTokens: ["tgt_1"],
+      targetedEligible: true,
+      fallbackReason: null,
+      coalescedMs: 500,
+      observedShadowRoots: 1,
+    });
+    await flushMicrotasks();
+    expect(host.scripts.at(-1)?.kind).toBe("targeted-capture");
+    if (reason === "navigation") {
+      host.open(TAB_A, 1, URL_, 2);
+      service.prune([...host.targets.values()]);
+    } else {
+      await service.observe({ ...request, enabled: false });
+      if (reason === "replace") await service.observe({ ...request, enabled: true });
+    }
+    if (reason === "replace") pending.resolve(payload);
+    else pending.reject(new Error("disconnected"));
+    await flushMicrotasks();
+    expect(host.scripts.filter((s) => s.kind === "full-capture")).toHaveLength(1);
+    expect(service.latest(TAB_A, 1)?.source.captureRevision).toBe(
+      reason === "navigation" ? undefined : 1,
+    );
+    service.dispose();
+  },
+);
