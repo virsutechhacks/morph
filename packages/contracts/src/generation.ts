@@ -52,7 +52,7 @@ const stats = z.strictObject({
   analysis: analysisMetricsSchema,
   model: analysisModelSchema,
   usage: tokenUsageSchema.nullable(),
-  consumed: count.max(6),
+  consumed: count.max(8),
   durationMs: z.number().nonnegative(),
 });
 export const generationFrameSchema = z.discriminatedUnion("state", [

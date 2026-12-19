@@ -18,7 +18,7 @@ import { parseOutput } from "./validation.js";
 interface Options {
   model: AnalysisModel;
   transport: Transport;
-  budget: Pick<Budget, "claim" | "consumed" | "stop">;
+  budget: Pick<Budget, "claim" | "consumed" | "stop"> & { limit?: number };
   timeoutMs?: number;
 }
 export const stopCodes = new Set([
@@ -112,7 +112,7 @@ export class SemanticService {
           if (error.code === "analysis.invalid_evidence") data.evidence = "invalid";
           if (repair || !repairable.has(error.code)) throw error;
           repair = error.code;
-          if (data.consumed >= 6) throw error;
+          if (data.consumed >= (budget.limit ?? 6)) throw error;
           await bounded(confirmRepair(signal), signal);
         }
       }

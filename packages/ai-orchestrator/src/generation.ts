@@ -49,7 +49,7 @@ export function generationMessages(plan: SemanticPlan, input: AnalysisInput, rep
     { role: "user" as const, content: view.content },
   ];
 }
-type Accounting = Pick<Budget, "claim" | "stop" | "consumed">;
+type Accounting = Pick<Budget, "claim" | "stop" | "consumed"> & { limit?: number };
 type Emit = (frame: GenerationFrame) => Promise<void>;
 export class GenerationService {
   #active = false;
@@ -138,7 +138,7 @@ export class GenerationService {
         try {
           program = validateProgram(raw, pack.records);
         } catch {
-          if (repair || consumed >= 6)
+          if (repair || consumed >= (this.budget.limit ?? 6))
             throw failure(
               "generation.invalid",
               "The generated layout or its sources could not be verified.",

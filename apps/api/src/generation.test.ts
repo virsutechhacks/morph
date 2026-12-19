@@ -108,7 +108,8 @@ test("P9 analysis, generation and repair share the same pre-dispatch claims acro
   const dir = join(root, ".p9-budget");
   for (const path of [dir, join(root, ".p8-budget")]) {
     mkdirSync(path);
-    for (const slot of ["1", "2", "3"]) writeFileSync(join(path, slot), "", { flag: "wx" });
+    for (const slot of path === dir ? ["1", "2", "3", "4", "5"] : ["1", "2", "3"])
+      writeFileSync(join(path, slot), "", { flag: "wx" });
   }
   const claims: number[] = [];
   vi.mocked(gateway).mockReturnValue(async () => {
@@ -135,5 +136,5 @@ test("P9 analysis, generation and repair share the same pre-dispatch claims acro
   }
   await run();
   await expect(run()).rejects.toMatchObject({ code: "gateway.budget_exhausted" });
-  expect(claims).toEqual([4, 5, 6]);
+  expect(claims).toEqual([6, 7, 8]);
 });

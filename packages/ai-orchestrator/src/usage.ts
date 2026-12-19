@@ -16,13 +16,16 @@ export function metrics(model: AnalysisModel): AnalysisMetrics {
   };
 }
 
-// Only six exclusive empty claims and a sticky refusal marker. An interrupted call stays charged.
+// Exclusive empty claims and a sticky refusal marker. An interrupted call stays charged.
 export class Budget {
   #stopped = false;
   constructor(
     private readonly directory: string,
     private readonly phase: "p8" | "p9" = "p8",
   ) {}
+  get limit() {
+    return this.phase === "p9" ? 8 : 6;
+  }
   #files() {
     if (this.phase === "p8") mkdirSync(this.directory, { recursive: true, mode: 0o700 });
     // C29 is provisioned once. Never bootstrap a replacement ledger on restart.
@@ -36,12 +39,12 @@ export class Budget {
         throw failure("gateway.budget_exhausted", "Cannot verify previous claims.");
     }
     const names = readdirSync(this.directory);
-    if (names.some((n) => !/^([1-6]|stop)$/.test(n)))
+    if (names.some((n) => n !== "stop" && (!/^[1-8]$/.test(n) || Number(n) > this.limit)))
       throw failure("gateway.budget_exhausted", "Cannot verify the benchmark budget.");
     if (this.phase === "p9") {
       const attempts = names.filter((n) => n !== "stop").sort();
       if (
-        attempts.length < 3 ||
+        attempts.length < 5 ||
         attempts.some((n, i) => n !== String(i + 1)) ||
         names.some((n) => {
           const info = lstatSync(join(this.directory, n));
@@ -58,7 +61,7 @@ export class Budget {
   claim() {
     const names = this.#files();
     if (!this.#stopped && !names.includes("stop")) {
-      for (let n = 1; n <= 6; n++) {
+      for (let n = 1; n <= this.limit; n++) {
         if (names.includes(String(n))) continue;
         try {
           writeFileSync(join(this.directory, String(n)), "", {
