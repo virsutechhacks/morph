@@ -2,12 +2,17 @@
 
 Authorized under AD-43 only. Local branch `phase-7-context` started from clean `main` at `894b19d` (verified ancestor). No remote changes. Decisions C23–C28 recorded. Original P6 record below is historical.
 
+Interim results through local context implementation
+
+- `pnpm exec playwright test tests/e2e/shell.spec.ts:53 --repeat-each 5` passed 5/5. `pnpm exec playwright test tests/e2e/shell.spec.ts:97` reproduced a missing native view without fixture setup. After moving setup, `pnpm exec playwright test tests/e2e/shell.spec.ts -g "window resizing"` passed, `pnpm exec playwright test tests/e2e/shell.spec.ts` passed 11/11 and `pnpm exec playwright test tests/e2e/shell.spec.ts -g "resize|resizing" --repeat-each 3` passed 6/6. No original assertion removed.
+- `pnpm install --offline` used the existing store with approved better-sqlite3 13.2.0. `pnpm run setup:electron` restored the pinned binary. `pnpm run build:packages` passed. `pnpm test` passed 266/266 with loopback allowed (sandbox otherwise denies the existing API listener).
+
 Execution order and verification gates
 
-- [ ] Reproduce both sidebar resize tests in isolation, then verify the serial suite.
-- [ ] Validate durable references, worker operations and pack contracts in contracts and page-graph.
-- [ ] Test SQLite migrations, transactions, retention, FTS isolation, failure and worker shutdown in persistence.
-- [ ] Verify deterministic ranking, completeness, source diversity, race handling and serialized budgets in context-engine.
+- [x] Reproduce both sidebar resize tests in isolation, then verify the serial suite.
+- [x] Validate durable references, worker operations and pack contracts in contracts and page-graph.
+- [x] Test SQLite migrations, transactions, retention, FTS isolation, failure and worker shutdown in persistence.
+- [x] Verify deterministic ranking, completeness, source diversity, race handling and serialized budgets in context-engine.
 - [ ] Integrate validated capture lifecycle, desktop IPC and development inspector. Verify native loading in both builds.
 - [ ] Run all verification gates, real public packs and measurements. Record results and limitations here. Stop at P7.
 
