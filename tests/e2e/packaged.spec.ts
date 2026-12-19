@@ -15,8 +15,9 @@ import { keychainArgs, offlineArgs, tempProfile, views } from "./helpers";
 
 // Packaged smoke test: runs only after `pnpm package:dir` (unsigned macOS arm64 build).
 const executablePath = resolve(
-  import.meta.dirname,
-  "../../apps/desktop/release/mac-arm64/MORPH.app/Contents/MacOS/MORPH",
+  process.env.MORPH_VERIFIED_APP ??
+    resolve(import.meta.dirname, "../../apps/desktop/release/mac-arm64/MORPH.app"),
+  "Contents/MacOS/MORPH",
 );
 
 test.skip(!existsSync(executablePath), "packaged build not present; run pnpm package:dir");
@@ -39,6 +40,13 @@ test("packaged app serves the static export with no Next server and starts the m
     // The browser shell renders only once the bridge delivered real state from main.
     await expect(page.getByTestId("sidebar")).toBeVisible();
     await expect(page.getByTestId("disconnected")).toHaveCount(0);
+    for (const theme of ["dark", "light"] as const) {
+      await page.evaluate((t) => window.morph?.theme.set(t), theme);
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+    }
+    await page.getByTestId("workspace-button").click();
+    await expect(page.getByTestId("workspace-composer")).toBeVisible();
+    await page.getByRole("button", { name: "Close workspace composer", exact: true }).click();
     await app.evaluate(({ Menu }) =>
       Menu.getApplicationMenu()?.getMenuItemById("settings")?.click(),
     );

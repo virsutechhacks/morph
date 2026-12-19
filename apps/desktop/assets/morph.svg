@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="-6 -6 76 76">
+  <title>MORPH</title>
+  <rect width="64" height="64" rx="16" fill="#202020"/>
+  <path d="M13 46V18l19 20 19-20v28M24 46V30m16 16V30" stroke="#f7f7f6" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" fill="none"/>
+</svg>

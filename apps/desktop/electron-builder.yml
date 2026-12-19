@@ -4,9 +4,15 @@ productName: MORPH
 directories:
   output: release
 files:
-  - dist/**
+  - "dist/**/*.{js,cjs}"
   - package.json
-  - "!**/better-sqlite3/prebuilds/{linux*,win32*}.node"
+  - "!**/better-sqlite3/prebuilds/!(darwin-arm64.node)"
+  - "!**/*.{ts,tsx,cts,mts,map,tsbuildinfo,sqlite,sqlite3,db,log,jsonl,pem,key,p12}"
+  - "!**/{test,tests,__tests__,fixtures,examples,coverage}/**"
+  # electron-builder applies negative patterns to linked packages. Exclude everything
+  # outside the runtime allowlist and check the actual archive before distribution.
+  - "!node_modules/@morph/*/!(dist|package.json){,/**}"
+  - "!node_modules/@morph/*/dist/**/!(*.js|*.cjs|library.spec.json)"
   - "!**/better-sqlite3/{deps,src}/**"
   # AD-26 and AD-49: workspace packages are linked whole, so their own "files" lists are not
   # applied. Ship only their built output, and never development credentials, benchmark
@@ -19,10 +25,15 @@ files:
 extraResources:
   - from: ../browser-ui/out
     to: ui
+    filter:
+      - index.html
+      - .morph-csp.json
+      - "_next/static/**/*.{js,css,woff2,woff}"
 asarUnpack:
-  - "**/*.node"
+  - "node_modules/better-sqlite3/prebuilds/darwin-arm64.node"
 npmRebuild: false
 mac:
+  icon: assets/morph.png
   target:
     - target: dir
       arch: [arm64]
