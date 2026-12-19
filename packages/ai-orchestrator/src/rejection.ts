@@ -5,7 +5,7 @@ import {
   sameSnapshot,
 } from "@morph/contracts";
 import type { Projection } from "./projection.js";
-import { canonical } from "./validation.js";
+import { canonical, planBody } from "./validation.js";
 
 /**
  * What a plan may cite: each alias with its 1-based source number, and the collection ids the
@@ -107,6 +107,7 @@ export function groundingIssues(intent: IntentDraft, context: PlanningContext): 
 export function explain(text: string, context: PlanningContext): RejectionReason[] {
   if (Buffer.byteLength(text) > 32768)
     return [{ kind: "too-large", path: "(root)", detail: `${Buffer.byteLength(text)} bytes` }];
+  text = planBody(text);
   const reasons: RejectionReason[] = [];
   if (/^\s*```/.test(text))
     reasons.push({ kind: "markdown-fence", path: "(root)", detail: "wrapped in a code fence" });

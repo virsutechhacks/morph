@@ -211,8 +211,8 @@ test("a rejected plan reaches the diagnostic hook with its exact text and precis
 // group cited. A repair now names the broken rule by path and code only, never by content.
 test.each([
   {
-    name: "a markdown fence",
-    text: `\`\`\`json\n${JSON.stringify(draft)}\n\`\`\``,
+    name: "an incomplete markdown fence",
+    text: `\`\`\`json\n${JSON.stringify(draft)}\n`,
     expected: "wrapped in a markdown code fence. Return the raw JSON object only.",
   },
   {

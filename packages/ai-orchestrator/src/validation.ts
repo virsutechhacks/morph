@@ -17,10 +17,16 @@ export function canonical(data: unknown): unknown {
   };
 }
 
+// AD-50 permits just one labelled outer wrapper. Count bytes before normalization.
+export function planBody(text: string): string {
+  const body = /^\x60{3}json[ \t]*\r?\n([\s\S]*?)\r?\n\x60{3}$/.exec(text.trim())?.[1];
+  return body !== undefined && !body.includes("\x60\x60\x60") ? body : text;
+}
+
 export function parseOutput(text: string): IntentDraft {
   try {
     if (Buffer.byteLength(text) <= 32768)
-      return intentDraftSchema.parse(canonical(JSON.parse(text)));
+      return intentDraftSchema.parse(canonical(JSON.parse(planBody(text))));
   } catch {
     // Never propagate model content, parser details or validation inputs.
     throw failure("analysis.invalid_output", "Expected a valid semantic JSON object.");
