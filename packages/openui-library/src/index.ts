@@ -1,2 +1,2 @@
-export { library } from "./library.js";
-export { Surface, type SurfaceState } from "./surface.js";
+export { collectionTargets, library } from "./library.js";
+export { Surface, type SurfaceSource, type SurfaceState } from "./surface.js";

@@ -1,5 +1,6 @@
 "use client";
 import { initialQuery, type Query } from "@morph/action-engine";
+import { sameSnapshot } from "@morph/contracts";
 import { library, Surface, type SurfaceState } from "@morph/openui-library";
 import { Renderer } from "@openuidev/react-lang";
 import { useMemo, useState } from "react";
@@ -12,7 +13,19 @@ type Props = Omit<SurfaceState, "update" | "query" | "canSelect"> & {
 };
 export function Generated({ program, enabled, streaming, ...surface }: Props) {
   const [query, setQuery] = useState<Query>(initialQuery);
-  const safe = useMemo(() => validateProgram(program, surface.records), [program, surface.records]);
+  const { records, sources, collections } = surface;
+  const safe = useMemo(
+    () =>
+      validateProgram(program, records, true, {
+        sources: sources.map((s) => s.key),
+        collections: collections.map((c) => ({
+          alias: c.alias,
+          source: sources.findIndex((s) => sameSnapshot(s.key, c.key)) + 1,
+          available: c.records.length,
+        })),
+      }),
+    [program, records, sources, collections],
+  );
   return (
     <Surface.Provider
       value={{

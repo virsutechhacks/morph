@@ -1,5 +1,5 @@
-import type { ContextPack, Evidence, TypedValue } from "@morph/contracts";
-import { evidenceAlias } from "@morph/contracts";
+import type { ContextPack, Evidence, LocalCollection, TypedValue } from "@morph/contracts";
+import { evidenceAlias, itemAlias } from "@morph/contracts";
 
 export interface Item {
   alias: string;
@@ -9,7 +9,33 @@ export interface Item {
   value: TypedValue | null;
   target: string | null;
 }
-export function resolveItem(records: readonly Evidence[], alias: string): Item {
+function member(record: Evidence | undefined, alias: string): Item {
+  if (!record || record.reference.presence === "removed" || !record.text.trim())
+    throw new Error("Unknown evidence");
+  return {
+    alias,
+    record,
+    text: record.text,
+    label: record.table?.rowLabel ?? record.headings.at(-1) ?? record.kind,
+    value: null,
+    target: record.reference.target,
+  };
+}
+/** Every renderer-held record of one collection, addressed as c1:1, c1:2 and so on. */
+export function expandCollection(collections: readonly LocalCollection[], alias: string): Item[] {
+  const collection = collections.find((c) => c.alias === alias);
+  if (!collection) throw new Error("Unknown collection");
+  return collection.records.map((record, i) => member(record, `${alias}:${i + 1}`));
+}
+export function resolveItem(
+  records: readonly Evidence[],
+  alias: string,
+  collections: readonly LocalCollection[] = [],
+): Item {
+  if (itemAlias.parse(alias).startsWith("c")) {
+    const [name, index] = alias.split(":");
+    return member(collections.find((c) => c.alias === name)?.records[Number(index) - 1], alias);
+  }
   const [id, offset] = evidenceAlias.parse(alias).slice(1).split(".");
   const record = records[Number(id) - 1];
   if (!record || record.reference.presence === "removed") throw new Error("Unknown evidence");
@@ -70,8 +96,13 @@ export function queryItems(items: Item[], q: Query) {
   );
 }
 
-export function destination(pack: ContextPack, alias: string, kind: "source" | "target") {
-  const item = resolveItem(pack.records, alias);
+export function destination(
+  pack: ContextPack,
+  alias: string,
+  kind: "source" | "target",
+  collections: readonly LocalCollection[] = [],
+) {
+  const item = resolveItem(pack.records, alias, collections);
   const ref = item.record.reference;
   const url = kind === "source" ? ref.locator : item.target;
   if (

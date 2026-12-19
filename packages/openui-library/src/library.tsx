@@ -1,7 +1,7 @@
-import { evidenceAlias, libraryVersion } from "@morph/contracts";
+import { collectionAlias, evidenceAlias, libraryVersion } from "@morph/contracts";
 import { createLibrary, defineComponent } from "@openuidev/react-lang";
 import { z } from "zod/v4";
-import { Collection, Control, Panels, Single } from "./surface.js";
+import { Collection, Control, Panels, Single, SourceHeading } from "./surface.js";
 
 const singles = ["Heading", "Paragraph", "Citation", "SourcePreview", "OpenSource", "Metric"].map(
   (name) =>
@@ -15,6 +15,9 @@ const singles = ["Heading", "Paragraph", "Citation", "SourcePreview", "OpenSourc
       component: ({ props }) => <Single name={name} id={props.id} />,
     }),
 );
+// List-like components may instead name one captured collection, e.g. ["c1"]. The renderer
+// shows its locally held records. The model never sees or reproduces those records.
+export const collectionTargets = ["RecordList", "CardCollection", "DataTable", "Selection"];
 const collections = [
   "Article",
   "Accordion",
@@ -31,8 +34,21 @@ const collections = [
     name,
     description: name.endsWith("Chart")
       ? "Two or more comparable exact numeric field aliases with identical units."
-      : "An ordered array of distinct evidence aliases. Use whole record IDs for lists and tables.",
-    props: z.object({ ids: z.array(evidenceAlias).min(1).max(24) }),
+      : collectionTargets.includes(name)
+        ? 'Distinct evidence aliases, or exactly one collection id such as ["c1"] to show all of its captured records.'
+        : name === "ComparisonTable"
+          ? "Field or record aliases from one or more sources. Rows align by label. Absent values are shown as missing."
+          : "An ordered array of distinct evidence aliases. Use whole record IDs for lists and tables.",
+    props: z.object({
+      ids: z
+        .array(
+          collectionTargets.includes(name)
+            ? z.union([evidenceAlias, collectionAlias])
+            : evidenceAlias,
+        )
+        .min(1)
+        .max(24),
+    }),
     component: ({ props }) => <Collection name={name} ids={props.ids} />,
   }),
 );
@@ -78,6 +94,12 @@ const Section = defineComponent({
       "Related",
       "Contents",
       "Links",
+      "Shared",
+      "Differences",
+      "Complementary",
+      "Possible conflicts",
+      "Gaps",
+      "Findings",
     ]),
     children: z
       .array(z.union([leaf, Grid.ref]))
@@ -91,14 +113,38 @@ const Section = defineComponent({
     </section>
   ),
 });
+// The application titles the section from trusted source metadata. Every alias inside it
+// must come from that source.
+const SourceSection = defineComponent({
+  name: "SourceSection",
+  description: "Findings from one numbered source only. The application supplies its title.",
+  props: z.object({
+    source: z.number().int().min(1).max(4),
+    children: z
+      .array(z.union([leaf, Grid.ref]))
+      .min(1)
+      .max(24),
+  }),
+  component: ({ props, renderNode }) => (
+    <section>
+      <SourceHeading source={props.source} />
+      {renderNode(props.children)}
+    </section>
+  ),
+});
 const Tabs = defineComponent({
   name: "Tabs",
-  description: "Distinctly labelled Sections as switchable panels.",
-  props: z.object({ children: z.array(Section.ref).min(1).max(8) }),
+  description: "Distinctly labelled Sections or distinct SourceSections as switchable panels.",
+  props: z.object({
+    children: z
+      .array(z.union([Section.ref, SourceSection.ref]))
+      .min(1)
+      .max(8),
+  }),
   component: ({ props, renderNode }) => (
     <Panels
       panels={props.children.map((child) => ({
-        label: String(child.props.label),
+        label: "label" in child.props ? String(child.props.label) : Number(child.props.source),
         body: renderNode(child),
       }))}
     />
@@ -109,7 +155,7 @@ const Stack = defineComponent({
   description: "Root, a vertical sequence of content.",
   props: z.object({
     children: z
-      .array(z.union([leaf, Grid.ref, Section.ref, Tabs.ref]))
+      .array(z.union([leaf, Grid.ref, Section.ref, SourceSection.ref, Tabs.ref]))
       .min(1)
       .max(32),
   }),
@@ -120,5 +166,5 @@ const Stack = defineComponent({
 export const library = createLibrary({
   id: libraryVersion,
   root: "Stack",
-  components: [Stack, Grid, Section, Tabs, ...leaves],
+  components: [Stack, Grid, Section, SourceSection, Tabs, ...leaves],
 });

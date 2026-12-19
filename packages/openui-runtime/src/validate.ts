@@ -1,5 +1,11 @@
 import { numeric, resolveItem } from "@morph/action-engine";
-import { type Evidence, type GatewayAttempt, maxProgram } from "@morph/contracts";
+import {
+  type Evidence,
+  type GatewayAttempt,
+  maxProgram,
+  type SnapshotKey,
+  sameSnapshot,
+} from "@morph/contracts";
 import {
   createParser,
   isElementNode,
@@ -89,7 +95,7 @@ function checkDeclarations(body: string) {
     walkAST(parseExpression(statement.tokens), (node) => {
       if (node.k === "Arr") return;
       words++;
-      if (node.k === "Str") return;
+      if (node.k === "Str" || node.k === "Num") return;
       if (++visited > 128) reject("limit");
       if (node.k === "Ref") {
         if (references.has(node.n) || node.n in Object.prototype) reject("reference");
@@ -107,7 +113,21 @@ function unique(values: string[]) {
   if (new Set(values).size !== values.length) reject("duplicate");
 }
 
-export function validateProgram(raw: string, records: Evidence[], final = true) {
+/** What a program may address beyond pack records: numbered sources and captured collections. */
+export interface Scope {
+  sources?: readonly SnapshotKey[];
+  collections?: readonly { alias: string; source: number; available: number }[];
+}
+const collectionTargets = new Set(["RecordList", "CardCollection", "DataTable", "Selection"]);
+export function validateProgram(
+  raw: string,
+  records: readonly Evidence[],
+  final = true,
+  scope: Scope = {},
+) {
+  const sources = scope.sources ?? [];
+  const sourceOf = (record: Evidence) =>
+    sources.findIndex((key) => sameSnapshot(key, record.reference)) + 1;
   const body = content(raw, final);
   if (!body) return final ? reject("empty") : "";
   const count = checkDeclarations(body);
@@ -137,13 +157,14 @@ export function validateProgram(raw: string, records: Evidence[], final = true) 
     queryTarget = false;
   // Use the SDK's resolved, schema-mapped props. Emit only inert, verified
   // component calls. No provider text, wrappers or expressions reach Renderer.
-  function emit(value: unknown, parent: string, level: number): string {
+  // `within` is the 1-based source a SourceSection restricts its subtree to, or 0.
+  function emit(value: unknown, parent: string, level: number, within = 0): string {
     if (level > 6) reject("limit");
     if (!isElementNode(value) || value.hasDynamicProps || value.partial) reject("expression");
     const { typeName: name, props } = value;
     if (!Object.hasOwn(defs, name) || (parent === "") !== (name === generated.root))
       reject("component");
-    if (parent === "Tabs" && name !== "Section") reject("structure");
+    if (parent === "Tabs" && name !== "Section" && name !== "SourceSection") reject("structure");
     const properties = defs[name as keyof typeof defs].properties;
     if (
       Object.keys(props).length !== Object.keys(properties).length ||
@@ -151,7 +172,11 @@ export function validateProgram(raw: string, records: Evidence[], final = true) 
     )
       reject("argument");
     if ("children" in properties) {
-      if (parent === "Grid" || (parent === "Section" && name !== "Grid")) reject("structure");
+      if (
+        parent === "Grid" ||
+        ((parent === "Section" || parent === "SourceSection") && name !== "Grid")
+      )
+        reject("structure");
       const children = props.children;
       if (!Array.isArray(children) || children.length > properties.children.maxItems)
         reject("argument");
@@ -161,10 +186,25 @@ export function validateProgram(raw: string, records: Evidence[], final = true) 
           !defs.Section.properties.label.enum.includes(props.label))
       )
         reject("section-label");
-      const rendered = children.map((child) => emit(child, name, level + 1)).filter(Boolean);
+      let source = within;
+      if (name === "SourceSection") {
+        source = props.source as number;
+        if (!Number.isInteger(source) || source < 1 || source > sources.length) reject("structure");
+      }
+      const rendered = children
+        .map((child) => emit(child, name, level + 1, source))
+        .filter(Boolean);
       if (!rendered.length) return final ? reject("structure") : "";
-      if (name === "Tabs") unique(children.map((child) => String(child.props.label)));
-      const label = name === "Section" ? `${JSON.stringify(props.label)},` : "";
+      if (name === "Tabs")
+        unique(
+          children.map((child) => String(child.props.label ?? `source ${child.props.source}`)),
+        );
+      const label =
+        name === "Section"
+          ? `${JSON.stringify(props.label)},`
+          : name === "SourceSection"
+            ? `${source},`
+            : "";
       return `${name}(${label}[${rendered.join(",")}])`;
     }
     if (["Search", "RecordSort", "RecordFilter"].includes(name)) query = true;
@@ -189,6 +229,15 @@ export function validateProgram(raw: string, records: Evidence[], final = true) 
     )
       reject("argument");
     unique(ids);
+    if (ids.some((id) => /^c/.test(id))) {
+      // One collection replaces an explicit list. Its records stay local to the renderer.
+      const collection = scope.collections?.find((c) => c.alias === ids[0]);
+      if (!collectionTargets.has(name) || ids.length !== 1 || !collection) reject("evidence");
+      if (within && collection.source !== within) reject("evidence");
+      queryTarget = true;
+      facts += collection.available;
+      return `${name}(${JSON.stringify(ids)})`;
+    }
     const items = ids.map((id) => {
       try {
         return resolveItem(records, id);
@@ -196,6 +245,7 @@ export function validateProgram(raw: string, records: Evidence[], final = true) 
         return reject("evidence");
       }
     });
+    if (within && items.some((item) => sourceOf(item.record) !== within)) reject("evidence");
     if (name === "OpenSource" && items[0]?.record.reference.presence !== "present")
       reject("evidence");
     if (name === "Metric" || name.endsWith("Chart")) {

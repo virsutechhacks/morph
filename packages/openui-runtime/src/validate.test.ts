@@ -223,3 +223,46 @@ test("recovery by the language parser cannot enable actions, tools, dynamic expr
     expect(() => validateProgram(text, pack.records), text).toThrow();
   }
 });
+
+test("collections stand alone in list-like components and SourceSections keep their source", async () => {
+  const { pack } = await fixture("Runtime process", 2);
+  const sources = pack.sources.map((s) => s.key);
+  const scope = { sources, collections: [{ alias: "c1", source: 2, available: 30 }] };
+  const ok = (program: string) => validateProgram(program, pack.records, true, scope);
+  expect(pack.records.map((r) => sources.findIndex((k) => k.tabId === r.reference.tabId))).toEqual([
+    0, 0, 1, 1,
+  ]);
+  expect(ok('root = Stack([Search(),RecordList(["c1"])])')).toBe(
+    'root = Stack([Search(),RecordList(["c1"])])',
+  );
+  expect(
+    ok(
+      'root = Stack([SourceSection(1,[Paragraph("e1")]),SourceSection(2,[CardCollection(["c1"])]),Section("Shared",[ComparisonTable(["e1","e3"])])])',
+    ),
+  ).toContain("SourceSection(2,[CardCollection");
+  expect(
+    ok(
+      'root = Stack([Tabs([SourceSection(1,[Paragraph("e2")]),SourceSection(2,[Paragraph("e4")])])])',
+    ),
+  ).toContain("Tabs");
+  for (const program of [
+    'root = Stack([RecordList(["c1","e1"])])',
+    'root = Stack([RecordList(["c2"])])',
+    'root = Stack([Article(["c1"])])',
+    'root = Stack([ComparisonTable(["c1"])])',
+    'root = Stack([Paragraph("c1")])',
+    'root = Stack([SourceSection(1,[RecordList(["c1"])])])',
+    'root = Stack([SourceSection(1,[Paragraph("e3")])])',
+    'root = Stack([SourceSection(3,[Paragraph("e1")])])',
+    'root = Stack([SourceSection(1.5,[Paragraph("e1")])])',
+    'root = Stack([Section("Details",[SourceSection(1,[Paragraph("e1")])])])',
+    'root = Stack([Tabs([SourceSection(1,[Paragraph("e1")]),SourceSection(1,[Paragraph("e2")])])])',
+    'root = Stack([Section("Contradictions",[Paragraph("e1")])])',
+  ])
+    expect(() => ok(program), program).toThrow();
+  // Without a scope, single-tab programs cannot name collections or sources.
+  expect(() => validateProgram('root = Stack([RecordList(["c1"])])', pack.records)).toThrow();
+  expect(() =>
+    validateProgram('root = Stack([SourceSection(1,[Paragraph("e1")])])', pack.records),
+  ).toThrow();
+});

@@ -1,6 +1,7 @@
 "use client";
 import { resolveItem } from "@morph/action-engine";
 import {
+  type ContextPack,
   type MorphCommand,
   type MorphEvent,
   morphEventSchema,
@@ -29,6 +30,17 @@ async function command(request: MorphCommand) {
     useShell.getState().showMessage("The desktop connection was interrupted.");
   }
   return false;
+}
+/** Source titles and hosts come from the pinned pack, never from generated text. */
+export function surfaceSources(pack: ContextPack) {
+  return pack.sources.map((s) => ({ key: s.key, title: s.title, host: hostOf(s.url) }));
+}
+function hostOf(url: string) {
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return "source";
+  }
 }
 export const switchView = (tab: TabSnapshot, mode: "original" | "morph") =>
   command({ type: "view", mode, ...identity(tab) });
@@ -119,6 +131,7 @@ function MorphView({ tab, visible }: { tab: TabSnapshot; visible: boolean }) {
     event && ["capturing", "analyzing", "generating", "streaming", "loading"].includes(event.state);
   const ready = event?.state === "completed";
   const pack = event?.pack;
+  const collections = event?.collections ?? [];
   const source = pack?.sources[0];
   const enabled = visible && ready;
   const err =
@@ -267,9 +280,16 @@ function MorphView({ tab, visible }: { tab: TabSnapshot; visible: boolean }) {
                         streaming={event.state === "streaming"}
                         program={event.program}
                         records={pack.records}
+                        sources={surfaceSources(pack)}
+                        collections={collections}
                         inspect={setInspect}
                         open={(alias) =>
-                          open(alias, resolveItem(pack.records, alias).target ? "target" : "source")
+                          open(
+                            alias,
+                            resolveItem(pack.records, alias, collections).target
+                              ? "target"
+                              : "source",
+                          )
                         }
                         load={load}
                       />
@@ -299,7 +319,7 @@ function MorphView({ tab, visible }: { tab: TabSnapshot; visible: boolean }) {
                   </button>
                 )}
                 {(inspect ? [inspect] : pack.records.map((_, i) => `e${i + 1}`)).map((alias) => {
-                  const item = resolveItem(pack.records, alias);
+                  const item = resolveItem(pack.records, alias, collections);
                   const ref = item.record.reference;
                   return (
                     <article key={alias}>

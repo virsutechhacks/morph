@@ -343,6 +343,50 @@
 .mv-load {
   margin-top: 24px;
 }
+.mu-source {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+.mu-source h3 {
+  margin: 0;
+}
+.mu-source small {
+  font: 400 11px / 16px var(--morph-font-mono);
+  margin: 0;
+}
+.mu-source-index {
+  align-self: center;
+  border: 1px solid var(--morph-border);
+  border-radius: 6px;
+  padding: 0 6px;
+  font: 500 11px / 18px var(--morph-font-mono);
+  color: var(--morph-text-secondary-chrome);
+}
+.mu-lead {
+  display: block;
+  font-weight: 500;
+}
+.mu-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin-top: 4px;
+  color: var(--morph-text-secondary);
+  font-size: 13px;
+  line-height: 20px;
+}
+.mu-CardCollection .mu-meta {
+  flex-direction: column;
+}
+.mu td[data-missing] {
+  color: var(--morph-text-secondary);
+  font-style: italic;
+}
+.mu td p {
+  margin: 0 0 6px;
+}
 .mu-stack > * {
   animation: mv-enter 150ms cubic-bezier(0.2, 0, 0, 1);
 }

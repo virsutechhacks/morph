@@ -1,9 +1,29 @@
-import { type Item, numeric, type Query, queryItems, resolveItem } from "@morph/action-engine";
-import type { Evidence } from "@morph/contracts";
+import {
+  expandCollection,
+  type Item,
+  numeric,
+  type Query,
+  queryItems,
+  resolveItem,
+} from "@morph/action-engine";
+import {
+  type Evidence,
+  type LocalCollection,
+  type SnapshotKey,
+  sameSnapshot,
+} from "@morph/contracts";
 import { createContext, type ReactNode, useContext, useState } from "react";
 
+/** Trusted source metadata from the pinned pack. Never model text. */
+export interface SurfaceSource {
+  key: SnapshotKey;
+  title: string;
+  host: string;
+}
 export interface SurfaceState {
   records: Evidence[];
+  sources: SurfaceSource[];
+  collections: LocalCollection[];
   canSelect: boolean;
   query: Query;
   update: (patch: Partial<Query>) => void;
@@ -17,22 +37,65 @@ function useSurface() {
   if (!state) throw new Error("Missing Morph surface");
   return state;
 }
+function sourceIndex(sources: SurfaceSource[], record: Evidence) {
+  return sources.findIndex((s) => sameSnapshot(s.key, record.reference)) + 1;
+}
 function Cite({ item }: { item: Item }) {
-  const { inspect } = useSurface();
+  const { inspect, sources } = useSurface();
+  const source = sources.length > 1 ? sourceIndex(sources, item.record) : 0;
+  const label = item.alias.startsWith("c") ? `#${item.alias.split(":")[1]}` : item.alias.slice(1);
   return (
     <button
       type="button"
       className="mu-cite"
-      aria-label={`Inspect source ${item.alias}`}
+      data-source={source || undefined}
+      aria-label={`Inspect source ${source ? `${source} ` : ""}${item.alias}`}
       onClick={() => inspect(item.alias)}
     >
-      {item.alias.slice(1)}
+      {source ? `S${source} · ${label}` : label}
     </button>
   );
 }
+/** Title and host of a numbered source, from the pinned snapshot metadata. */
+export function SourceHeading({ source }: { source: number }) {
+  const { sources } = useSurface();
+  const info = sources[source - 1];
+  return (
+    <header className="mu-source">
+      <span className="mu-source-index">S{source}</span>
+      <h3>{info?.title || info?.host || `Source ${source}`}</h3>
+      {info && <small>{info.host}</small>}
+    </header>
+  );
+}
+// Separators and glue such as "|" or "·" are captured page text but carry no meaning alone.
+const glue = /^[\p{P}\p{S}\s]*$/u;
+function Fields({ item }: { item: Item }) {
+  const fields = item.alias.includes(".")
+    ? []
+    : item.record.fields.filter((f) => f.text?.trim() && !glue.test(f.text));
+  if (fields.length < 2) return <>{item.text}</>;
+  const lead = fields.find((f) => f.url) ?? fields[0];
+  return (
+    <>
+      <span className="mu-lead">{lead?.text}</span>
+      <span className="mu-meta">
+        {fields
+          .filter((f) => f !== lead)
+          .map((f, i) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: fields are fixed per captured record.
+            <span key={i}>
+              {f.label && f.labelSource !== "generated" ? `${f.label} ` : ""}
+              {f.text}
+            </span>
+          ))}
+      </span>
+    </>
+  );
+}
 export function Single({ name, id }: { name: string; id: string }) {
-  const { records, open } = useSurface();
-  const item = resolveItem(records, id);
+  const { records, collections, open } = useSurface();
+  const item = resolveItem(records, id, collections);
   const cite = <Cite item={item} />;
   switch (name) {
     case "Citation":
@@ -122,14 +185,73 @@ function Chart({ rows, line }: { rows: Item[]; line: boolean }) {
     </figure>
   );
 }
+const normalize = (label: string) => label.normalize("NFKC").trim().toLowerCase();
+/**
+ * Rows align only when sources use the same label. A different label is not treated as the
+ * same attribute, and an absent value is shown as missing, never filled in.
+ */
+function Comparison({ rows }: { rows: Item[] }) {
+  const { sources } = useSurface();
+  const columns = sources.map((_, i) => i + 1);
+  const grid = new Map<string, { label: string; cells: Map<number, Item[]> }>();
+  for (const item of rows) {
+    const key = normalize(item.label);
+    const row = grid.get(key) ?? { label: item.label, cells: new Map() };
+    const source = sourceIndex(sources, item.record);
+    row.cells.set(source, [...(row.cells.get(source) ?? []), item]);
+    grid.set(key, row);
+  }
+  return (
+    <div className="mu-table">
+      <table>
+        <caption>Source comparison · rows align by label</caption>
+        <thead>
+          <tr>
+            <th>Attribute</th>
+            {columns.map((n) => (
+              <th key={n} scope="col">
+                S{n} · {sources[n - 1]?.host}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {[...grid.values()].map((row) => (
+            <tr key={row.label}>
+              <th scope="row">{row.label}</th>
+              {columns.map((n) => {
+                const cell = row.cells.get(n);
+                return (
+                  <td key={n} data-missing={cell ? undefined : ""}>
+                    {cell
+                      ? cell.map((item) => (
+                          <p key={item.alias}>
+                            {item.text} <Cite item={item} />
+                          </p>
+                        ))
+                      : "Not in captured evidence"}
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
 export function Collection({ name, ids }: { name: string; ids: string[] }) {
-  const { records, query, update } = useSurface();
-  const items = ids.map((id) => resolveItem(records, id));
+  const { records, collections, sources, query, update } = useSurface();
+  const items =
+    ids.length === 1 && ids[0]?.startsWith("c")
+      ? expandCollection(collections, ids[0])
+      : ids.map((id) => resolveItem(records, id, collections));
   const rows = ["Article", "BarChart", "LineChart", "Timeline"].includes(name)
     ? items
     : queryItems(items, query);
   if (!rows.length) return <p role="status">No matching records</p>;
   if (name.endsWith("Chart")) return <Chart rows={rows} line={name === "LineChart"} />;
+  if (name === "ComparisonTable" && sources.length > 1) return <Comparison rows={rows} />;
   if (name.endsWith("Table"))
     return (
       <div className="mu-table">
@@ -163,7 +285,7 @@ export function Collection({ name, ids }: { name: string; ids: string[] }) {
         const selected = query.selected.includes(item.alias);
         const body = (
           <>
-            {item.text} {cite}
+            <Fields item={item} /> {cite}
           </>
         );
         if (name === "Accordion")
@@ -247,8 +369,9 @@ export function Control({ name }: { name: string }) {
       );
   }
 }
-export function Panels({ panels }: { panels: { label: string; body: ReactNode }[] }) {
+export function Panels({ panels }: { panels: { label: string | number; body: ReactNode }[] }) {
   const [index, setIndex] = useState(0);
+  const { sources } = useSurface();
   return (
     <div>
       <div className="mu-tabs">
@@ -259,7 +382,9 @@ export function Panels({ panels }: { panels: { label: string; body: ReactNode }[
             aria-pressed={i === index}
             onClick={() => setIndex(i)}
           >
-            {p.label}
+            {typeof p.label === "number"
+              ? `S${p.label} · ${sources[p.label - 1]?.host ?? "source"}`
+              : p.label}
           </button>
         ))}
       </div>

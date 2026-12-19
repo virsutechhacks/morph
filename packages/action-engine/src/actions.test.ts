@@ -1,7 +1,14 @@
 import { morphCommandSchema } from "@morph/contracts";
 import { expect, test } from "vitest";
 import { fixture } from "../../ai-orchestrator/test/fixture.js";
-import { destination, initialQuery, numeric, queryItems, resolveItem } from "./index.js";
+import {
+  destination,
+  expandCollection,
+  initialQuery,
+  numeric,
+  queryItems,
+  resolveItem,
+} from "./index.js";
 
 test("resolve only exact evidence, never a caller's URL or unsupported action", async () => {
   const { pack, generationId } = await fixture();
@@ -47,4 +54,29 @@ test("query search, selection, link filter and sort are local and leave the snap
     "e1",
   ]);
   expect(rows[0]?.alias).toBe("e1");
+});
+
+test("collection members resolve only from renderer-held records of a pinned source", async () => {
+  const { pack } = await fixture("Story", 1, "story", 3);
+  const record = pack.records[0];
+  if (!record) throw new Error("Missing fixture");
+  const key = pack.sources[0]?.key;
+  if (!key) throw new Error("Missing source");
+  const collections = [
+    {
+      alias: "c1",
+      key,
+      host: record.reference.blockId,
+      records: [{ ...record, reference: { ...record.reference, unit: "record" as const } }],
+      limited: false,
+    },
+  ];
+  const items = expandCollection(collections, "c1");
+  expect(items.map((i) => i.alias)).toEqual(["c1:1"]);
+  expect(resolveItem(pack.records, "c1:1", collections).text).toBe(record.text);
+  expect(destination(pack, "c1:1", "source", collections)).toBe(record.reference.locator);
+  for (const alias of ["c1:2", "c2:1", "c1", "c1:0"])
+    expect(() => resolveItem(pack.records, alias, collections), alias).toThrow();
+  expect(() => resolveItem(pack.records, "c1:1")).toThrow();
+  expect(() => expandCollection(collections, "c2")).toThrow();
 });
