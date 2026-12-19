@@ -1,3 +1,5 @@
+import { mkdirSync } from "node:fs";
+import { resolve } from "node:path";
 import type { ContextPack, WorkspaceEvent } from "@morph/contracts";
 import { expect, type Page, test } from "@playwright/test";
 import { captureWindow, launch, snapshot, views } from "./helpers";
@@ -19,6 +21,7 @@ const pairs = {
   },
 } as const;
 const unrelated = "https://example.com/";
+const shots = resolve(import.meta.dirname, "../../docs/design/screenshots/p10-live");
 const mode = process.env.MORPH_P10_BENCHMARK;
 const pair = pairs[process.env.MORPH_P10_TARGET as keyof typeof pairs];
 
@@ -193,7 +196,9 @@ test("P10 two-source workspace", async () => {
       .toMatch(/^(completed|cancelled|stale|failed)$/);
     const capture = async (suffix: string) => {
       await page.waitForTimeout(400);
-      await captureWindow(app, test.info().outputPath(`p10-live-${suffix}.png`));
+      // Written outside test-results, which Playwright clears at the start of every run.
+      mkdirSync(shots, { recursive: true });
+      await captureWindow(app, resolve(shots, `workspace-${suffix}.png`));
     };
     const report = await probe.evaluate((finish) => finish());
     console.info("P10 workspace", JSON.stringify(report));
