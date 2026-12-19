@@ -7,7 +7,7 @@ import {
 } from "@morph/contracts";
 import Fastify, { type FastifyInstance } from "fastify";
 import { registerAnalysis } from "./analysis.js";
-import { registerGeneration } from "./generation.js";
+import { registerGeneration, registerWorkspace, SessionBudget } from "./generation.js";
 
 export const API_VERSION = "0.0.0";
 
@@ -42,8 +42,12 @@ export function buildServer({ sessionToken, config, devEnvFile }: ServerOptions)
     }
   });
 
+  // Development spends only recorded benchmark claims; each phase needs its own authorization.
   const generationPaused = !!devEnvFile && config.MORPH_P9_AUTHORIZED !== "yes";
-  if (!generationPaused) registerGeneration(app, config, devEnvFile);
+  const workspacePaused = !!devEnvFile && config.MORPH_P10_AUTHORIZED !== "yes";
+  const session = new SessionBudget();
+  if (!generationPaused) registerGeneration(app, config, devEnvFile, session);
+  if (!workspacePaused) registerWorkspace(app, config, devEnvFile, session);
   if (devEnvFile) registerAnalysis(app, config, devEnvFile);
 
   app.get(
@@ -53,6 +57,7 @@ export function buildServer({ sessionToken, config, devEnvFile }: ServerOptions)
         status: "ok",
         version: API_VERSION,
         generationPaused,
+        workspacePaused,
         gatewayCredential: config.THESYS_API_KEY ? "configured" : "missing",
         models: {
           analysis: config.MORPH_ANALYSIS_MODEL,

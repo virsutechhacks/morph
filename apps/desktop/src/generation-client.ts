@@ -5,27 +5,40 @@ import {
   generationInputSchema,
   MorphError,
   sameSnapshot,
+  type WorkspaceInput,
+  workspaceInputSchema,
 } from "@morph/contracts";
 import { validateProgram } from "@morph/openui-runtime/validate";
 import { matches } from "./analysis.js";
 
-export type Generate = (
-  input: GenerationInput,
+export type Generate<Input = GenerationInput> = (
+  input: Input,
   signal: AbortSignal,
   receive: (frame: GenerationFrame) => Promise<void>,
 ) => Promise<void>;
 
-export function generationClient(port: number, token: string): Generate {
+export function generationClient(port: number, token: string): Generate;
+export function generationClient(
+  port: number,
+  token: string,
+  route: "workspace",
+): Generate<WorkspaceInput>;
+export function generationClient(
+  port: number,
+  token: string,
+  route: "morph" | "workspace" = "morph",
+): Generate<GenerationInput | WorkspaceInput> {
+  const schema = route === "morph" ? generationInputSchema : workspaceInputSchema;
   return async (input, signal, receive) => {
     const post = (path: string, body: unknown) =>
-      fetch(`http://127.0.0.1:${port}/v1/morph${path}`, {
+      fetch(`http://127.0.0.1:${port}/v1/${route}${path}`, {
         method: "POST",
         signal,
         redirect: "error",
         headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
         body: JSON.stringify(body),
       });
-    const response = await post("", generationInputSchema.parse(input));
+    const response = await post("", schema.parse(input));
     if (
       !response.ok ||
       !response.body ||
@@ -41,6 +54,7 @@ export function generationClient(port: number, token: string): Generate {
     let terminal: GenerationFrame | undefined;
     const pack = input.pack;
     const key = pack.sources[0]?.key;
+    const scope = { sources: pack.sources.map((s) => s.key), collections: input.collections };
     for await (const bytes of response.body) {
       signal.throwIfAborted();
       buffer += decoder.decode(bytes, { stream: true });
@@ -96,7 +110,7 @@ export function generationClient(port: number, token: string): Generate {
           continue;
         }
         if ("program" in frame) {
-          if (!reviewed || validateProgram(frame.program, pack.records) !== frame.program)
+          if (!reviewed || validateProgram(frame.program, pack.records, true, scope) !== frame.program)
             throw new Error("Invalid preview");
           if (frame.state === "completed") {
             terminal = frame;

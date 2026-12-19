@@ -22,6 +22,7 @@ export function loadConfig({ env, gatewayKey, devEnvFile }: LoadConfigInput): Ap
     devEnvFile && existsSync(devEnvFile) ? parseEnv(readFileSync(devEnvFile, "utf8")) : {};
   const values = devEnvFile ? local : env;
   const parsed = apiEnvironmentSchema.safeParse({
+    MORPH_P10_AUTHORIZED: local.MORPH_P10_AUTHORIZED,
     MORPH_P9_AUTHORIZED: local.MORPH_P9_AUTHORIZED,
     MORPH_P8_AUTHORIZED: local.MORPH_P8_AUTHORIZED,
     MORPH_P8_VERIFIED_FREE_MODEL: local.MORPH_P8_VERIFIED_FREE_MODEL,

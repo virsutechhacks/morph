@@ -134,6 +134,7 @@ export const workspaceInputSchema = analysisInputSchema
       v.pack.records.length > 0 &&
       collectionsMatch(v.pack, v.collections),
   );
+export type WorkspaceInput = z.infer<typeof workspaceInputSchema>;
 const digest = z.string().regex(/^[a-f0-9]{64}$/);
 const operation = {
   generationId,
