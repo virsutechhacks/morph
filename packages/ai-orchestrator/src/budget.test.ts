@@ -160,3 +160,30 @@ test("a P12 stop marker survives a restart", ({ onTestFinished }) => {
   expect(() => new Budget(p12, "p12").claim()).toThrow();
   expect(new Budget(p12, "p12").consumed).toBe(1);
 });
+
+test("P12 verification allows three attempts only after P12 claims 1-7", ({ onTestFinished }) => {
+  const { p8, p9 } = setup(onTestFinished);
+  for (const claim of ["9", "10", "11"]) writeFileSync(join(p9, claim), "", { flag: "wx" });
+  const p10 = join(p9, "..", ".p10-budget");
+  const p12 = join(p9, "..", ".p12-budget");
+  const p12v = join(p9, "..", ".p12v-budget");
+  const ledger = () => new Budget(p12v, "p12v");
+  mkdirSync(p10, { mode: 0o700 });
+  for (const claim of ["1", "2", "3"]) writeFileSync(join(p10, claim), "", { flag: "wx" });
+  mkdirSync(p12, { mode: 0o700 });
+  mkdirSync(p12v, { mode: 0o700 });
+  for (const claim of ["1", "2", "3", "4", "5", "6"])
+    writeFileSync(join(p12, claim), "", { flag: "wx" });
+  // Six P12 claims are not the recorded seven.
+  expect(() => ledger().claim()).toThrow();
+  writeFileSync(join(p12, "7"), "", { flag: "wx" });
+  expect(ledger().claim()).toBe(1);
+  writeFileSync(join(p12, "stop"), "", { flag: "wx" });
+  // The earlier ledgers are checked by their numbered claims only.
+  rmSync(join(p12, "stop"));
+  expect([ledger().claim(), ledger().claim()]).toEqual([2, 3]);
+  expect(() => ledger().claim()).toThrow();
+  // 3 + 11 + 3 + 7 + 3 = 27 of 28 combined: the reserve stays unclaimed.
+  const total = [p8, p9, p10, p12, p12v].reduce((n, d) => n + readdirSync(d).length, 0);
+  expect(total).toBe(27);
+});
