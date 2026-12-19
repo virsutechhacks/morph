@@ -16,6 +16,10 @@ export interface PlanningContext {
   sources: number;
   aliases: Record<string, number>;
   collections: string[];
+  /** Registered media asset ids (P14D). */
+  media?: string[];
+  /** Supplied objective requirement ids (P14D). */
+  requirements?: string[];
 }
 export interface RejectionReason {
   kind:
@@ -26,7 +30,10 @@ export interface RejectionReason {
     | "unknown-alias"
     | "relationship-self"
     | "relationship-ungrouped"
-    | "role-span";
+    | "role-span"
+    | "unknown-media"
+    | "unknown-requirement"
+    | "coverage-evidence";
   path: string;
   detail: string;
 }
@@ -41,6 +48,8 @@ export function planningContext(input: AnalysisInput, projection: Projection): P
     sources: input.pack.sources.length,
     aliases,
     collections: collections?.map((c) => c.id) ?? [],
+    media: projection.media.map((m) => m.id),
+    requirements: input.pack.requirements?.map((r) => r.id) ?? [],
   };
 }
 
@@ -100,6 +109,43 @@ export function groundingIssues(intent: IntentDraft, context: PlanningContext): 
         detail: `role ${role} spans ${sources.size} source${sources.size === 1 ? "" : "s"} of ${context.sources}`,
       });
   });
+  // Plan v2: every cited alias is supplied, every asset registered, every requirement known.
+  const cite = (list: readonly string[] | undefined, path: string) =>
+    list?.forEach((alias, i) => {
+      if (!context.aliases[alias])
+        issues.push({
+          kind: "unknown-alias",
+          path: `${path}.${i}`,
+          detail: `${alias} is not a supplied id`,
+        });
+    });
+  cite(intent.primary, "primary");
+  cite(intent.stages, "stages");
+  intent.media?.forEach((id, i) => {
+    if (!context.media?.includes(id))
+      issues.push({
+        kind: "unknown-media",
+        path: `media.${i}`,
+        detail: `${id} is not a registered asset`,
+      });
+  });
+  const seen = new Set<string>();
+  intent.coverage?.forEach(({ requirement, status, evidence }, i) => {
+    if (!context.requirements?.includes(requirement) || seen.has(requirement))
+      issues.push({
+        kind: "unknown-requirement",
+        path: `coverage.${i}.requirement`,
+        detail: `${requirement} is not a supplied requirement or repeats one`,
+      });
+    seen.add(requirement);
+    cite(evidence, `coverage.${i}.evidence`);
+    if ((status === "unsupported") !== (evidence.length === 0))
+      issues.push({
+        kind: "coverage-evidence",
+        path: `coverage.${i}`,
+        detail: `${status} coverage with ${evidence.length} cited ids`,
+      });
+  });
   return issues;
 }
 
@@ -150,6 +196,11 @@ export function repairFeedback(reasons: readonly RejectionReason[]): string[] {
     "relationship-ungrouped": (r) =>
       `${r.path} names an id that no group cites. Cite it in a group or remove that relationship.`,
     "role-span": (r) => `${r.path} uses a role that does not span the sources it requires.`,
+    "unknown-media": (r) => `${r.path} names a media id that was not supplied.`,
+    "unknown-requirement": (r) =>
+      `${r.path} names a requirement id that was not supplied, or repeats one.`,
+    "coverage-evidence": (r) =>
+      `${r.path} must cite ids when supported or partial, and none when unsupported.`,
   };
   const lines = reasons.map((r) => sentence[r.kind](r));
   return [...new Set(lines)].slice(0, 6);

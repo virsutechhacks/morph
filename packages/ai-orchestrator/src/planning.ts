@@ -11,7 +11,14 @@ export function ground(input: AnalysisInput, projection: Projection, intent: Int
       "analysis.invalid_evidence",
       "The plan references evidence outside the authorized selection.",
     );
-  const used = new Set(intent.groups.flatMap((group) => group.evidence));
+  const assets = new Map(projection.media.map((m) => [m.id, m.alias]));
+  const used = new Set([
+    ...intent.groups.flatMap((group) => group.evidence),
+    ...(intent.primary ?? []),
+    ...(intent.stages ?? []),
+    ...(intent.coverage ?? []).flatMap((c) => c.evidence),
+    ...(intent.media ?? []).flatMap((id) => assets.get(id) ?? []),
+  ]);
   const bindings = Array.from(used, (alias) => {
     const binding = projection.aliases.get(alias);
     if (!binding) throw failure("analysis.invalid_evidence", "Unknown evidence.");
@@ -20,7 +27,7 @@ export function ground(input: AnalysisInput, projection: Projection, intent: Int
   const { sources, requestId, objective, scopeFingerprint, truncated, limitations, excluded } =
     input.pack;
   return semanticPlanSchema.parse({
-    version: 1,
+    version: 2,
     promptVersion,
     generationId: input.generationId,
     requestId,

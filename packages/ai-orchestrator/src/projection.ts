@@ -5,6 +5,10 @@ import {
   type ContextPack,
   collectionsMatch,
   contextRequestSchema,
+  localCost,
+  mediaRegistry,
+  mediaView,
+  modelCost,
   type SemanticPlan,
   sameSnapshot,
 } from "@morph/contracts";
@@ -44,7 +48,8 @@ export function project(pack: ContextPack, collections: readonly CollectionSumma
     digest(keys) !== pack.scopeFingerprint ||
     digest([pack.scopeFingerprint, pack.objective]) !== pack.requestId ||
     !pack.records.length ||
-    size(pack) !== pack.estimatedTokens ||
+    modelCost(pack) !== pack.estimatedTokens ||
+    localCost(pack) !== pack.localBytes ||
     pack.excluded.length !== keys.length ||
     !collectionsMatch(pack, collections)
   )
@@ -70,8 +75,12 @@ export function project(pack: ContextPack, collections: readonly CollectionSumma
       reasons: coverage.reasons,
       unsupported: coverage.unsupported,
       omitted,
+      sections: pack.sections?.[i]?.length ? pack.sections[i] : undefined,
     };
   });
+  // Registered assets only: an id and descriptive metadata, never an address.
+  const media = mediaRegistry(pack.records);
+  const assetOf = new Map(media.map((asset) => [asset.index, asset.id]));
   const aliases = new Map<string, SemanticPlan["bindings"][number]>();
   const seen = new Set<string>();
   const records = pack.records.map((r, i) => {
@@ -119,11 +128,13 @@ export function project(pack: ContextPack, collections: readonly CollectionSumma
       confidence: r.confidence === "strong" ? undefined : r.confidence,
       presence: reference.presence === "present" ? undefined : reference.presence,
       instructionLike: r.instructionLike || undefined,
+      media: assetOf.has(i) ? { id: assetOf.get(i), ...mediaView(r.media, r.headings) } : undefined,
       ...(fields.length ? { fields } : { text: r.text }),
     };
   });
   const data = {
     trust: pack.trust,
+    requirements: pack.requirements?.map(({ id, text, matched }) => ({ id, text, matched })),
     sources,
     records,
     collections: collections.length
@@ -140,6 +151,6 @@ export function project(pack: ContextPack, collections: readonly CollectionSumma
   checkText(data);
   const evidence = size(data);
   if (evidence > pack.budget) throw deny();
-  return { aliases, evidence, content: JSON.stringify(data) };
+  return { aliases, evidence, media, content: JSON.stringify(data) };
 }
 export type Projection = ReturnType<typeof project>;

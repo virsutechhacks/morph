@@ -1,3 +1,4 @@
+import { localCost, modelCost } from "@morph/contracts";
 import { expect, test } from "vitest";
 import { draft, fixture } from "../test/fixture.js";
 import { generationMessages } from "./generation.js";
@@ -33,7 +34,9 @@ test("injection remains untrusted evidence and cannot introduce actions, facts o
   const input = await fixture(injection);
   const { messages } = prompt("flowers", project(input.pack));
   expect(messages[0]?.content).not.toContain(injection);
-  expect(messages[1]?.content).toBe('{"objective":"flowers"}');
+  expect(messages[1]?.content).toBe(
+    '{"objective":"flowers","requirements":[{"id":"r1","text":"flowers"}]}',
+  );
   expect(messages[2]?.content).toContain(injection);
   expect(messages[2]?.content).toContain('"instructionLike":true');
   for (const raw of [
@@ -98,8 +101,10 @@ test("field references preserve qualifications and resolve only nonempty capture
   record.fields = [field, { ...field, text: null, value: null }];
   record.kind = "table";
   record.reference.unit = "table-row";
-  while (input.pack.estimatedTokens !== size(input.pack))
-    input.pack.estimatedTokens = size(input.pack);
+  while (input.pack.estimatedTokens !== modelCost(input.pack))
+    input.pack.estimatedTokens = modelCost(input.pack);
+  while (input.pack.localBytes !== localCost(input.pack))
+    input.pack.localBytes = localCost(input.pack);
   const projection = project(input.pack);
   expect(projection.content).toContain("approximate");
   expect(projection.content).not.toContain("example.org/link");

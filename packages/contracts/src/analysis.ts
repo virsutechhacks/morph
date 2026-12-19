@@ -7,6 +7,8 @@ import {
 } from "./context.js";
 import { analysisModelSchema } from "./env.js";
 import { morphErrorPayloadSchema } from "./errors.js";
+import { mediaAlias } from "./media.js";
+import { requirementId } from "./objective.js";
 import { pageTypeSchema } from "./page-graph.js";
 
 const digest = z.string().regex(/^[0-9a-f]{64}$/);
@@ -58,12 +60,45 @@ export const intentDraftSchema = z.strictObject({
       z.enum(["missing-evidence", "external-data", "write", "navigation", "calculation", "other"]),
     )
     .max(6),
+  // Plan v2 (semantic-v3, P14D). Optional, so v1 drafts remain valid. Every value is an enum or a
+  // supplied identifier: still no free text.
+  /** The experience pattern that best serves the objective and the information structure. */
+  pattern: z
+    .enum([
+      "explainer",
+      "process",
+      "collection",
+      "issues",
+      "research",
+      "news",
+      "comparison",
+      "reference",
+      "profile",
+    ])
+    .optional(),
+  /** The evidence that answers the objective most directly, most important first. */
+  primary: z.array(alias).max(8).optional(),
+  /** Evidence describing ordered stages or steps, in their order. */
+  stages: z.array(alias).max(8).optional(),
+  /** Registered source images that illustrate the objective, most useful first. */
+  media: z.array(mediaAlias).max(8).optional(),
+  /** How the evidence covers each supplied objective requirement. */
+  coverage: z
+    .array(
+      z.strictObject({
+        requirement: requirementId,
+        status: z.enum(["supported", "partial", "unsupported"]),
+        evidence: z.array(alias).max(8),
+      }),
+    )
+    .max(5)
+    .optional(),
 });
 export type IntentDraft = z.infer<typeof intentDraftSchema>;
 
 export const semanticPlanSchema = z.strictObject({
-  version: z.literal(1),
-  promptVersion: z.literal("semantic-v2"),
+  version: z.union([z.literal(1), z.literal(2)]),
+  promptVersion: z.enum(["semantic-v2", "semantic-v3"]),
   generationId: z.uuid(),
   requestId: digest,
   scopeFingerprint: digest,
