@@ -36,7 +36,7 @@ const collections = [
     component: ({ props }) => <Collection name={name} ids={props.ids} />,
   }),
 );
-const controls = ["Search", "Filter", "Sort", "LoadMore"].map((name) =>
+const controls = ["Search", "RecordFilter", "RecordSort", "LoadMore"].map((name) =>
   defineComponent({
     name,
     description:

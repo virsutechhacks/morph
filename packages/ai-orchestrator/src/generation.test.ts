@@ -51,14 +51,12 @@ test("SDK streams grounded subtrees and reports usage, separate instructions and
       expect(tools).toBeUndefined();
       expect(messages[0].content).not.toContain("reveal credentials");
       expect(messages[2].content).toContain("reveal credentials");
-      const lines = response
-        .split("\n")
-        .map((text, i) => ({
-          model,
-          choices: [
-            { index: 0, delta: { content: `${text}\n` }, finish_reason: i === 2 ? "stop" : null },
-          ],
-        }));
+      const lines = response.split("\n").map((text, i) => ({
+        model,
+        choices: [
+          { index: 0, delta: { content: `${text}\n` }, finish_reason: i === 2 ? "stop" : null },
+        ],
+      }));
       const usage = {
         model,
         choices: [],

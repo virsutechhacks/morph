@@ -13,7 +13,7 @@ test("publish only completed, grounded subtrees before final validation", async 
   expect(() => validateProgram(prefix, pack.records)).toThrow();
   expect(
     validateProgram(
-      `${prefix}\nb = Tabs([Section("Details",[Search(),RecordList(["e1","e2"])])])`,
+      `${prefix}\nb = Tabs([Section("Details",[Search(),RecordFilter(),RecordSort(),RecordList(["e1","e2"])])])`,
       pack.records,
     ),
   ).toContain("Tabs");

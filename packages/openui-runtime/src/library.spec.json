@@ -2,15 +2,15 @@
   "root": "Stack",
   "components": {
     "Stack": {
-      "signature": "Stack(children: (Heading | Paragraph | Citation | SourcePreview | OpenSource | Metric | Article | Accordion | RecordList | CardCollection | DataTable | ComparisonTable | BarChart | LineChart | Timeline | Selection | Search | Filter | Sort | LoadMore | Grid | Section | Tabs)[])",
+      "signature": "Stack(children: (Heading | Paragraph | Citation | SourcePreview | OpenSource | Metric | Article | Accordion | RecordList | CardCollection | DataTable | ComparisonTable | BarChart | LineChart | Timeline | Selection | Search | RecordFilter | RecordSort | LoadMore | Grid | Section | Tabs)[])",
       "description": "Root, a vertical sequence of content."
     },
     "Grid": {
-      "signature": "Grid(children: (Heading | Paragraph | Citation | SourcePreview | OpenSource | Metric | Article | Accordion | RecordList | CardCollection | DataTable | ComparisonTable | BarChart | LineChart | Timeline | Selection | Search | Filter | Sort | LoadMore)[])",
+      "signature": "Grid(children: (Heading | Paragraph | Citation | SourcePreview | OpenSource | Metric | Article | Accordion | RecordList | CardCollection | DataTable | ComparisonTable | BarChart | LineChart | Timeline | Selection | Search | RecordFilter | RecordSort | LoadMore)[])",
       "description": "Responsive columns of content."
     },
     "Section": {
-      "signature": "Section(label: \"Overview\" | \"Details\" | \"Highlights\" | \"Records\" | \"Sources\" | \"Explore\" | \"Comparison\" | \"Timeline\" | \"Reading\" | \"Selection\" | \"More\" | \"Context\" | \"Summary\" | \"History\" | \"Resources\" | \"Related\" | \"Contents\" | \"Links\", children: (Heading | Paragraph | Citation | SourcePreview | OpenSource | Metric | Article | Accordion | RecordList | CardCollection | DataTable | ComparisonTable | BarChart | LineChart | Timeline | Selection | Search | Filter | Sort | LoadMore | Grid)[])",
+      "signature": "Section(label: \"Overview\" | \"Details\" | \"Highlights\" | \"Records\" | \"Sources\" | \"Explore\" | \"Comparison\" | \"Timeline\" | \"Reading\" | \"Selection\" | \"More\" | \"Context\" | \"Summary\" | \"History\" | \"Resources\" | \"Related\" | \"Contents\" | \"Links\", children: (Heading | Paragraph | Citation | SourcePreview | OpenSource | Metric | Article | Accordion | RecordList | CardCollection | DataTable | ComparisonTable | BarChart | LineChart | Timeline | Selection | Search | RecordFilter | RecordSort | LoadMore | Grid)[])",
       "description": "Group related content with a short interface label."
     },
     "Tabs": {
@@ -85,12 +85,12 @@
       "signature": "Search()",
       "description": "Local control for lists, tables, selection and cards. No arguments."
     },
-    "Filter": {
-      "signature": "Filter()",
+    "RecordFilter": {
+      "signature": "RecordFilter()",
       "description": "Local control for lists, tables, selection and cards. No arguments."
     },
-    "Sort": {
-      "signature": "Sort()",
+    "RecordSort": {
+      "signature": "RecordSort()",
       "description": "Local control for lists, tables, selection and cards. No arguments."
     },
     "LoadMore": {
@@ -165,11 +165,11 @@
       "Search": {
         "$ref": "#/$defs/Search"
       },
-      "Filter": {
-        "$ref": "#/$defs/Filter"
+      "RecordFilter": {
+        "$ref": "#/$defs/RecordFilter"
       },
-      "Sort": {
-        "$ref": "#/$defs/Sort"
+      "RecordSort": {
+        "$ref": "#/$defs/RecordSort"
       },
       "LoadMore": {
         "$ref": "#/$defs/LoadMore"
@@ -197,8 +197,8 @@
       "Timeline",
       "Selection",
       "Search",
-      "Filter",
-      "Sort",
+      "RecordFilter",
+      "RecordSort",
       "LoadMore"
     ],
     "additionalProperties": false,
@@ -266,10 +266,10 @@
                       "$ref": "#/$defs/Search"
                     },
                     {
-                      "$ref": "#/$defs/Filter"
+                      "$ref": "#/$defs/RecordFilter"
                     },
                     {
-                      "$ref": "#/$defs/Sort"
+                      "$ref": "#/$defs/RecordSort"
                     },
                     {
                       "$ref": "#/$defs/LoadMore"
@@ -575,13 +575,13 @@
         "additionalProperties": false,
         "description": "Local control for lists, tables, selection and cards. No arguments."
       },
-      "Filter": {
+      "RecordFilter": {
         "type": "object",
         "properties": {},
         "additionalProperties": false,
         "description": "Local control for lists, tables, selection and cards. No arguments."
       },
-      "Sort": {
+      "RecordSort": {
         "type": "object",
         "properties": {},
         "additionalProperties": false,
@@ -654,10 +654,10 @@
                   "$ref": "#/$defs/Search"
                 },
                 {
-                  "$ref": "#/$defs/Filter"
+                  "$ref": "#/$defs/RecordFilter"
                 },
                 {
-                  "$ref": "#/$defs/Sort"
+                  "$ref": "#/$defs/RecordSort"
                 },
                 {
                   "$ref": "#/$defs/LoadMore"
@@ -758,10 +758,10 @@
                       "$ref": "#/$defs/Search"
                     },
                     {
-                      "$ref": "#/$defs/Filter"
+                      "$ref": "#/$defs/RecordFilter"
                     },
                     {
-                      "$ref": "#/$defs/Sort"
+                      "$ref": "#/$defs/RecordSort"
                     },
                     {
                       "$ref": "#/$defs/LoadMore"

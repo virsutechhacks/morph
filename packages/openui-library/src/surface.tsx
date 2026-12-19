@@ -214,7 +214,7 @@ export function Control({ name }: { name: string }) {
           onChange={(e) => update({ search: e.target.value })}
         />
       );
-    case "Filter":
+    case "RecordFilter":
       return (
         <select
           aria-label="Filter records"
@@ -226,7 +226,7 @@ export function Control({ name }: { name: string }) {
           <option value="selected">Selected</option>
         </select>
       );
-    case "Sort":
+    case "RecordSort":
       return (
         <select
           aria-label="Sort records"
