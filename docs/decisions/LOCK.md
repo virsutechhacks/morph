@@ -102,6 +102,10 @@ These are approved decisions. Compatibility claims behind them stay **unverified
 
 The owner accepted the deterministic implementation at `ad4cb24` and approved C29. Preserve all three P8 claims. Record the previous three P9 attempts as exclusive empty markers 1–3 in ignored `apps/api/.p9-budget/`. Reserve slots 4–6 atomically before dispatch, including failed attempts and at most one shared repair. A refusal stops the benchmark across restarts. Verify offline transport isolation and concurrent claims before enabling the single authorized Hacker News workflow with the AD-45 models. Preserve three combined requests. No other live work or Phase 10 is authorized.
 
+### C30 Gateway recovery (owner, 2026-12-19)
+
+Approve sanitized per-attempt diagnostics, stream handling corrections and one manual P9 recovery workflow. Preserve P8 claims 1–3 and P9 claims 1–5. At most three new dispatches occupy P9 slots 6–8, leaving at least one of twelve combined requests. Use Flash 3.6 free for fresh analysis and Hydrogen 4 free or Neon 4 free for generation. Preserve the exact reviewed plan and live source for any one bounded repair. No implicit retries, paid fallback, BYOK or new persistence of prompts or content. Stop on authentication, promotion, quota or billing refusal. No Phase 10.
+
 ## Change control
 
 A proposal requires an ID, problem/evidence, options, selected outcome, owner/orchestrator approval, impacted contracts and migration/test plan. Record the approved decision before implementing. Agents cannot approve their own proposal. Schedules do not amend this document. Implementation is authorized only by recorded decisions (currently AD-45 for Phase 9). Phase 0 decision register: docs/decisions/OPEN_ITEMS.md. Candidate versions and the pending experiments: docs/decisions/COMPATIBILITY.md (candidates, not locked).
