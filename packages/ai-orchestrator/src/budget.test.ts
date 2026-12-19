@@ -112,3 +112,51 @@ test("P10 allows three attempts only while the P8 and P9 ledgers are exactly as 
   expect(ledger().consumed).toBe(3);
   expect(readdirSync(p9)).toHaveLength(11);
 });
+
+test("P12 allows seven attempts only while the P8, P9 and P10 ledgers are exactly as recorded", ({
+  onTestFinished,
+}) => {
+  const { p8, p9 } = setup(onTestFinished);
+  for (const claim of ["9", "10", "11"]) writeFileSync(join(p9, claim), "", { flag: "wx" });
+  const p10 = join(p9, "..", ".p10-budget");
+  const p12 = join(p9, "..", ".p12-budget");
+  const ledger = () => new Budget(p12, "p12");
+  mkdirSync(p12, { mode: 0o700 });
+  // The P10 ledger must hold claims 1-3 before any P12 claim.
+  expect(() => ledger().claim()).toThrow();
+  mkdirSync(p10, { mode: 0o700 });
+  for (const claim of ["1", "2"]) writeFileSync(join(p10, claim), "", { flag: "wx" });
+  expect(() => ledger().claim()).toThrow();
+  writeFileSync(join(p10, "3"), "", { flag: "wx" });
+  expect(ledger().claim()).toBe(1);
+  writeFileSync(join(p9, "12"), "", { flag: "wx" });
+  expect(() => ledger().claim()).toThrow();
+  rmSync(join(p9, "12"));
+  writeFileSync(join(p8, "4"), "", { flag: "wx" });
+  expect(() => ledger().claim()).toThrow();
+  rmSync(join(p8, "4"));
+  writeFileSync(join(p10, "4"), "", { flag: "wx" });
+  expect(() => ledger().claim()).toThrow();
+  rmSync(join(p10, "4"));
+  // A survivor of a restart continues the count; claims 2-7 then exhaust the allocation.
+  expect(Array.from({ length: 6 }, () => ledger().claim())).toEqual([2, 3, 4, 5, 6, 7]);
+  expect(() => ledger().claim()).toThrow();
+  expect(ledger().consumed).toBe(7);
+  // 3 + 11 + 3 + 7 = 24 of 25 combined: the reserve stays unclaimed.
+  expect(readdirSync(p8).length + readdirSync(p9).length + readdirSync(p10).length + 7).toBe(24);
+});
+
+test("a P12 stop marker survives a restart", ({ onTestFinished }) => {
+  const { p9 } = setup(onTestFinished);
+  for (const claim of ["9", "10", "11"]) writeFileSync(join(p9, claim), "", { flag: "wx" });
+  const p10 = join(p9, "..", ".p10-budget");
+  const p12 = join(p9, "..", ".p12-budget");
+  mkdirSync(p10, { mode: 0o700 });
+  for (const claim of ["1", "2", "3"]) writeFileSync(join(p10, claim), "", { flag: "wx" });
+  mkdirSync(p12, { mode: 0o700 });
+  const first = new Budget(p12, "p12");
+  expect(first.claim()).toBe(1);
+  first.stop();
+  expect(() => new Budget(p12, "p12").claim()).toThrow();
+  expect(new Budget(p12, "p12").consumed).toBe(1);
+});
