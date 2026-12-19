@@ -260,3 +260,142 @@ test("listing tabs reads nothing; a synthetic two-source workspace renders, insp
     await fx.close();
   }
 });
+
+test("validated plan pairings align related points without claiming equivalence or absence (AD-49)", async () => {
+  test.setTimeout(90_000);
+  const fx = await startFixtureServer();
+  const { app, page } = await launch(undefined, { MORPH_CAPTURE_ALLOW_LOOPBACK: "1" });
+  try {
+    const a = await open(page, `${fx.origin}/compare/runtime-a`, true);
+    const b = await open(page, `${fx.origin}/compare/runtime-b`, false);
+    const objective =
+      "Compare the process models: main or core process, renderer or webview processes and isolation.";
+    const pack: ContextPack = await page.evaluate(
+      async ({ tabs, objective }) => {
+        for (const t of tabs) await window.morph?.capture.page(t);
+        const state = await window.morph?.context.status();
+        if (!state?.ok) throw new Error("Missing status");
+        const sources = tabs.map(
+          (t) => state.value.snapshots.find((s) => s.key.tabId === t.tabId)?.key,
+        );
+        const data = await window.morph?.context.inspect({ objective, sources: sources as never });
+        if (!data?.ok) throw new Error("Missing context");
+        return data.value.pack;
+      },
+      { tabs: [a, b].map((t) => ({ tabId: t.id, pageInstanceId: t.pageInstanceId })), objective },
+    );
+    expect(pack.mode).toBe("multi");
+    // The cited points are the section paragraphs, as a generated comparison would cite them.
+    const aliases = pack.records.flatMap((r, i) => (r.kind === "paragraph" ? [`e${i + 1}`] : []));
+    expect(aliases).toHaveLength(9);
+    const recordOf = (alias: string) => pack.records[Number(alias.slice(1)) - 1];
+    const find = (heading: string, n = 0) => {
+      const alias = aliases.filter((x) => recordOf(x)?.headings.at(-1) === heading)[n];
+      if (!alias) throw new Error(`Missing ${heading}`);
+      return alias;
+    };
+    // The plan's proposals: an overview against the core (no shared distinctive term), the
+    // renderer against the WebView (corroborated), and a renderer point against the core.
+    const relationships = [
+      {
+        intent: "compare" as const,
+        left: find("The multi-process model"),
+        right: find("The Core Process"),
+      },
+      {
+        intent: "compare" as const,
+        left: find("The renderer process"),
+        right: find("The WebView Process"),
+      },
+      {
+        intent: "compare" as const,
+        left: find("The renderer process", 1),
+        right: find("The Core Process", 1),
+      },
+    ];
+    const ofSource = (n: number) =>
+      aliases.filter((x) => recordOf(x)?.reference.snapshotId === pack.sources[n]?.key.snapshotId);
+    const intent = {
+      pageKind: "article" as const,
+      presentation: "comparison" as const,
+      groups: [
+        { role: "entity" as const, evidence: ofSource(0) },
+        { role: "entity" as const, evidence: ofSource(1) },
+      ],
+      interactions: ["inspect-source" as const],
+      relationships,
+      uncertainty: [],
+      unsupported: [],
+    };
+    const source = (t: typeof a, i: number) => ({
+      tabId: t.id,
+      pageInstanceId: t.pageInstanceId,
+      navigationEpoch: t.navigationEpoch,
+      title: pack.sources[i]?.title ?? "",
+      url: pack.sources[i]?.url ?? "",
+      status: "captured" as const,
+      reason: null,
+      key: pack.sources[i]?.key ?? null,
+      evidence: ofSource(i).length,
+      local: ofSource(i).length,
+    });
+    const base = {
+      workspaceId: crypto.randomUUID(),
+      generationId: crypto.randomUUID(),
+      title: "Process models",
+      objective,
+      message: "",
+      sources: [source(a, 0), source(b, 1)],
+      library: "morph-v2" as const,
+    };
+    const send = (event: WorkspaceEvent) =>
+      app.evaluate(
+        ({ BrowserWindow }, data) =>
+          BrowserWindow.getAllWindows()[0]?.webContents.send("workspace:progress", data),
+        event,
+      );
+    await send({ ...base, sequence: 1, state: "capturing", message: "Reading sources…" });
+    await send({ ...base, sequence: 2, state: "generating", pack, collections: [], intent });
+    const program = `root = Stack([ComparisonTable(${JSON.stringify(aliases)})])`;
+    await send({ ...base, sequence: 3, state: "completed", program });
+    await page
+      .getByTestId("workspace-list")
+      .getByRole("button", { name: /Process models/ })
+      .click();
+    const view = page.getByTestId("workspace-view");
+    await expect(view).toHaveAttribute("data-state", "completed");
+    const table = view.locator("table").first();
+
+    // One related row: each point keeps its own label and citation; nothing is marked absent.
+    const related = table.locator('tr[data-relation="related"]');
+    await expect(related).toHaveCount(1);
+    await expect(related).toContainText("The renderer process");
+    await expect(related).toContainText("The WebView Process");
+    await expect(related.locator(".mu-cite", { hasText: "S1" })).toHaveCount(1);
+    await expect(related.locator(".mu-cite", { hasText: "S2" })).toHaveCount(1);
+    await expect(table.locator('tr[data-relation="equivalent"]')).toHaveCount(0);
+    await expect(table.locator("caption")).toContainText("1 related pair, not proven equivalent");
+    await expect(table.locator("caption")).toContainText("2 proposed pairings kept separate");
+    await expect(table).not.toContainText("Not in captured evidence");
+    // Every cited point is shown exactly once, with evidence navigation.
+    await expect(table.locator(".mu-cite")).toHaveCount(aliases.length);
+
+    await related.locator(".mu-cite", { hasText: "S2" }).click();
+    const aside = view.getByLabel("Evidence by source");
+    await expect(aside).toBeVisible();
+    await expect(aside.getByRole("region")).toHaveCount(1);
+
+    mkdirSync(resolve(shots, "p13"), { recursive: true });
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(1280, 800));
+    for (const theme of ["light", "dark"] as const) {
+      await page.evaluate((v) => window.morph?.theme.set(v), theme);
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+      await page.waitForTimeout(400); // let colour transitions settle
+      await captureWindow(app, resolve(shots, `p13/fixture-comparison-related-${theme}.png`));
+    }
+    await page.evaluate(() => window.morph?.theme.set("system"));
+  } finally {
+    await app.close();
+    await fx.close();
+  }
+});

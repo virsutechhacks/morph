@@ -490,6 +490,27 @@ window.addEventListener("scroll", () => {
 </main>`,
 );
 
+// Two documentation pages about desktop runtime process models (AD-49). Headings mirror how two
+// real projects name equivalent concepts differently; the text is paraphrased, not copied.
+const section = (heading: string, paragraphs: string[]) =>
+  `<h2>${heading}</h2>${paragraphs.map((p) => `<p>${p}</p>`).join("")}`;
+const runtimeA = doc(
+  "Process Model · Runtime A",
+  `<main><h1>Process Model</h1>
+${section("The multi-process model", ["Runtime A applications control two kinds of process, main and renderer, much like the multi-process architecture of a modern web browser that isolates each tab."])}
+${section("The main process", ["The main process runs in a Node environment, creates application windows and controls the application lifecycle through an event module."])}
+${section("The renderer process", ["Each browser window gets its own renderer process that renders web content with HTML, CSS and scripts, following the same standards as a web page.", "Renderer interfaces reach native desktop features only through preload scripts that expose narrow functions."])}
+${section("The utility process", ["Child processes can be started from the main process with a utility API for untrusted services or crash-prone components."])}
+</main>`,
+);
+const runtimeB = doc(
+  "Process Model · Runtime B",
+  `<main><h1>Process Model</h1>
+${section("The Core Process", ["Each Runtime B application has a core process that is the entry point and the only component with full operating system access.", "The core orchestrates application windows, tray menus and notifications, and routes inter-process messages through one central place."])}
+${section("The WebView Process", ["The core does not render the interface itself; it starts WebView processes that use browser web libraries provided by the operating system.", "Most tools from traditional web development also work for Runtime B applications."])}
+</main>`,
+);
+
 export const capturePages: Record<string, FixtureDocument> = {
   "/capture/article": article,
   "/capture/records": records,
@@ -510,5 +531,7 @@ export const capturePages: Record<string, FixtureDocument> = {
   "/capture/stalled": stalledFeed,
   "/capture/slow-scroll": slowScroll,
   "/capture/chart.svg": { type: "image/svg+xml", body: chart },
+  "/compare/runtime-a": runtimeA,
+  "/compare/runtime-b": runtimeB,
   "/capture/data.json": { type: "application/json", body: JSON.stringify({ items: [1, 2, 3] }) },
 };
