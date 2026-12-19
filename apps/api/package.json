@@ -12,7 +12,8 @@
   ],
   "scripts": {
     "build": "tsc -b",
-    "dev": "tsc -b --watch --preserveWatchOutput"
+    "dev": "tsc -b --watch --preserveWatchOutput",
+    "replay:planning": "node scripts/replay-planning.mjs"
   },
   "dependencies": {
     "@morph/ai-orchestrator": "workspace:*",
