@@ -123,7 +123,7 @@ export function WorkspaceComposer() {
                   const checked = selected.includes(tab.id) && !reason;
                   const full = !checked && chosen.length >= maxWorkspaceSources;
                   return (
-                    <li key={tab.id} data-ineligible={reason ? "" : undefined}>
+                    <li key={tab.id} data-tab-id={tab.id} data-ineligible={reason ? "" : undefined}>
                       <label>
                         <input
                           type="checkbox"

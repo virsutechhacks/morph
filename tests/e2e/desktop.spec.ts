@@ -31,6 +31,7 @@ test("renderer is isolated: no Node globals, only the narrow bridge", async () =
     bridgeKeys: Object.keys((window as unknown as { morph: object }).morph).sort(),
     captureKeys: Object.keys((window as unknown as { morph: { capture: object } }).morph.capture),
     generationKeys: Object.keys(window.morph?.generation ?? {}),
+    workspaceKeys: Object.keys(window.morph?.workspace ?? {}),
     analysisKeys: Object.keys(window.morph?.analysis ?? {}),
     contextKeys: Object.keys(window.morph?.context ?? {}),
     frozen: Object.isFrozen((window as unknown as { morph: object }).morph),
@@ -39,6 +40,8 @@ test("renderer is isolated: no Node globals, only the narrow bridge", async () =
     require: "undefined",
     process: "undefined",
     generationKeys: ["command", "onProgress"],
+    // Typed workspace commands, the session list and progress events only (AD-46).
+    workspaceKeys: ["command", "list", "onProgress"],
     analysisKeys: ["start", "cancel", "onProgress"],
     bridgeKeys: [
       "analysis",
@@ -53,6 +56,7 @@ test("renderer is isolated: no Node globals, only the narrow bridge", async () =
       "theme",
       "ui",
       "view",
+      "workspace",
     ],
     // Narrow typed capture surface; no generic invocation (AD-42, Phase 6).
     captureKeys: ["page", "cancel", "observe", "loadMore", "onUpdated"],
