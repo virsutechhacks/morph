@@ -92,6 +92,12 @@ These are approved decisions. Compatibility claims behind them stay **unverified
 - Owner-approved budget storage for P8 only. Claim an empty marker before each attempt in a Git-ignored backend directory. Permit six attempt markers and a stop marker across restarts. No content, keys or responses stored. Verify restart and exhaustion.
 - No generation, production UI, Auto Morph, workspace synthesis, Monid or page actions. P9 requires separate approval.
 
+## Phase 9 authorization (owner, 2026-12-19)
+
+- AD-45 accepts P8 at `16c5228` and authorizes P9 and F04, including AD-38. The owner’s Phase 9 implementation request authorizes single-tab, manual Morph with disclosure and consent, production use of scoped P5–P7 services, P8 analysis, Gateway generation, typed streaming and actions, native switching, refresh and session-only reuse. Keep inspector IPC development-only. Auto Morph, workspaces, packaged key entry and write-back stay deferred.
+- Use the F00 pins for react-lang and lang-core 1.3.1 and development CLI 0.6.6. Generate the library spec with telemetry disabled. Only registered evidence-bound components and application-owned interactions may render. Preserve existing eligibility, snapshot, privacy, budget and retention checks. No graph or database migration.
+- Deterministic checks precede live verification. At most six additional dispatches including failures and repairs, at most one repair per operation. Preserve the three P8 claims and at least three combined requests. Flash analysis and Hydrogen generation use only AD-14 free models. The first generation can verify Hydrogen access. Stop on authentication, billing, promotion or quota refusal. No fallback.
+
 ## Change control
 
-A proposal requires an ID, problem/evidence, options, selected outcome, owner/orchestrator approval, impacted contracts and migration/test plan. Record the approved decision before implementing. Agents cannot approve their own proposal. Schedules do not amend this document. Implementation is authorized only by recorded decisions (currently AD-44 for Phase 8). Phase 0 decision register: docs/decisions/OPEN_ITEMS.md. Candidate versions and the pending experiments: docs/decisions/COMPATIBILITY.md (candidates, not locked).
+A proposal requires an ID, problem/evidence, options, selected outcome, owner/orchestrator approval, impacted contracts and migration/test plan. Record the approved decision before implementing. Agents cannot approve their own proposal. Schedules do not amend this document. Implementation is authorized only by recorded decisions (currently AD-45 for Phase 9). Phase 0 decision register: docs/decisions/OPEN_ITEMS.md. Candidate versions and the pending experiments: docs/decisions/COMPATIBILITY.md (candidates, not locked).
