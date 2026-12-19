@@ -9,6 +9,7 @@ import {
 import { app, type UtilityProcess, utilityProcess } from "electron";
 import { type Analyze, analysisClient } from "./analysis-client.js";
 import { readGatewayCredential } from "./credentials.js";
+import { type Generate, generationClient } from "./generation-client.js";
 import { devApiEnvFile } from "./paths.js";
 
 type Listener = (state: ApiConnectionState) => void;
@@ -38,6 +39,11 @@ export class ApiSupervisor {
     this.#state = state;
     for (const l of this.#listeners) l(state);
   }
+
+  generate: Generate = async (...args) => {
+    if (!this.#port || this.#state.state !== "ready") throw new Error("API unavailable");
+    return generationClient(this.#port, this.#token)(...args);
+  };
 
   analyze: Analyze = async (...args) => {
     if (!this.#port || this.#state.state !== "ready" || app.isPackaged)

@@ -5,6 +5,7 @@ export default defineConfig({
   test: {
     include: ["packages/*/src/**/*.test.ts", "apps/*/src/**/*.test.ts"],
     environment: "node",
+    setupFiles: ["./tests/offline.ts"],
     passWithNoTests: false,
   },
 });

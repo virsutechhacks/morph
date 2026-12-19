@@ -19,7 +19,7 @@ interface Ports {
   progress: (event: AnalysisEvent) => void;
 }
 
-function matches(plan: SemanticPlan, pack: ContextPack, generationId: string) {
+export function matches(plan: SemanticPlan, pack: ContextPack, generationId: string) {
   if (
     plan.generationId !== generationId ||
     plan.requestId !== pack.requestId ||

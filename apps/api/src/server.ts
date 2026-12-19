@@ -7,6 +7,7 @@ import {
 } from "@morph/contracts";
 import Fastify, { type FastifyInstance } from "fastify";
 import { registerAnalysis } from "./analysis.js";
+import { registerGeneration } from "./generation.js";
 
 export const API_VERSION = "0.0.0";
 
@@ -41,6 +42,7 @@ export function buildServer({ sessionToken, config, devEnvFile }: ServerOptions)
     }
   });
 
+  registerGeneration(app, config);
   if (devEnvFile) registerAnalysis(app, config, devEnvFile);
 
   app.get(
