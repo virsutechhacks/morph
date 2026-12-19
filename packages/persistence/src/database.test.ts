@@ -93,7 +93,7 @@ test("native worker migrates, isolates FTS statistics and rejects query operator
   const db = client();
   expect(await db.request({ op: "status" })).toMatchObject({
     fts5: true,
-    schemaVersion: 1,
+    schemaVersion: 2,
     snapshots: [],
   });
   const a = fixture(),
@@ -229,4 +229,55 @@ test("a genuine worker startup exception is recoverable on the next request", as
   options.directory = mkdtempSync(join(tmpdir(), "morph-restart-"));
   dirs.push(options.directory);
   expect((await db.request({ op: "status" })).fts5).toBe(true);
+});
+
+test("removal, reappearance and another removal can share an immutable evidence ID", async () => {
+  const db = client(),
+    a = fixture("current", 4);
+  const prior = fixture("disappeared").graph.blocks[1];
+  if (!prior) throw new Error("Missing fixture block");
+  a.graph.historicalEvidence = [2, 4].map((revision) => ({
+    evidenceId: prior.id,
+    logicalId: prior.logicalId,
+    evidenceVersion: 1,
+    previousEvidenceId: null,
+    unit: "block",
+    blockLogicalId: prior.logicalId,
+    contentHash: prior.contentHash,
+    captureId: `cap_${String(revision - 1).padStart(32, "0")}`,
+    firstSeenRevision: 1,
+    lastSeenRevision: revision - 1,
+    supersededAtRevision: revision,
+    reason: "removed",
+    quote: "disappeared",
+    url: null,
+  }));
+  expect((await db.request(a)).history).toBe(2);
+  expect((await db.request({ op: "search", key: a.key, objective: "disappeared" })).hits).toEqual(
+    [],
+  );
+});
+
+test("a saved v1 database upgrades history atomically and rejects unknown versions", async () => {
+  const { SnapshotDatabase } = await import("./sqlite.js");
+  const seed = new SnapshotDatabase();
+  const a = fixture();
+  seed.write(a.key, a.graph);
+  seed.db.exec(`DROP TABLE history;
+ CREATE TABLE history(snapshot TEXT NOT NULL,id TEXT NOT NULL,logical TEXT NOT NULL,version INTEGER NOT NULL,previous TEXT,details TEXT NOT NULL,PRIMARY KEY(snapshot,id));
+ DELETE FROM migrations WHERE version>1;
+ PRAGMA user_version=1;`);
+  seed.db
+    .prepare("INSERT INTO history VALUES(?,?,?,?,?,?)")
+    .run(a.key.snapshotId, "prior", "item", 1, null, JSON.stringify({ supersededAtRevision: 2 }));
+  const upgraded = new SnapshotDatabase(seed.db.serialize());
+  try {
+    expect(upgraded.db.prepare("SELECT superseded FROM history").get()?.superseded).toBe(2);
+    expect(upgraded.search(upgraded.info(), "orchid").hits).toHaveLength(1);
+    upgraded.db.exec("PRAGMA user_version=999;");
+    expect(() => new SnapshotDatabase(upgraded.db.serialize())).toThrow(/Unsupported schema/);
+  } finally {
+    seed.db.close();
+    upgraded.db.close();
+  }
 });

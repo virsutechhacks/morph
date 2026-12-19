@@ -48,6 +48,15 @@ CREATE TRIGGER remove_search AFTER DELETE ON evidence BEGIN
 END;
 INSERT INTO migrations VALUES(1);
 PRAGMA user_version=1;`,
+  // A reappearing unit may be removed twice without ever changing version.
+  `ALTER TABLE history RENAME TO history_v1;
+CREATE TABLE history(snapshot TEXT NOT NULL REFERENCES snapshot(id) ON DELETE CASCADE,
+ id TEXT NOT NULL, logical TEXT NOT NULL, version INTEGER NOT NULL, previous TEXT, details TEXT NOT NULL,
+ superseded INTEGER NOT NULL, PRIMARY KEY(snapshot,id,superseded));
+INSERT INTO history SELECT *,json_extract(details,'$.supersededAtRevision') FROM history_v1;
+DROP TABLE history_v1;
+INSERT INTO migrations VALUES(2);
+PRAGMA user_version=2;`,
 ];
 
 export class SnapshotDatabase {
@@ -126,7 +135,7 @@ export class SnapshotDatabase {
       );
       const insert = db.prepare("INSERT INTO evidence VALUES(?,?,?,?,?,?,?,?,?,?,?)");
       const index = db.prepare("INSERT INTO content_search(rowid,body,heading) VALUES(?,?,?)");
-      const history = db.prepare("INSERT INTO history VALUES(?,?,?,?,?,?)");
+      const history = db.prepare("INSERT INTO history VALUES(?,?,?,?,?,?,?)");
       let size = 0;
       for (const item of projectEvidence(graph, key)) {
         const evidence = evidenceSchema.parse(item);
@@ -161,6 +170,7 @@ export class SnapshotDatabase {
           h.evidenceVersion,
           h.previousEvidenceId,
           JSON.stringify(h),
+          h.supersededAtRevision,
         );
       if (db.prepare("SELECT count(*) AS n FROM content_search").get()?.n !== info.units)
         throw new Error("Incomplete index");
