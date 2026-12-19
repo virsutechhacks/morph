@@ -1,8 +1,16 @@
 # P8 handoff — Gateway semantic analysis, 2026-12-19
 
-**The owner accepted deterministic P8 and authorized the public Gateway benchmark under AD-44. Live verification is pending account confirmation.** Work resumed on clean `phase-7-context` at `1c72afc`. The benchmark harness is `0471fa1`. This documentation commit updates the handoff, registry and open items. No merges, pushes or history changes. The previous record is available with `git show 1c72afc:docs/handoffs/CURRENT.md`.
+**P8 live verification passed.** The owner accepted deterministic P8 and authorized the first promotional inference to verify account access while generating a semantic plan. The [live results](../engineering/P8_GATEWAY.md) cover three eligible public packs. All three plans passed on their first attempt, all 22 evidence bindings matched their captured sources, mean backend latency was 1,673 ms and provider usage was 4,375 tokens. The primary model was `google/gemini-3.6-flash-free`. No comparison was needed.
 
-**Usage is 0/6 P8 and 0/12 combined.** No inference, repairs, paid routes or fallbacks. No budget directory was created. The [Gateway catalog](https://www.openui.com/cloud/gateway/models) lists `google/gemini-3.6-flash-free`, but the operator has yet to confirm free access for this account without BYOK. Neither model has live plan validity, grounding, latency or provider token measurements. The next authorized action is the P8 benchmark once the account and per-request processing conditions are met. P9 remains unauthorized.
+**Usage is 3/6 P8 and 3/12 combined.** Three empty attempt markers remain in `apps/api/.p8-budget/` with no stop marker. No failures, repairs or paid routes. Preserve the markers. No next action is authorized. P9 has not started.
+
+The live run resumed on clean `phase-7-context` at `5ed48b0`. The harness is `0471fa1` with allowlisted refusal reporting in `e2d86e5`. This documentation commit records results and updates the handoff, registry, compatibility and open items. No production code changes, merges, pushes or history rewrites.
+
+## Live verification checks
+
+- `MORPH_P8_BENCHMARK=consent-live pnpm exec playwright test tests/e2e/phase8-live.spec.ts` passed one test in 17.5 seconds. The run used the existing development build and a fresh Electron profile. Temporary backend authorization and model flags were set for this owner-approved test only. The compiled loader confirmed both flags were unset afterward.
+- `pnpm run typecheck`, `pnpm run typecheck:e2e`, `pnpm run lint`, `git diff --check` and `git diff --staged --check` passed. `pnpm exec vitest run` passed all 311 tests in 26 files with loopback permission after the sandbox denied four local listeners with EPERM.
+- The original preflight estimates below describe earlier captures. The live Hacker News evidence estimate changed by one byte.
 
 ## Credential and public-page checks
 
@@ -23,11 +31,7 @@ The backend file was renamed locally from `apps/api/.env` to `apps/api/.env.loca
 - `5a41001`, `cd51b82`, `fc51a97` record approval, wire the explicitly approved openai 7.77.0 SDK and define the Zod contracts in `packages/contracts/src/analysis.ts`. No provider SDK is used in the renderer.
 - `eb3ae9c`, `9b33958` implement `packages/ai-orchestrator`. See [operation and budget rules](../architecture/SYSTEM.md#semantic-analysis-implementation-p8-ad-44-2026-12-19) and [semantic plan v1](../contracts/BOUNDARIES.md#p8-analysis-contracts-ad-44).
 - `fd3fda4`, `10ebf55`, `4327fff` connect the authenticated development API, main-owned pins, eligibility, resolution, cancellation, preload and inspector. `89868ff` tests browsing while the compiled main client waits for a simulated stream. `d87abdc` excludes the backend schema from static assets. `a631abc` and `be150f4` cover field grounding, integrated repair, cache reuse and SDK cancellation.
-- The provider receives ordinary Chat Completions with strict JSON instructions. Flash is the analysis default. Hydrogen is the only optional comparison and remains the P9 candidate. No model fallback, implicit SDK retry, search tool, code execution or UI generation. The provider may route internally. See [capability status](../decisions/COMPATIBILITY.md#3-openui-gateway-model-candidates-account-availability-unverified).
-
-## Pending benchmark conditions
-
-Before dispatch, confirm the exact free model for this account and review each public source, objective and training disclosure under AD-18. Only with those conditions satisfied, use the backend authorization and verified-model flags in `apps/api/.env.example` for the duration of the run. `MORPH_P8_BENCHMARK=consent-live pnpm exec playwright test tests/e2e/phase8-live.spec.ts` submits consent for each of the three named public cases through the existing desktop bridge. The harness rechecks the selected evidence, verifies plan bindings and reports redacted metrics. Keyword counts alone cannot establish relevance. Every repair and failed dispatch consumes a slot. Stop on quota, promotion or billing refusal. Preserve all ignored budget markers across restarts.
+- The provider receives ordinary Chat Completions with strict JSON instructions. Flash is the analysis default. Hydrogen is the only optional comparison and remains the P9 candidate. No model fallback, implicit SDK retry, search tool, code execution or UI generation. The provider may route internally. See [capability status](../decisions/COMPATIBILITY.md#3-openui-gateway-model-candidates).
 
 ## Deterministic measurements
 
@@ -63,4 +67,4 @@ macOS arm64, Node 24.24.0, pnpm 12.29.0, Electron 45.8.1. Tests used isolated pr
 
 ## Remaining limitations
 
-P5–P7 eligibility and coverage limits still apply, including hidden sign-in indicators and inaccessible frames or closed roots. Text screening is heuristic and may refuse public examples. The operator must review the objective and sources. Reference checks establish availability and provenance. The quality of model grouping, interpretation and evidence relevance remains unmeasured. The cache is process-local and markers apply to this checkout. Gateway-side data handling is outside local retention controls. The public preflight covered only the three listed cases. No signed distribution or production AI surface is claimed.
+P5–P7 eligibility and coverage limits still apply, including hidden sign-in indicators and inaccessible frames or closed roots. Text screening is heuristic and may refuse public examples. The operator must review the objective and sources. Reference checks establish availability and provenance. Semantic usefulness and interpretation were not independently graded. Account access may change. The cache is process-local and markers apply to this checkout. Gateway-side data handling is outside local retention controls. The live benchmark covered only the three listed cases. No signed distribution or production AI surface is claimed.

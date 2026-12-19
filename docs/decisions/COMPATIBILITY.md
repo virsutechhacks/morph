@@ -101,7 +101,7 @@ Exact pins are in the package manifests and `pnpm-lock.yaml`. `savePrefix: ""` k
 | Shared / API                                                            | zod 4.6.7, fastify 5.12.10                                                                                                                                                                                                                                                                           |
 | Testing                                                                 | vitest 5.1.2, vite 8.4.4 (test-runner only, AD-03), @playwright/test 1.66.0                                                                                                                                                                                                                          |
 | Persistence (P7, AD-43, 2026-12-19)                                     | better-sqlite3 13.2.0. Native worker FTS5 insert and MATCH verified in development and unsigned packaged Electron on macOS arm64.                                                                                                                                                                    |
-| Gateway transport (P8, AD-44)                                           | openai 7.77.0 installed with explicit owner approval. SDK request, failure and abort paths tested against simulated transport. Live capability verification pending.                                                                                                                                 |
+| Gateway transport (P8, AD-44)                                           | openai 7.77.0 installed with explicit owner approval. SDK request, failure and abort paths tested against simulated transport. Live Flash verification passed on three public packs.                                                                                                                 |
 | Verified, not yet added to the workspace (added by their feature tasks) | @openuidev/react-lang 1.3.1, @openuidev/lang-core 1.3.1, @openuidev/cli 0.6.6 (run with `--no-telemetry`)                                                                                                                                                                                            |
 
 Known issues:
@@ -110,7 +110,7 @@ Known issues:
 - **Next writes agent guidance.** `next dev` writes `apps/browser-ui/AGENTS.md`. Agent upgrade reminders are disabled (`experimental.agentUpgrade: false`).
 - **Dev-only audit advisories.** The electron-builder tooling has dev-only advisories (section 2b).
 
-## 3. OpenUI Gateway model candidates (account availability unverified)
+## 3. OpenUI Gateway model candidates
 
 Facts (D, openui.com pricing/models pages, 2026-12-18):
 
@@ -120,7 +120,7 @@ Facts (D, openui.com pricing/models pages, 2026-12-18):
 - Gateway correction applies only to OpenUI Lang.
 - Hackathon credits aren't mentioned in the docs, so the account balance is unknown.
 
-Approved initial candidates (AD-14/15), **unverified** until account availability and capability testing:
+Approved initial candidates (AD-14/15). P8 verified Flash access for semantic analysis on 2026-12-19. Hydrogen remains untested.
 
 | Service                                                                                                                                     | Model                           | Env variable (AD-12)     |
 | ------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- | ------------------------ |
@@ -138,7 +138,7 @@ Constraints:
 
 ### Benchmark plan (AD-17, updated by AD-44 on 2026-12-19)
 
-The [catalog](https://www.openui.com/cloud/gateway/models) listed both AD-14 free candidates. [Chat Completions](https://www.openui.com/docs/gateway/api/chat-completions) documents ordinary text traffic. The [models guide](https://www.openui.com/docs/gateway/models) says parameter support varies. Neither account access nor structured-output support for these free routes has been confirmed. P8 uses strict JSON instructions and local validation. No live calls have been made.
+The [catalog](https://www.openui.com/cloud/gateway/models) listed both AD-14 free candidates. [Chat Completions](https://www.openui.com/docs/gateway/api/chat-completions) documents ordinary text traffic. The [models guide](https://www.openui.com/docs/gateway/models) says parameter support varies. The owner authorized the first semantic request to verify promotional account access. The [P8 live benchmark](../engineering/P8_GATEWAY.md) used three Flash calls. All passed with strict JSON instructions and local validation. Native structured-output support remains unverified.
 
 - **Budget:** **12 calls total, including retries and repairs.** Stop immediately on quota exhaustion or `promotion_blocked`.
 - **Allocation under AD-44** allows up to six P8 inference attempts, including failures and single validation repairs, reserving at least six for P9. No automatic transport retries. Require explicit authorization, free account access, an approved backend key, public eligibility and consent. Stop on any quota, promotion or billing block.
