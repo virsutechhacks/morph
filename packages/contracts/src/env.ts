@@ -7,13 +7,17 @@ export const analysisModelSchema = z.enum([
 export type AnalysisModel = z.infer<typeof analysisModelSchema>;
 
 /** Backend-only environment. A model name alone never authorizes dispatch. */
-export const apiEnvironmentSchema = z.strictObject({
-  THESYS_API_KEY: z.string().trim().min(1).optional(),
-  MORPH_ANALYSIS_MODEL: analysisModelSchema,
-  MORPH_GENERATION_MODEL: z.literal("google/gemini-4-hydrogen-free"),
-  MORPH_P8_AUTHORIZED: z.literal("yes").optional(),
-  MORPH_P8_VERIFIED_FREE_MODEL: analysisModelSchema.optional(),
-});
+function backendSchema() {
+  return z.strictObject({
+    THESYS_API_KEY: z.string().trim().min(1).optional(),
+    MORPH_ANALYSIS_MODEL: analysisModelSchema,
+    MORPH_GENERATION_MODEL: z.literal("google/gemini-4-hydrogen-free"),
+    MORPH_P8_AUTHORIZED: z.literal("yes").optional(),
+    MORPH_P8_VERIFIED_FREE_MODEL: analysisModelSchema.optional(),
+  });
+}
+// Keep the backend-only schema (including credential field names) out of the static export.
+export const apiEnvironmentSchema = /* @__PURE__ */ backendSchema();
 export type ApiEnvironment = z.infer<typeof apiEnvironmentSchema>;
 
 export const secretEnvironmentKeys = ["THESYS_API_KEY"] as const;
