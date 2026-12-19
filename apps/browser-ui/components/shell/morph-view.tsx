@@ -2,6 +2,7 @@
 import { resolveItem } from "@morph/action-engine";
 import {
   type ContextPack,
+  type MediaResult,
   type MorphCommand,
   type MorphEvent,
   morphEventSchema,
@@ -9,7 +10,7 @@ import {
 } from "@morph/contracts";
 import { Generated } from "@morph/openui-runtime";
 import { ArrowUpRight, BookOpen, RefreshCw, X } from "lucide-react";
-import { Component, type ReactNode, useEffect, useRef, useState } from "react";
+import { Component, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { getBridge } from "../../lib/bridge";
 import { autoMorphCommand, useShell } from "../../lib/store";
 import { Favicon } from "./favicon";
@@ -31,6 +32,18 @@ async function command(request: MorphCommand) {
     useShell.getState().showMessage("The desktop connection was interrupted.");
   }
   return false;
+}
+/** Resolves one registered image of a generation through main. Never a URL. */
+async function requestMedia(
+  request: Parameters<NonNullable<ReturnType<typeof getBridge>>["generation"]["media"]>[0],
+): Promise<MediaResult> {
+  try {
+    const result = await getBridge()?.generation.media(request);
+    if (result?.ok) return result.value;
+  } catch {
+    // Reported below as an unavailable image with its source still reachable.
+  }
+  return { status: "unavailable", asset: request.asset, reason: "network" };
 }
 /** Source titles and hosts come from the pinned pack, never from generated text. */
 export function surfaceSources(pack: ContextPack) {
@@ -130,6 +143,23 @@ function MorphView({ tab, visible }: { tab: TabSnapshot; visible: boolean }) {
         setEvent(latest.current);
       }),
     [id, pageInstanceId, navigationEpoch],
+  );
+  const generationId = event?.generationId;
+  const tabId = tab.id;
+  const page = tab.pageInstanceId;
+  const epoch = tab.navigationEpoch;
+  const media = useCallback(
+    (asset: string) =>
+      generationId
+        ? requestMedia({
+            tabId,
+            pageInstanceId: page,
+            navigationEpoch: epoch,
+            generationId,
+            asset,
+          })
+        : Promise.resolve<MediaResult>({ status: "unavailable", asset, reason: "stale" }),
+    [tabId, page, epoch, generationId],
   );
   if (!visible && !event) return null;
   const busy =
@@ -369,6 +399,9 @@ function MorphView({ tab, visible }: { tab: TabSnapshot; visible: boolean }) {
                           )
                         }
                         load={load}
+                        media={media}
+                        {...(event.intent ? { intent: event.intent } : {})}
+                        {...(pack.requirements ? { requirements: pack.requirements } : {})}
                       />
                     </RenderBoundary>
                   )}
