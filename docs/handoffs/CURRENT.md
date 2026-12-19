@@ -1,24 +1,26 @@
 # Phase 12 handoff, 2026-12-20
 
-**P12-01 to P12-06 are implemented and verified under AD-47. P12-07 is partial: Wikipedia and Hacker News passed live, but the Electron and Tauri workspace could not finish within the budget.** The work awaits architect review. [Report and commands](../engineering/P12_ACCEPTANCE.md) · [Decision](../decisions/LOCK.md) · [Open items](../decisions/OPEN_ITEMS.md) · [Registry](../tasks/REGISTRY.md)
+**Phase 12 is complete and awaits final review.** The core implementation is approved. P12-07 is verified: Wikipedia and Hacker News passed under AD-47, and the Electron and Tauri workspace passed under AD-48. The recurring first-attempt planning rejection is diagnosed and fixed. [Report and commands](../engineering/P12_ACCEPTANCE.md) · [Decision](../decisions/LOCK.md) · [Open items](../decisions/OPEN_ITEMS.md) · [Registry](../tasks/REGISTRY.md)
 
-## What changed
+## Live workspace result (AD-48)
 
-- **Credentials.** Settings › API connection saves, replaces and removes the user's Gateway key with safeStorage. It fails safe when secure storage is unavailable. Main hands the key to the managed API, which swaps it in without restarting. The renderer sees only status.
-- **Auto Morph.** It is opt-in and off by default. It needs an informed acknowledgement and per-origin consent with an objective. It runs once per document and only for the active tab, with a 1.5 s settle, three runs per session and one per origin per minute. Original cancels it, and an unchanged page reuses the existing result with no request.
-- **Workspaces.** When a source is lost, the workspace waits for the user to continue with fewer sources or stop.
-- **Comparison.** Alignment lives in `comparison.ts`, pinned by regression tests.
-- **Collections.** Each collection states how many records were captured, shown and sent.
-- **Loading.** The real stages and elapsed time are shown, with Stop and Try again.
-- **Prompt.** The single-source prompt library is 9.5 % smaller.
+- **Fresh run.** No validated plan could be reused, because plans and snapshots are session-only. Fresh analysis and generation ran against the probe-confirmed pack.
+- **Planning.** Flash's first plan was rejected and retained, and the single repair was verified.
+- **Generation.** Hydrogen generated the workspace first time. Completion came 28.299 s after the first capture event.
+- **Components.** A ComparisonTable with search and a filter, then Tabs with one SourceSection per source, each with search, sort and selection.
+- **Evidence.** All 13 records sent were cited: 6 from Electron and 7 from Tauri. Evidence grouped by source, View source opened the approved address, and local interactions added no claims.
+- **Comparison.** It made no false absence claims, but it aligned no rows. Each source's points sit side by side, because their headings differ. The plan's compare pairs are not used for alignment. That is open for decision.
+- **Packaged path.** It was not used. A real key must be entered by the user, and packaged builds spend an in-memory allowance rather than the restart-safe ledger.
 
-## Live result
+[Light](../design/screenshots/p12-live/workspace-light.png) · [Dark](../design/screenshots/p12-live/workspace-dark.png) · [Evidence light](../design/screenshots/p12-live/workspace-evidence-light.png) · [Evidence dark](../design/screenshots/p12-live/workspace-evidence-dark.png)
 
-- **Wikipedia, Photosynthesis.** A cited, grounded reading interface. First component at 19.193 s, after one analysis repair.
-- **Hacker News.** All 30 stories rendered locally from one collection, 3 of them sent to the model. Search, sort and filter worked, and so did result reuse. First component at 13.198 s.
-- **Electron and Tauri workspace.** Flash's first plan failed grounding and the repair passed. The ledger then refused generation before dispatch. The corrected comparison table is verified offline only.
+## Planning diagnosis
 
-Screenshots are in `docs/design/screenshots/p12-live/`.
+- **Cause.** The retained rejection had one violation: `interactions.0` held `"compare"`, a relationship intent, where only local controls are allowed. The rest of the plan was grounded.
+- **Fix.** The policy now defines interactions, and the parser drops relationship intents misplaced there. Other unknown values still fail.
+- **Replay.** The exact retained response validates offline with `pnpm --filter @morph/api run replay:planning`.
+- **Not yet checked.** The fix is not verified live, and earlier rejections were not retained.
+- **Retention.** Retained diagnostics stay in the Git-ignored, mode-600 `apps/api/.planning-diagnostics/` and are never committed.
 
 ## Ledger and execution boundary
 
@@ -27,26 +29,24 @@ Preserve the ignored empty markers:
 - `apps/api/.p8-budget/` (1–3);
 - `.p9-budget/` (1–11);
 - `.p10-budget/` (1–3);
-- `.p12-budget/` (1–7).
+- `.p12-budget/` (1–7);
+- `.p12v-budget/` (1–3).
 
-Combined use is **24/25**, and the protected reserve is unused. `MORPH_P12_AUTHORIZED` was present only during the live runs and has been removed. There were no implicit retries, no BYOK, no paid model and no credential exposure. Auto Morph was never enabled in benchmarks. No additional dispatch is authorized.
+Combined use is **27/28**, and the protected reserve is unused. `MORPH_P12V_AUTHORIZED` was present only during the verification run and has been removed. There were no implicit retries, no BYOK, no paid model and no credential exposure. No additional dispatch is authorized.
 
 ## Repository and checks
 
-All work is local on `phase-7-context`, from `dde7585` (AD-47 record) through this documentation commit. Every commit is a small Conventional Commit with no attribution trailer. There was no push, merge, amend, remote change or dependency change.
+All work is local on `phase-7-context`, from `dde7585` through this documentation commit. Every commit is a small Conventional Commit with no attribution trailer. There was no push, merge, amend, remote change or dependency change.
 
 After the last code change, the following passed:
 
 - the build and the unsigned macOS arm64 package;
 - typecheck and lint;
-- 442 unit and integration tests in 39 files;
-- 68 Electron checks, including the packaged credential test, with 19 opt-in tests skipped;
+- 450 unit and integration tests in 40 files;
+- 68 Electron checks with 19 opt-in tests skipped;
 - `pnpm audit --prod`, with no known vulnerabilities;
-- three zero-Gateway probes.
+- the zero-Gateway workspace probe.
 
-## Open for review
+## Next
 
-- Whether to authorize a live workspace run to verify the corrected comparison. It needs at least two attempts, or three if a repair is needed.
-- Flash's first plan failed semantic grounding in 2 of 3 runs. Diagnosing it would require retaining rejected output, which needs a decision.
-
-**Next authorized action is none.** Stop at the Phase 12 boundary.
+The Phase 13 and 14 requirements are recorded in LOCK.md and are not authorized. **Next authorized action is none.** Do not begin Phase 13.

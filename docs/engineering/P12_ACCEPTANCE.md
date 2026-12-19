@@ -1,6 +1,13 @@
 # Phase 12 verification, 2026-12-20
 
-**P12-01 to P12-06 are implemented and verified offline. P12-07 passed for scenarios A (Wikipedia) and B (Hacker News). Scenario C (the Electron and Tauri workspace) did not complete because the attempt budget ran out.** In C the first analysis failed grounding and the repair succeeded. The P12 ledger then refused the generation before dispatch. All seven P12 attempts are used. Combined use is 24 of 25, so the protected reserve is intact. Live Gateway work has stopped, and the work awaits architect review.
+**P12-01 to P12-07 are verified. All three live scenarios passed.** Scenario C, the Electron and Tauri workspace, completed in the AD-48 verification run.
+
+- Both sources' evidence was cited.
+- Source navigation worked.
+- The corrected comparison made no false absence claims.
+- It did not align equivalent attributes into rows; see C below.
+
+Every run had stored rejected outputs, which made it possible to diagnose the recurring first-attempt planning rejection. The cause is vocabulary confusion: Flash put the relationship intent `compare` under `interactions`. It is fixed, and the exact retained response now validates offline. Combined use is **27 of 28**, so the protected reserve is intact. Live Gateway work has stopped.
 
 ## Scope
 
@@ -96,8 +103,11 @@ Then `MORPH_P12_AUTHORIZED=yes` was added to the development env file for the li
 | 6         | Workspace | Flash analysis      | 201 · stop · semantic fail            |       3.544 s |  3.544 s | 2,022 / 496 / 2,518         |
 | 7         | Workspace | Flash repair        | 201 · stop · verified                 |       1.312 s |  1.312 s | 2,045 / 115 / 2,160         |
 | —         | Workspace | Hydrogen generation | refused by the ledger before dispatch |             — |        — | —                           |
+| V1        | Workspace | Flash analysis      | 201 · stop · schema fail (retained)   |       2.429 s |  2.429 s | 2,022 / 193 / 2,215         |
+| V2        | Workspace | Flash repair        | 201 · stop · verified                 |       1.495 s |  1.495 s | 2,045 / 129 / 2,174         |
+| V3        | Workspace | Hydrogen generation | 200 · stop · valid                    |      23.130 s | 24.177 s | 4,399 / 4,528 / 8,927       |
 
-The models were `google/gemini-3.6-flash-free` and `google/gemini-4-hydrogen-free`. Requested and returned identifiers matched. Provider usage totalled 23,124 tokens. There was no authentication, billing, promotion or quota refusal.
+The models were `google/gemini-3.6-flash-free` and `google/gemini-4-hydrogen-free`. Requested and returned identifiers matched. Provider usage totalled 23,124 tokens for claims 1–7 and 13,316 for the verification claims V1–V3, which come from the AD-48 ledger `.p12v-budget`. There was no authentication, billing, promotion or quota refusal.
 
 ### A. Wikipedia, Photosynthesis
 
@@ -124,10 +134,42 @@ The models were `google/gemini-3.6-flash-free` and `google/gemini-4-hydrogen-fre
 
 ### C. Electron and Tauri workspace
 
-- **Probe.** Both sources were eligible. Their 6 and 7 records were captured, and both sources reported "captured" in the run.
-- **Analysis.** It failed local grounding (category `semantic`), and the single repair was verified.
-- **Generation.** The P12 ledger had no eighth claim, so the workspace failed safely with "The benchmark is stopped or exhausted." and Try again. No Gateway request was made.
-- **Not verified live.** The corrected comparison table therefore has no live verification. Its evidence is the regression tests and the fixture captures. The protected reserve was not used, because §9 requires it to stay unused.
+**The AD-47 attempt.** Both sources were captured, and the analysis passed after one repair. The ledger then refused generation before dispatch, so no request was made.
+
+**The AD-48 verification.** No validated plan could be reused. The plan cache is in memory and the snapshots are session-only, so neither survives into a new session. Analysis and generation ran afresh against the same probe-confirmed pack: 6 + 7 records, 23,431 tokens.
+
+- **Analysis.** The first plan was rejected and retained (see Planning diagnosis), and the single repair was verified.
+- **Generation.** Hydrogen produced a valid program on its first attempt. Completion came **28.299 s** after the first capture event, and the backend took 28.164 s.
+- **Components.** Stack, Section, Search, RecordFilter, ComparisonTable and Tabs, with two SourceSections that each held Search, RecordSort and Selection.
+- **Evidence.** All 13 records sent were cited: 6 from S1 (Electron) and 7 from S2 (Tauri).
+- **Comparison table.** It has no aligned rows. It shows one "Points" row with 4 cited points per source and no "Not in captured evidence" cells. Every cell carries its citation.
+  - The cited records are labelled by their own section headings, such as "The multi-process model" and "The Core Process". These never match, so the table correctly lists each source's points side by side and never claims absence.
+  - Equivalent concepts are not aligned into rows. The plan did pair e1↔e7, e3↔e12 and e5↔e8 for comparison, but the renderer aligns only on equal labels, so those pairs are not used.
+- **Evidence panel and navigation.** The evidence panel grouped records into both sources. View source opened the approved source address in a new tab, and the workspace stayed in the sidebar.
+- **No added claims.** Local interactions and theme changes added no claim.
+- **Packaged inference path.** It was not practical in this run, for two reasons:
+  - Entering a real key into the packaged app requires the key value, which only the user may handle.
+  - Packaged builds spend an in-memory session allowance, not the restart-safe ledger, so the three-attempt cap could not have been enforced.
+  - The packaged storage, restart and hand-off path remains verified with a test key only.
+
+### Planning diagnosis (AD-48)
+
+Only an authorized development benchmark keeps a rejected planning response. It is written to the Git-ignored `apps/api/.planning-diagnostics/rejections.jsonl`, in a directory with mode 700 and a file with mode 600, capped at 16 records. A record holds:
+
+- the model's response;
+- identifier-only context (the alias-to-source map and collection ids);
+- precise reasons: the JSON error, or the schema path, code and offending value; unknown aliases; ungrouped relationship endpoints; role spans.
+
+It never holds the key, the objective, the request or page evidence, and the file is not committed. `pnpm --filter @morph/api run replay:planning` revalidates retained responses offline.
+
+The retained V1 rejection (586 characters, `analysis.invalid_output`) had exactly one violation, at `interactions.0`: `invalid_value`, value `"compare"`, where the expected values are `filter`, `sort`, `select` or `inspect-source`.
+
+- Every group cited supplied ids, every relationship endpoint was grouped, and every role spanned the right sources.
+- The model had put a relationship intent, `compare`, among the local controls. The two neighbouring enums share vocabulary, and the policy never said what `interactions` means.
+- **Fix (`52f6b22`).** The policy now defines `interactions` as local controls only and routes comparison, grouping and ordering to presentation and relationships. The parser drops relationship intents found under `interactions`, which grant nothing there. Any other unknown value still fails.
+- **Replay.** The exact retained response now passes schema validation and grounding.
+- **Earlier rejections.** Their outputs were not retained, so it is not known whether they had the same cause.
+- **Live check.** The fix has not been tested live. Doing so needs one more authorized run.
 
 ### Actual application captures
 
@@ -135,7 +177,7 @@ All of these are from the latest app, at 1280 × 800.
 
 - **A. Wikipedia:** original [light](../design/screenshots/p12-live/wikipedia-original-light.png) and [dark](../design/screenshots/p12-live/wikipedia-original-dark.png) · Morph [light](../design/screenshots/p12-live/wikipedia-morph-light.png) and [dark](../design/screenshots/p12-live/wikipedia-morph-dark.png) · source inspection [light](../design/screenshots/p12-live/wikipedia-source-light.png) and [dark](../design/screenshots/p12-live/wikipedia-source-dark.png)
 - **B. Hacker News:** original [light](../design/screenshots/p12-live/news-original-light.png) and [dark](../design/screenshots/p12-live/news-original-dark.png) · collection [light](../design/screenshots/p12-live/news-morph-light.png) and [dark](../design/screenshots/p12-live/news-morph-dark.png) · source inspection [light](../design/screenshots/p12-live/news-source-light.png) and [dark](../design/screenshots/p12-live/news-source-dark.png)
-- **C. Workspace:** [refused generation](../design/screenshots/p12-live/workspace-failure.png). There is no live workspace capture. The offline fixture with the corrected comparison and collection count is in [light](../design/screenshots/p10-fixture-workspace-light.png), [dark](../design/screenshots/p10-fixture-workspace-dark.png) and [narrow](../design/screenshots/p10-fixture-workspace-narrow.png). These are fixture renders, not live evidence.
+- **C. Workspace (AD-48):** [light](../design/screenshots/p12-live/workspace-light.png) and [dark](../design/screenshots/p12-live/workspace-dark.png) · evidence by source [light](../design/screenshots/p12-live/workspace-evidence-light.png) and [dark](../design/screenshots/p12-live/workspace-evidence-dark.png). The earlier [refused generation](../design/screenshots/p12-live/workspace-failure.png) is kept as the AD-47 record.
 
 ## Security
 
@@ -143,7 +185,7 @@ All of these are from the latest app, at 1280 × 800.
   - The bridge surface is pinned in the desktop E2E.
   - Unit tests reject storing plaintext and refuse to save when secure storage is unavailable.
   - The E2E keychain uses `--use-mock-keychain`, so tests never touch the real keychain.
-- **Dispatch.** Development dispatch is paused unless `MORPH_P12_AUTHORIZED=yes`. The P9 and P10 flags no longer enable dispatch. The P12 ledger requires P8 claims of exactly 1–3, P9 claims of exactly 1–11 and P10 claims of exactly 1–3. It holds 7 claims at most, each flushed before dispatch, plus a stop marker that survives restarts. Packaged builds use an in-memory allowance of six requests per API session.
+- **Dispatch.** Development dispatch is now paused unless `MORPH_P12V_AUTHORIZED=yes` (AD-48). That flag uses the three-attempt `.p12v-budget`, which requires P12 claims of exactly 1–7. The P9, P10 and P12 flags no longer enable dispatch. During AD-47 the flag was `MORPH_P12_AUTHORIZED`. The P12 ledger requires P8 claims of exactly 1–3, P9 claims of exactly 1–11 and P10 claims of exactly 1–3. It holds 7 claims at most, each flushed before dispatch, plus a stop marker that survives restarts. Packaged builds use an in-memory allowance of six requests per API session.
 - **Consent.** Every manual request needs consent, which the shell clears after each start. Auto Morph consent is per origin and per objective, follows an informed opt-in and is never inferred.
 - **Eligibility.** Private, signed-in, sensitive and non-HTTPS pages stay refused. Unselected tabs are never read.
 
@@ -153,20 +195,21 @@ After the final code change, the following passed:
 
 - `pnpm run package:dir`, which produced the unsigned macOS arm64 package;
 - `pnpm run typecheck` and `pnpm run lint`;
-- `pnpm test`: 442 unit and integration tests in 39 files;
+- `pnpm test`: 450 unit and integration tests in 40 files;
 - `pnpm run test:e2e`: 68 Electron checks, with 19 opt-in live or public tests skipped.
   - This includes both packaged tests, among them the credential test across a restart.
   - It also includes the offline Phase 12 checks for key entry, Auto Morph opt-in and local collections.
 - `pnpm audit --prod`, which found no known vulnerabilities.
 - Probes: `MORPH_P12_BENCHMARK=probe MORPH_P12_TARGET=<wikipedia|news|workspace> pnpm exec playwright test tests/e2e/phase12-live.spec.ts` passed three times, with no Gateway call.
 - Live: `MORPH_P12_BENCHMARK=live` ran once for each target, using claims 1–7 as tabulated above.
+- AD-48 ran a zero-Gateway workspace probe, then one live workspace run that used V1–V3. `MORPH_P12V_AUTHORIZED` was present only during that run.
 
 ## Limitations
 
-- Scenario C did not complete live. The corrected comparison is verified offline only.
-- Flash failed semantic grounding on its first plan in 2 of 3 P12 runs, as it did in P10. Each repair costs a claim. Rejected outputs are deliberately not retained, so the cause is unknown. This is the main cost and reliability risk for the next live phase.
+- The live comparison does not align equivalent attributes that are labelled differently. Using the plan's compare relationships for row alignment would need a design decision.
+- The planning fix is verified offline against the retained response but not live. Earlier rejections had no retained output.
 - The Wikipedia interface has no learning-specific interactions.
-- HN navigation through View source was not clicked live in P12. It was verified live in P9 and offline since.
+- HN navigation through View source was not clicked live in P12. It was verified live in P9 and offline since. Workspace navigation was verified live in AD-48.
 - Packaged use of a real user key against the Gateway was not exercised live. The packaged test proves storage, restart and hand-off with a test key.
 - Auto Morph has no live run, by design. Its limits and cancellation are verified in unit and E2E tests.
 - Reuse applies only to the latest completed result for a document in this session.

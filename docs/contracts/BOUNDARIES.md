@@ -85,4 +85,13 @@ Development dispatch requires `MORPH_P10_AUTHORIZED=yes` and a provisioned `apps
   - The channels are `automorph:get`, `automorph:command` and the `automorph:changed` event. Enable and allow require user activation, and disable and remove do not.
   - `morph:progress` adds `automatic` and `reused`.
 - **Workspace confirmation.** Workspace state adds `confirming`. The command `{type:"continue", workspaceId, generationId}` requires user activation and is refused unless a confirmation is pending.
-- **Dispatch.** Development dispatch requires `MORPH_P12_AUTHORIZED=yes` and a provisioned `apps/api/.p12-budget/` that allows seven claims, shared by Morph and workspaces. It also requires the P8 ledger to hold exactly 1–3, the P9 ledger exactly 1–11 and the P10 ledger exactly 1–3. Packaged builds keep an in-memory allowance of six requests per API session.
+- **Dispatch (AD-47).** Development dispatch required `MORPH_P12_AUTHORIZED=yes` and a provisioned `apps/api/.p12-budget/` that allows seven claims, shared by Morph and workspaces. It also requires the P8 ledger to hold exactly 1–3, the P9 ledger exactly 1–11 and the P10 ledger exactly 1–3. Packaged builds keep an in-memory allowance of six requests per API session.
+
+## P12 verification and planning diagnostics (AD-48)
+
+- **Dispatch.** Development dispatch requires `MORPH_P12V_AUTHORIZED=yes` and a provisioned `apps/api/.p12v-budget/` that allows three claims. That ledger requires the P8, P9, P10 and P12 ledgers to hold exactly 1–3, 1–11, 1–3 and 1–7.
+- **Retention.** Only under that authorization, the API's `SemanticService` hook appends rejected planning responses to the Git-ignored `apps/api/.planning-diagnostics/rejections.jsonl`. The directory has mode 700 and the file mode 600, with at most 16 records.
+  - A record holds the response, identifier-only context (alias-to-source numbers and collection ids) and the rejection reasons.
+  - It never holds the key, objective, request or evidence text.
+  - Packaged builds never retain responses.
+- **Interactions.** The plan's `interactions` vocabulary is local controls only. The parser drops relationship intents (`compare`, `group`, `order`, `inspect-together`) found there.

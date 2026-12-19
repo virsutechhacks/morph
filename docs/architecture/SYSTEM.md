@@ -201,6 +201,7 @@ Pins are rechecked on every frame. A navigated, closed or changed source makes t
   - A completed result for the same document and objective is reused, with no request.
 - **Fewer workspace sources.** When a selected source is unavailable, the workspace waits in `confirming` until the user continues with the remaining sources or stops.
 - **Loading.** The shell shows the real stage reported by main and the elapsed time. Stop, Try again and reuse need no extra dispatch.
+- **Planning diagnostics (AD-48).** Authorized development benchmarks retain rejected planning responses in a restricted ignored file for offline replay. The first diagnosed cause was a relationship intent listed under interactions.
 - **Live record.** See the [verification record](../engineering/P12_ACCEPTANCE.md).
 
 The broader planned SQLite model includes tabs, page_snapshots, content_blocks, source_references, datasets, workspaces, workspace_sources, generations, generation_state, preferences, content_search (FTS5), plus schema migration history. The P7 subset and its concrete schema are documented above. Browser cookies/history owned by Chromium; no separate credential store or replicated auth tokens. Local persistence uses a serialized repository/worker boundary for thread safety; migration tests and user clear/delete path. Tab closure cancels live work; saved workspaces can retain explicit snapshots. Privacy and retention settings visible to user. No raw sensitive telemetry.
