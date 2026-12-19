@@ -7,7 +7,13 @@ import { afterEach, expect, test } from "vitest";
 import * as persistence from "./index.js";
 
 const sessionId = crypto.randomUUID();
-function fixture(text = "orchid blooms", rev = 1, session = sessionId, tabId = "tab_abcdef") {
+function fixture(
+  text = "orchid blooms",
+  rev = 1,
+  session = sessionId,
+  tabId = "tab_abcdef",
+  extra: unknown[] = [],
+) {
   const source = {
     tabId,
     pageInstanceId: 1,
@@ -55,6 +61,7 @@ function fixture(text = "orchid blooms", rev = 1, session = sessionId, tabId = "
         blocks: [
           { kind: "heading", region: "main", anchor: null, level: 1, text: "Flowers", links: [] },
           { kind: "paragraph", region: "main", anchor: null, text, links: [] },
+          ...(extra as never[]),
         ],
         navigation: [],
         stats: {
@@ -293,4 +300,64 @@ test("only queued mutations are cancellable, dispatched retention reports its re
   const results = await Promise.allSettled([saved, queued]);
   expect(results.map((r) => r.status)).toEqual(["fulfilled", "rejected"]);
   expect(readdirSync(dirs[0])).toHaveLength(1);
+});
+
+test("collections and outlines read bounded members of one pinned snapshot in document order", async () => {
+  const db = client();
+  const field = (path: string, text: string) => ({
+    path,
+    role: "text" as const,
+    label: null,
+    labelSource: null,
+    text,
+    href: null,
+    datetime: null,
+  });
+  const a = fixture("orchid blooms", 1, sessionId, "tab_abcdef", [
+    { kind: "paragraph", region: "navigation", anchor: null, text: "Menu text", links: [] },
+    {
+      kind: "records",
+      region: "main",
+      anchor: null,
+      period: 1,
+      signature: "li.item",
+      truncated: 0,
+      records: Array.from({ length: 120 }, (_, i) => ({
+        key: `item-${i}`,
+        fields: [field("0:span.name", `Plant ${i}`), field("0:span.size", `${i} cm`)],
+      })),
+    },
+  ]);
+  await db.request(a);
+  const host = a.graph.blocks.find((b) => b.kind === "dataset")?.id;
+  if (!host) throw new Error("Missing dataset");
+  const members = await db.request({ op: "collection", key: a.key, host });
+  expect(members.records).toHaveLength(100);
+  expect(members.limited).toBe(true);
+  expect(members.records.map((r) => r.fields[0]?.text).slice(0, 3)).toEqual([
+    "Plant 0",
+    "Plant 1",
+    "Plant 2",
+  ]);
+  expect(members.records.every((r) => r.reference.blockId === host)).toBe(true);
+  expect(members.records.every((r) => r.reference.snapshotId === a.key.snapshotId)).toBe(true);
+  for (const record of members.records.slice(0, 2))
+    expect((await db.request({ op: "resolve", reference: record.reference })).status).toBe(
+      "resolved",
+    );
+  const outline = await db.request({ op: "outline", key: a.key, limit: 24 });
+  expect(outline.hits.map((h) => h.text)).toEqual(["Flowers", "orchid blooms"]);
+  expect(outline.hits.every((h) => h.lexical === 0 && h.region === "main")).toBe(true);
+  expect(
+    (
+      await db.request({
+        op: "collection",
+        key: a.key,
+        host: outline.hits[0]?.reference.evidenceId ?? host,
+      })
+    ).records,
+  ).toEqual([]);
+  await expect(
+    db.request({ op: "collection", key: { ...a.key, snapshotId: crypto.randomUUID() }, host }),
+  ).rejects.toThrow();
 });

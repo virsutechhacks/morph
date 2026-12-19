@@ -198,6 +198,10 @@ function execute(request: DatabaseRequest): DatabaseReply {
       }
       case "search":
         return { op: "search", value: store.search(info, request.objective) };
+      case "collection":
+        return { op: "collection", value: store.collection(info, request.host) };
+      case "outline":
+        return { op: "outline", value: store.outline(info, request.limit) };
       case "resolve": {
         const evidence = store.resolve(request.reference);
         if (!evidence) return { op: "resolve", value: { status: "unavailable" } };

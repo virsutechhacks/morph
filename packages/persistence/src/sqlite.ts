@@ -1,7 +1,9 @@
 import { createRequire } from "node:module";
 import {
+  type CollectionRecords,
   type DurableReference,
   evidenceSchema,
+  maxCollectionRecords,
   type PageGraph,
   type SearchResult,
   type SnapshotInfo,
@@ -189,6 +191,34 @@ export class SnapshotDatabase {
     if (!row) return null;
     const evidence = evidenceSchema.parse(JSON.parse(String(row.data)));
     return JSON.stringify(evidence.reference) === JSON.stringify(ref) ? evidence : null;
+  }
+  /** Rows or records of one container, in document order. Removed units are never stored. */
+  collection(source: SnapshotInfo, host: string): CollectionRecords {
+    const rows = this.db
+      .prepare(
+        "SELECT data FROM evidence WHERE host=? AND unit IN ('record','table-row') ORDER BY position LIMIT ?",
+      )
+      .all(host, maxCollectionRecords + 1);
+    const records = rows
+      .slice(0, maxCollectionRecords)
+      .map((row) => evidenceSchema.parse(JSON.parse(String(row.data))));
+    return { source, host, records, limited: rows.length > maxCollectionRecords };
+  }
+  /** Leading main-region content units in document order, for a source without lexical matches. */
+  outline(source: SnapshotInfo, limit: number): SearchResult {
+    const rows = this.db
+      .prepare(
+        "SELECT data FROM evidence WHERE unit='block' AND kind IN ('heading','paragraph','quote','list','code') ORDER BY position LIMIT 256",
+      )
+      .all();
+    const hits: SearchResult["hits"] = [];
+    for (const row of rows) {
+      const evidence = evidenceSchema.parse(JSON.parse(String(row.data)));
+      if (evidence.region !== "main" || !evidence.text.trim()) continue;
+      hits.push({ ...evidence, lexical: 0, headingMatches: 0 });
+      if (hits.length === limit) break;
+    }
+    return { source, hits, limited: false };
   }
   search(source: SnapshotInfo, objective: string): SearchResult {
     const terms = [

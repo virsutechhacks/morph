@@ -83,6 +83,15 @@ export const searchResultSchema = z.strictObject({
   limited: z.boolean(),
 });
 export type SearchResult = z.infer<typeof searchResultSchema>;
+/** Members of one dataset or table in a pinned snapshot, in document order (P10, AD-46). */
+export const maxCollectionRecords = 100;
+export const collectionRecordsSchema = z.strictObject({
+  source: snapshotInfoSchema,
+  host: evidenceIdSchema,
+  records: z.array(evidenceSchema).max(maxCollectionRecords),
+  limited: z.boolean(),
+});
+export type CollectionRecords = z.infer<typeof collectionRecordsSchema>;
 const objective = z.string().trim().min(1).max(1000);
 export const contextRequestSchema = z
   .strictObject({
@@ -163,6 +172,13 @@ export const databaseRequestSchema = z.discriminatedUnion("op", [
   z.strictObject({ op: z.literal("retain"), key: snapshotKeySchema }),
   z.strictObject({ op: z.literal("resolve"), reference: durableReferenceSchema }),
   z.strictObject({ op: z.literal("search"), key: snapshotKeySchema, objective }),
+  // Read-only and bounded. Neither accepts a query, a path or anything outside one pinned snapshot.
+  z.strictObject({ op: z.literal("collection"), key: snapshotKeySchema, host: evidenceIdSchema }),
+  z.strictObject({
+    op: z.literal("outline"),
+    key: snapshotKeySchema,
+    limit: z.int().min(1).max(24),
+  }),
   z.strictObject({ op: z.literal("close") }),
 ]);
 export type DatabaseRequest = z.infer<typeof databaseRequestSchema>;
@@ -170,6 +186,8 @@ export const databaseReplySchema = z.discriminatedUnion("op", [
   z.strictObject({ op: z.literal("status"), value: databaseStatusSchema }),
   z.strictObject({ op: z.literal("write"), value: snapshotInfoSchema }),
   z.strictObject({ op: z.literal("search"), value: searchResultSchema }),
+  z.strictObject({ op: z.literal("outline"), value: searchResultSchema }),
+  z.strictObject({ op: z.literal("collection"), value: collectionRecordsSchema }),
   z.strictObject({
     op: z.literal("resolve"),
     value: z.discriminatedUnion("status", [
