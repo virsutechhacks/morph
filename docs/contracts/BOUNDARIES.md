@@ -68,4 +68,21 @@ The library is `morph-v2`. Collection aliases are `c1` to `c8`, and members are 
 
 Authenticated loopback `POST /v1/workspace` accepts a pack of at most four sources with summaries under a 27,500-byte limit. `/v1/workspace/approve` mirrors the Morph review handshake. `/v1/morph` accepts summaries under 14,500 bytes. Health adds `workspacePaused`.
 
-Development dispatch requires `MORPH_P10_AUTHORIZED=yes` and a provisioned `apps/api/.p10-budget/` that allows three claims. It also requires the P8 ledger to hold exactly 1–3 and the P9 ledger exactly 1–11.
+Development dispatch requires `MORPH_P10_AUTHORIZED=yes` and a provisioned `apps/api/.p10-budget/` that allows three claims. It also requires the P8 ledger to hold exactly 1–3 and the P9 ledger exactly 1–11. Since AD-47 this flag no longer enables dispatch.
+
+## P12 credentials, Auto Morph and workspace confirmation (AD-47)
+
+- **Credentials.** `credentials.ts` defines the key input: trimmed, 16 to 512 printable ASCII characters. It also defines the status `{secureStorage, stored, packaged}`.
+  - The channels `credential:status`, `credential:set` and `credential:remove` return status only. Set and remove require user activation in preload.
+  - Main encrypts the key with `safeStorage` and sends it to the API as `{type:"credential", gatewayKey?}` over the parent port. The API replies `{type:"credential-applied"}`.
+  - Health adds `credentialSource`: `secure-storage`, `development` or `none`. A development env-file key takes precedence.
+  - The key never reaches the renderer, events, logs or health.
+- **Auto Morph.** `automorph.ts` defines:
+  - canonical HTTPS origins;
+  - sites, each an origin and an objective, at most 50;
+  - preferences, `{enabled, sites}`, off by default;
+  - commands: `enable` with literal acknowledgement, `disable`, `allow` (the current document identity and an objective) and `remove`.
+  - The channels are `automorph:get`, `automorph:command` and the `automorph:changed` event. Enable and allow require user activation, and disable and remove do not.
+  - `morph:progress` adds `automatic` and `reused`.
+- **Workspace confirmation.** Workspace state adds `confirming`. The command `{type:"continue", workspaceId, generationId}` requires user activation and is refused unless a confirmation is pending.
+- **Dispatch.** Development dispatch requires `MORPH_P12_AUTHORIZED=yes` and a provisioned `apps/api/.p12-budget/` that allows seven claims, shared by Morph and workspaces. It also requires the P8 ledger to hold exactly 1–3, the P9 ledger exactly 1–11 and the P10 ledger exactly 1–3. Packaged builds keep an in-memory allowance of six requests per API session.
