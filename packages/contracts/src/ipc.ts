@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { analysisEventSchema, analysisRequestSchema } from "./analysis.js";
 import { apiConnectionStateSchema } from "./api.js";
 import {
   browserCommandResultSchema,
@@ -47,6 +48,11 @@ export type AppInfo = z.infer<typeof appInfoSchema>;
  * schemas. Main validates sender and request; preload exposes one function per channel.
  */
 export const ipcContract = {
+  "analysis:start": { request: analysisRequestSchema, response: resultSchema(analysisEventSchema) },
+  "analysis:cancel": {
+    request: z.strictObject({ generationId: z.uuid() }),
+    response: resultSchema(z.boolean()),
+  },
   "context:status": {
     request: z.undefined(),
     response: resultSchema(
@@ -117,6 +123,7 @@ export const ipcEventContract = {
   "ui:command": uiCommandEventSchema,
   "capture:updated": captureUpdateEventSchema,
   "context:changed": tabIdSchema,
+  "analysis:progress": analysisEventSchema,
 } as const;
 export type IpcEventChannel = keyof typeof ipcEventContract;
 export type IpcEventPayload<C extends IpcEventChannel> = z.infer<(typeof ipcEventContract)[C]>;
@@ -159,6 +166,11 @@ export interface MorphBridge {
   };
   ui: {
     onCommand(listener: (event: IpcEventPayload<"ui:command">) => void): () => void;
+  };
+  analysis: {
+    start(request: IpcRequest<"analysis:start">): Promise<IpcResponse<"analysis:start">>;
+    cancel(request: IpcRequest<"analysis:cancel">): Promise<IpcResponse<"analysis:cancel">>;
+    onProgress(listener: (event: IpcEventPayload<"analysis:progress">) => void): () => void;
   };
   context: {
     status(): Promise<IpcResponse<"context:status">>;

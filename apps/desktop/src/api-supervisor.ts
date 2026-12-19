@@ -7,6 +7,7 @@ import {
   apiReadyMessageSchema,
 } from "@morph/contracts";
 import { app, type UtilityProcess, utilityProcess } from "electron";
+import { type Analyze, analysisClient } from "./analysis-client.js";
 import { readGatewayCredential } from "./credentials.js";
 import { devApiEnvFile } from "./paths.js";
 
@@ -37,6 +38,12 @@ export class ApiSupervisor {
     this.#state = state;
     for (const l of this.#listeners) l(state);
   }
+
+  analyze: Analyze = async (...args) => {
+    if (!this.#port || this.#state.state !== "ready" || app.isPackaged)
+      throw new Error("Analysis unavailable");
+    return analysisClient(this.#port, this.#token)(...args);
+  };
 
   start(): void {
     this.#set({ state: "starting" });

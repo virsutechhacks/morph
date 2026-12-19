@@ -1,15 +1,24 @@
 import { randomBytes } from "node:crypto";
 import { join } from "node:path";
 import { tabDocument } from "@morph/browser-core";
-import { CAPTURE_WORLD_ID, CaptureService } from "@morph/capture-engine";
+import {
+  CAPTURE_WORLD_ID,
+  CaptureService,
+  documentEligibility,
+  networkEligibility,
+  targetedCaptureScript,
+  urlEligibility,
+} from "@morph/capture-engine";
 import {
   type AppInfo,
   appInfoSchema,
   MorphError,
+  rawTargetedCaptureSchema,
   type TabId,
   type UiCommandEvent,
 } from "@morph/contracts";
 import { app, BrowserWindow, nativeTheme, session } from "electron";
+import { AnalysisCoordinator } from "./analysis.js";
 import { ApiSupervisor } from "./api-supervisor.js";
 import { configureBrowsingSession } from "./browser/browsing-session.js";
 import { BrowserController } from "./browser/controller.js";
@@ -49,6 +58,40 @@ let browsingContents: Electron.Session;
 let networkOrigins: NetworkOriginTracker | null = null;
 let capture: CaptureService;
 let context: LocalContext;
+const analysis = new AnalysisCoordinator({
+  inspect: (request) => context.inspect(request),
+  current: (key) => context.valid(key),
+  resolve: (reference) => context.resolves(reference),
+  analyze: api.analyze,
+  progress: (event) => broadcast("analysis:progress", event),
+  eligible: async ({ key, url }) => {
+    const tab = controller.capturePage(key.tabId);
+    const contents = tab?.contents;
+    const strict = { allowLoopback: false };
+    if (
+      !contents ||
+      tab.url !== url ||
+      urlEligibility(url, strict).length ||
+      networkEligibility(networkOrigins?.facts(contents.id, url) ?? null, url, strict).length
+    )
+      return false;
+    // Zero targets reuses the isolated extractor's eligibility pass without reading blocks
+    // or replacing the captured revision or observation bindings.
+    const raw: unknown = await contents.executeJavaScriptInIsolatedWorld(
+      CAPTURE_WORLD_ID,
+      [{ code: targetedCaptureScript([]) }],
+      false,
+    );
+    if (typeof raw !== "string") return false;
+    const page = rawTargetedCaptureSchema.parse(JSON.parse(raw));
+    return (
+      page.url === url &&
+      !page.withheld &&
+      !page.limits.length &&
+      !documentEligibility(page.signals, page.contentType).length
+    );
+  },
+});
 
 function hardenTrustedSession(): void {
   // The trusted UI needs no web permissions.
@@ -132,6 +175,7 @@ function createWindow(): BrowserWindow {
   win.webContents.on("zoom-changed", () => win.webContents.setZoomLevel(0));
   win.on("closed", () => {
     untrustWebContents(id);
+    analysis.cancel();
     capture?.dispose();
     controller.detachWindow();
     mainWindow = null;
@@ -190,7 +234,10 @@ function createCaptureService(): CaptureService {
     },
     {
       allowLoopback: !app.isPackaged && process.env.MORPH_CAPTURE_ALLOW_LOOPBACK === "1",
-      onRetained: (graph) => context.retain(graph),
+      onRetained: (graph) => {
+        context.retain(graph);
+        analysis.prune();
+      },
       onForgotten: (tabId) => context.forget(tabId),
       onUpdate: (event) => {
         if (!app.isPackaged) broadcast("capture:updated", event);
@@ -239,6 +286,14 @@ function registerIpc(): void {
         retryable: false,
       });
   };
+  handle("analysis:start", async (request) => {
+    captureAvailable();
+    return { ok: true as const, value: await analysis.start(request) };
+  });
+  handle("analysis:cancel", ({ generationId }) => {
+    captureAvailable();
+    return { ok: true as const, value: analysis.cancel(generationId) };
+  });
   handle("context:status", async () => {
     captureAvailable();
     return { ok: true as const, value: await context.status() };
@@ -298,6 +353,7 @@ void app.whenReady().then(() => {
       );
     },
     (tabId) => {
+      analysis.prune();
       if (!app.isPackaged) broadcast("context:changed", tabId);
     },
   );
@@ -309,6 +365,7 @@ void app.whenReady().then(() => {
     onSnapshot: (snapshot) => {
       // Closed tabs, crashed renderers and changed documents end their captures in flight.
       capture.prune(snapshot.tabs.map(tabDocument));
+      analysis.prune();
       broadcast("browser:state-changed", snapshot);
     },
   });
@@ -331,6 +388,7 @@ app.on("before-quit", (event) => {
   closing = true;
   capture?.dispose();
   controller?.flush();
+  analysis.cancel();
   api.stop();
   void context
     .close()

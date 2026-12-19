@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { assembleContext } from "@morph/context-engine";
 import {
   type ContextRequest,
+  type DurableReference,
   MorphError,
   type PageGraph,
   type SnapshotKey,
@@ -72,7 +73,7 @@ export class LocalContext {
       }
     });
   }
-  #valid(key: SnapshotKey) {
+  valid(key: SnapshotKey) {
     const pin = this.#pins.get(key.tabId);
     return !!pin && sameSnapshot(pin, key) && !this.#failed.has(key.tabId) && this.current(key);
   }
@@ -80,7 +81,7 @@ export class LocalContext {
     const state = await this.#db.request({ op: "status" }).catch(() => {
       throw unavailable();
     });
-    const snapshots = state.snapshots.filter((s) => this.#valid(s.key));
+    const snapshots = state.snapshots.filter((s) => this.valid(s.key));
     const failedTabs = [...this.#pins.values()]
       .filter((k) => this.current(k) && !snapshots.some((s) => sameSnapshot(k, s.key)))
       .map((k) => k.tabId);
@@ -93,8 +94,13 @@ export class LocalContext {
         this.#db.request({ op: "search", key, objective }).catch(() => {
           throw unavailable();
         }),
-      (key) => this.#valid(key),
+      (key) => this.valid(key),
     );
+  }
+  async resolves(reference: DurableReference) {
+    if (!this.valid(reference)) return false;
+    const result = await this.#db.request({ op: "resolve", reference });
+    return result.status === "resolved" && this.valid(reference);
   }
   close() {
     return this.#db.close();
