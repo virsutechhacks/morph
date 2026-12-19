@@ -82,9 +82,11 @@ function Fields({ item, omitTitle = false }: { item: Item; omitTitle?: boolean }
       {rest.length > 0 && (
         <span className="mu-meta">
           {rest.map((f) => (
-            <span key={f.key} className="mu-field">
+            <span key={f.key} className="mu-field" title={f.generic ? f.label : undefined}>
               {!f.text.toLowerCase().endsWith(` ${f.label.toLowerCase()}`) && (
-                <span className="mu-label">{f.label}</span>
+                <span className="mu-label" data-generic={f.generic || undefined}>
+                  {f.label}
+                </span>
               )}
               <span>{f.text}</span>
             </span>
@@ -142,7 +144,7 @@ function DataTable({ rows, comparison }: { rows: Item[]; comparison: boolean }) 
   );
 }
 export function Single({ name, id }: { name: string; id: string }) {
-  const { records, collections, open } = useSurface();
+  const { records, collections, open, sources } = useSurface();
   const item = resolveItem(records, id, collections);
   const cite = <Cite item={item} />;
   switch (name) {
@@ -152,12 +154,38 @@ export function Single({ name, id }: { name: string; id: string }) {
           <Cite item={item} /> {titleOf(item)?.text ?? item.text.slice(0, 100)}
         </span>
       );
-    case "Heading":
+    case "Heading": {
+      const text = titleOf(item)?.text ?? item.text;
+      if (text.length <= 110)
+        return (
+          <h2>
+            {text} {cite}
+          </h2>
+        );
+      // A model may bind Heading to an entire paragraph. Keep the excerpt verbatim,
+      // using only context from that same pinned record to title it.
+      const subject = [...item.record.headings]
+        .reverse()
+        .concat(sources[sourceIndex(sources, item.record) - 1]?.title ?? "")
+        .find((s) => s.trim() && s.length <= 110);
+      if (!subject)
+        return (
+          <p>
+            {text} {cite}
+          </p>
+        );
       return (
-        <h2>
-          {titleOf(item)?.text ?? item.text} {cite}
-        </h2>
+        <header className="mu-intro">
+          <h2>
+            {subject} {cite}
+          </h2>
+          <details>
+            <summary>Read excerpt</summary>
+            <p>{text}</p>
+          </details>
+        </header>
       );
+    }
     case "Metric":
       return (
         <div className="mu-card">

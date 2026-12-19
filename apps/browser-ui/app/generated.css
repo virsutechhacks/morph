@@ -52,6 +52,14 @@
   font-size: 16px;
   white-space: pre-line;
 }
+.mu-intro details {
+  max-width: 68ch;
+  line-height: 1.78;
+  font-size: 16px;
+}
+.mu-intro p {
+  margin-top: 8px;
+}
 .mu-Article h3:not(:first-child) {
   margin-top: 12px;
 }
@@ -175,6 +183,17 @@
   color: var(--muted);
   flex-shrink: 0;
   max-width: min(12rem, 48cqi);
+}
+/* Keep fallback labels available to assistive technology and on hover. */
+.mu-RecordList .mu-label[data-generic] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+:where(.mu-RecordList) .mu-meta {
+  color: var(--muted);
 }
 .mu article > div:has(.mu-meta) {
   display: grid;
@@ -384,6 +403,11 @@
   cursor: pointer;
   font-weight: 550;
   padding: 12px 0;
+}
+.mu-intro details summary {
+  color: var(--muted);
+  font-size: 13px;
+  padding-bottom: 0;
 }
 .mu summary::marker {
   color: var(--muted);

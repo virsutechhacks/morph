@@ -12,17 +12,32 @@ export function fieldName(field: Field, index: number) {
   return `Field ${index + 1}`;
 }
 
+// A standalone connector next to a separator can be captured between links.
+export function isSeparator(field: Field) {
+  return (
+    !field.url &&
+    field.value?.number == null &&
+    field.labelSource !== "markup" &&
+    /^(?:by\s+)?[|·•\s]+$/iu.test(field.text?.trim() ?? "")
+  );
+}
+
 export function fieldsOf(item: Item) {
   const offset = item.alias.split(".")[1];
   return item.record.fields.flatMap((field, index) => {
     const text = field.text?.trim();
-    if ((offset !== undefined && Number(offset) !== index) || !text || /^[|·•\s]+$/u.test(text))
+    if (
+      (offset !== undefined && Number(offset) !== index) ||
+      !text ||
+      (offset === undefined && isSeparator(field))
+    )
       return [];
     const label = fieldName(field, index);
     return [
       {
         index,
         label,
+        generic: field.labelSource !== "markup" && (label === "Link" || /^Field \d+$/.test(label)),
         text,
         url: field.url,
         numeric: field.value?.number != null,

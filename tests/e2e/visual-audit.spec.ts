@@ -103,6 +103,42 @@ test("visual audit: loading, streaming, every component and failure in both them
     const list = JSON.stringify(aliases.slice(1, 6));
     const ids = JSON.stringify(numeric);
 
+    // Reproduce both live layout edge cases with isolated synthetic evidence.
+    const excerpt =
+      "Plants turn light into stored chemical energy. Pigments absorb light in specialized membranes, where reactions release oxygen.";
+    const fixture = structuredClone(pack);
+    const intro = fixture.records[0];
+    const row = fixture.records[1];
+    if (!intro || !row) throw new Error("Missing layout fixtures");
+    intro.text = excerpt;
+    intro.headings = ["Light and energy"];
+    intro.fields = [];
+    row.fields.push({
+      text: "by |",
+      label: "wrapper",
+      labelSource: "class-name",
+      url: null,
+      value: null,
+    });
+    await send({ ...base, state: "capturing", captureRevision: 0 });
+    await send({ ...base, state: "generating", pack: fixture });
+    await send({
+      ...base,
+      state: "completed",
+      program: 'root = Stack([Heading("e1"),RecordList(["e2","e3"])])',
+    });
+    await expect(page.locator(".mu-intro h2")).toContainText("Light and energy");
+    await expect(page.locator(".mu-RecordList")).not.toContainText("by |");
+    const summary = page.locator(".mu-intro summary");
+    await summary.press("Enter");
+    await expect(page.locator(".mu-intro p")).toBeVisible();
+    await expect(page.locator(".mu-intro p")).toHaveText(excerpt);
+    await shoot("long-heading");
+    await summary.press("Enter");
+    await expect(page.locator(".mu-intro p")).toBeHidden();
+    base.generationId = crypto.randomUUID();
+    sequence = 0;
+
     await send({ ...base, state: "capturing", captureRevision: 0 });
     await shoot("loading-capturing");
     await send({ ...base, state: "analyzing" });
