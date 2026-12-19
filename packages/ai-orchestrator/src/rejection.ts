@@ -5,6 +5,7 @@ import {
   sameSnapshot,
 } from "@morph/contracts";
 import type { Projection } from "./projection.js";
+import { canonical } from "./validation.js";
 
 /**
  * What a plan may cite: each alias with its 1-based source number, and the collection ids the
@@ -116,7 +117,7 @@ export function explain(text: string, context: PlanningContext): RejectionReason
     reasons.push({ kind: "json", path: "(root)", detail: (error as Error).message.slice(0, 200) });
     return reasons;
   }
-  const parsed = intentDraftSchema.safeParse(data);
+  const parsed = intentDraftSchema.safeParse(canonical(data));
   if (!parsed.success)
     return [
       ...reasons,

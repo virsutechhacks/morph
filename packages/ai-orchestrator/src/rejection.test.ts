@@ -1,5 +1,7 @@
 import { expect, test } from "vitest";
+import { prompt } from "./prompt.js";
 import { explain, groundingIssues, type PlanningContext } from "./rejection.js";
+import { parseOutput } from "./validation.js";
 
 const context: PlanningContext = {
   sources: 2,
@@ -69,4 +71,20 @@ test("evidence, relationship and role problems are each reported", () => {
     ["role-span", "groups.1"],
     ["unknown-alias", "groups.2.evidence.0"],
   ]);
+});
+
+test("relationship intents misplaced under interactions are dropped; other values still fail", () => {
+  const misplaced = JSON.parse(plan({ interactions: ["compare", "inspect-source"] }));
+  expect(explain(JSON.stringify(misplaced), context)).toEqual([]);
+  expect(parseOutput(JSON.stringify(misplaced)).interactions).toEqual(["inspect-source"]);
+  expect(explain(plan({ interactions: ["zoom"] }), context).map((r) => [r.kind, r.path])).toEqual([
+    ["schema", "interactions.0"],
+  ]);
+  expect(() => parseOutput(plan({ interactions: ["zoom"] }))).toThrow();
+});
+
+test("the policy states what interactions may contain", () => {
+  const system = prompt("objective", { aliases: new Map(), evidence: 0, content: "{}" })
+    .messages[0];
+  expect(system?.content).toContain("Interactions list only local controls");
 });
