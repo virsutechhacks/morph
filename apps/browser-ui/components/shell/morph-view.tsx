@@ -33,6 +33,15 @@ async function command(request: MorphCommand) {
   }
   return false;
 }
+/** "google/gemini-4-neon-free" → "Neon". Model ids come from validated generation metrics. */
+function modelName(model: string | undefined) {
+  const word = model
+    ?.split("/")
+    .at(-1)
+    ?.split("-")
+    .find((part) => /^[a-z]{4,}$/.test(part) && part !== "gemini" && part !== "free");
+  return word ? word[0]?.toUpperCase() + word.slice(1) : "Model";
+}
 /** Resolves one registered image of a generation through main. Never a URL. */
 async function requestMedia(
   request: Parameters<NonNullable<ReturnType<typeof getBridge>>["generation"]["media"]>[0],
@@ -89,6 +98,8 @@ function MorphView({ tab, visible }: { tab: TabSnapshot; visible: boolean }) {
   const [event, setEvent] = useState<MorphEvent>();
   const [objective, setObjective] = useState("");
   const [inspect, setInspect] = useState<string | null>(null);
+  // AD-51 benchmark: which validated program of the same plan is shown. Primary by default.
+  const [variant, setVariant] = useState<{ generation: string; candidate: boolean } | null>(null);
   const [consent, setConsent] = useState(false);
   const latest = useRef<MorphEvent | undefined>(undefined);
   const since = useRef(0);
@@ -162,6 +173,8 @@ function MorphView({ tab, visible }: { tab: TabSnapshot; visible: boolean }) {
     [tabId, page, epoch, generationId],
   );
   if (!visible && !event) return null;
+  const showCandidate =
+    !!event?.benchmark?.program && variant?.generation === event.generationId && variant.candidate;
   const busy =
     event && ["capturing", "analyzing", "generating", "streaming", "loading"].includes(event.state);
   const ready = event?.state === "completed";
@@ -322,6 +335,26 @@ function MorphView({ tab, visible }: { tab: TabSnapshot; visible: boolean }) {
             {pack?.truncated ? " · selected excerpts" : ""}
           </small>
         )}
+        {ready && event?.benchmark && (
+          <fieldset className="mv-variant" aria-label="Generation model">
+            {[false, true].map((candidate) => (
+              <button
+                key={String(candidate)}
+                type="button"
+                aria-pressed={showCandidate === candidate}
+                disabled={candidate && !event.benchmark?.program}
+                title={
+                  candidate && !event.benchmark?.program
+                    ? "Candidate output was invalid"
+                    : undefined
+                }
+                onClick={() => setVariant({ generation: event.generationId, candidate })}
+              >
+                {modelName(candidate ? event.benchmark?.model : event.metrics?.model)}
+              </button>
+            ))}
+          </fieldset>
+        )}
         {ready && (
           <button type="button" onClick={() => setInspect(inspect === null ? "" : null)}>
             <BookOpen size={16} />
@@ -385,7 +418,7 @@ function MorphView({ tab, visible }: { tab: TabSnapshot; visible: boolean }) {
                       <Generated
                         enabled={enabled}
                         streaming={event.state === "streaming"}
-                        program={event.program}
+                        program={(showCandidate && event.benchmark?.program) || event.program}
                         records={pack.records}
                         sources={surfaceSources(pack)}
                         collections={collections}

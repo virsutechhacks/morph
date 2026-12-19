@@ -14,6 +14,7 @@ import {
   type SnapshotInfo,
   type SnapshotKey,
 } from "@morph/contracts";
+import { validateProgram } from "@morph/openui-runtime/validate";
 import type { ApiSupervisor } from "./api-supervisor.js";
 import type { BrowserController } from "./browser/controller.js";
 import { gatherCollections } from "./collections.js";
@@ -35,6 +36,23 @@ interface Ports {
   media?: Pick<MediaResolver, "resolve" | "forget">;
   /** Auto Morph: the page passed capture and has relevant content. */
   onEligible?: (tabId: string) => void;
+}
+/** An AD-51 benchmark candidate, revalidated against this job's pinned pack. */
+function checkedBenchmark(
+  benchmark: NonNullable<MorphEvent["benchmark"]>,
+  pack: ContextPack,
+  key: SnapshotKey,
+  collections: readonly { alias: string; source: number; available: number }[],
+): NonNullable<MorphEvent["benchmark"]> {
+  if (!benchmark.program) return benchmark;
+  try {
+    const scope = { sources: [key], collections };
+    if (validateProgram(benchmark.program, pack.records, true, scope) === benchmark.program)
+      return benchmark;
+  } catch {
+    // Reported below as an invalid candidate.
+  }
+  return { ...benchmark, program: null, error: "generation.invalid" };
 }
 function deny(message: string): never {
   throw new MorphError({
@@ -131,7 +149,14 @@ class Job {
     message: string,
     extra: Pick<
       MorphEvent,
-      "program" | "intent" | "pack" | "collections" | "metrics" | "diagnostics" | "reused"
+      | "program"
+      | "intent"
+      | "pack"
+      | "collections"
+      | "metrics"
+      | "diagnostics"
+      | "reused"
+      | "benchmark"
     > = {},
   ) {
     if (this.abort.signal.aborted) return;
@@ -291,6 +316,9 @@ class Job {
                 program: frame.program,
                 metrics: frame.metrics,
                 diagnostics: frame.diagnostics,
+                ...(frame.benchmark
+                  ? { benchmark: checkedBenchmark(frame.benchmark, pack, key, summaries) }
+                  : {}),
               });
               break;
           }

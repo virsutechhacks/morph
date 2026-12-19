@@ -627,3 +627,20 @@
 .mv[data-state="confirming"] .mv-status {
   color: var(--morph-warning);
 }
+/* AD-51 benchmark: switch between two validated programs of the same plan. */
+.mv-variant {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--morph-border);
+  border-radius: 8px;
+}
+.mv .mv-variant button {
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  background: transparent;
+}
+.mv .mv-variant button[aria-pressed="true"] {
+  background: var(--morph-selected);
+}
