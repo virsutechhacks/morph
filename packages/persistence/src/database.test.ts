@@ -281,3 +281,16 @@ test("a saved v1 database upgrades history atomically and rejects unknown versio
     upgraded.db.close();
   }
 });
+
+test("only queued mutations are cancellable, dispatched retention reports its real outcome", async () => {
+  const db = client(),
+    a = fixture();
+  await db.request(a);
+  const abort = new AbortController();
+  const saved = db.request({ op: "retain", key: a.key }, abort.signal);
+  const queued = db.request({ op: "delete", key: a.key }, abort.signal);
+  abort.abort();
+  const results = await Promise.allSettled([saved, queued]);
+  expect(results.map((r) => r.status)).toEqual(["fulfilled", "rejected"]);
+  expect(readdirSync(dirs[0])).toHaveLength(1);
+});
