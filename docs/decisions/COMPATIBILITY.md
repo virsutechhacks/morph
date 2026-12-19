@@ -101,7 +101,8 @@ Exact pins are in the package manifests and `pnpm-lock.yaml`. `savePrefix: ""` k
 | Shared / API                                                            | zod 4.6.7, fastify 5.12.10                                                                                                                                                                                                                                                                           |
 | Testing                                                                 | vitest 5.1.2, vite 8.4.4 (test-runner only, AD-03), @playwright/test 1.66.0                                                                                                                                                                                                                          |
 | Persistence (P7, AD-43, 2026-12-19)                                     | better-sqlite3 13.2.0. Native worker FTS5 insert and MATCH verified in development and unsigned packaged Electron on macOS arm64.                                                                                                                                                                    |
-| Verified, not yet added to the workspace (added by their feature tasks) | @openuidev/react-lang 1.3.1, @openuidev/lang-core 1.3.1, @openuidev/cli 0.6.6 (run with `--no-telemetry`), openai 7.77.0 (Gateway transport only; not exercised)                                                                                                                                     |
+| Gateway transport (P8, AD-44)                                           | openai 7.77.0 installed with explicit owner approval. SDK request, failure and abort paths tested against simulated transport. Live capability verification pending.                                                                                                                                 |
+| Verified, not yet added to the workspace (added by their feature tasks) | @openuidev/react-lang 1.3.1, @openuidev/lang-core 1.3.1, @openuidev/cli 0.6.6 (run with `--no-telemetry`)                                                                                                                                                                                            |
 
 Known issues:
 
@@ -135,10 +136,12 @@ Constraints:
 - Hosted web and image search are disabled (AD-19).
 - Plans are Zod-validated, with at most one repair attempt (AD-16).
 
-### Benchmark plan (AD-17; not run, needs key + authorization)
+### Benchmark plan (AD-17, updated by AD-44 on 2026-12-19)
+
+The [catalog](https://www.openui.com/cloud/gateway/models) listed both AD-14 free candidates. [Chat Completions](https://www.openui.com/docs/gateway/api/chat-completions) documents ordinary text traffic. The [models guide](https://www.openui.com/docs/gateway/models) says parameter support varies. Neither account access nor structured-output support for these free routes has been confirmed. P8 uses strict JSON instructions and local validation. No live calls have been made.
 
 - **Budget:** **12 calls total, including retries and repairs.** Stop immediately on quota exhaustion or `promotion_blocked`.
-- **Allocation:** 3 public-page fixture context packs (article, data table, 2-tab comparison) × 2 services × 2 approved models = 12 calls. No repeats. A failed call is recorded, not retried, unless budget remains.
+- **Allocation under AD-44** allows up to six P8 inference attempts, including failures and single validation repairs, reserving at least six for P9. No automatic transport retries. Require explicit authorization, free account access, an approved backend key, public eligibility and consent. Stop on any quota, promotion or billing block.
 - **Metrics:**
   - Zod-valid plan rate and repair need.
   - Invented evidence-ID rate.

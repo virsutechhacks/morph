@@ -25,6 +25,14 @@ These define responsibilities and minimum data fields. Concrete TypeScript/Zod s
 
 Only the application owns the persistence client. Its closed operation set is `status`, `write`, `search`, `resolve`, `forget`, `retain`, `delete` and `close`. Worker requests and replies are validated. No renderer operation accepts SQL, a database path, arbitrary worker messages or a retention command. P7 packs remain local. See [the implemented schema and ranking rules](../architecture/SYSTEM.md#local-evidence-and-context-implementation-p7-ad-43-2026-12-19).
 
+## P8 analysis contracts (AD-44)
+
+`packages/contracts/src/analysis.ts` defines semantic plan v1 and the `semantic-v1` prompt contract. Development-only `analysis:start` accepts an operation UUID, pack request ID, literal consent and a P7 retrieval request. No renderer-supplied records, model, endpoint or prompt are accepted. Main validates progress on `analysis:progress` and returns the terminal event to the matching caller. `analysis:cancel` addresses one subscriber by UUID. States are queued, analyzing, validating, completed, cancelled, stale and failed.
+
+Main sends a checked pack to authenticated `POST /v1/analysis` (26,000-byte body limit). SSE frames carry operation and pack identities. One repair may follow a validation failure only after main rechecks the same live selection and confirms the outstanding pair through authenticated `POST /v1/analysis/repair`. Abort and invalid ordering end the stream. Packaged builds omit the routes and refuse inspector IPC.
+
+The model selects only bounded enums and local evidence aliases. A group role associates relevant values, and relationship suggestions link distinct grouped aliases. No free-form model claims, commands or generated code enter the plan. Only the application supplies source metadata, objective, scope fingerprint, exclusions, truncation and durable bindings. A field binding requires resolving the exact stored record before reading its field at the specified index. Preserve displayed text and qualifiers. Never look up a replacement by URL.
+
 ## Invariants
 
 - Preload APIs are narrowly scoped and typed, with sender validation and Zod payload validation. No generic IPC bridge (AD-10).

@@ -32,10 +32,10 @@ ADR-001 to ADR-008 and AD-01 to AD-25 in LOCK.md, plus the architect-specified b
 
 1. **Credential setup (user action):** `THESYS_API_KEY` is not configured. Account free-model availability is unknown.
 2. **Compatibility experiments:** DONE. All 14 passed (COMPATIBILITY.md 2b); versions locked (AD-31).
-3. **Gateway benchmark:** 12 calls total (AD-17). Needs the key and explicit authorization. Not run.
+3. **Gateway benchmark:** AD-17 and AD-44 allow at most six P8 attempts within twelve combined. Zero used. Live verification needs the backend key, model-specific free account confirmation, explicit benchmark authorization and eligible consenting sources.
 4. **Versions to confirm:** CLOSED by AD-32.
 5. **Runtime:** resolved without global changes. Node 24.24.0 is supplied per project by pnpm (AD-29).
-6. **AI-processing disclosure UX (AD-18):** specified in DESIGN.md section 8; implementation belongs to the S03/S05 tasks.
+6. **AI-processing disclosure UX (AD-18):** specified in DESIGN.md section 8; P8 adds per-request disclosure and control to the development inspector only. S03/S05 remain pending.
 7. **Derived design tokens:** CLOSED by AD-33 (#616161 and the tested semantic colors approved).
 8. **Theme persistence:** CLOSED by AD-34 (interim JSON with a repository migration boundary).
 9. **Next agent guidance:** CLOSED by AD-35 (root AGENTS.md is authoritative).
