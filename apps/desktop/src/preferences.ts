@@ -1,9 +1,12 @@
 import type { PreferencesRepository, StoredPreferences } from "@morph/browser-core";
 import {
+  type AutoMorphPreferences,
+  autoMorphPreferencesSchema,
   type BrowserPreferences,
   type BrowserPreferencesPatch,
   browserPreferencesPatchSchema,
   browserPreferencesSchema,
+  defaultAutoMorphPreferences,
   defaultBrowserPreferences,
   type ThemePreference,
   type ThemeState,
@@ -19,11 +22,12 @@ const v2Schema = z.object({
   theme: themePreferenceSchema,
   browser: browserPreferencesSchema,
 });
-/** v3 stores explicit choices only (AD-37). */
+/** v3 stores explicit choices only (AD-37). Auto Morph is optional and absent means off (AD-47). */
 const v3Schema = z.object({
   version: z.literal(3),
   theme: themePreferenceSchema,
   browser: browserPreferencesPatchSchema,
+  autoMorph: autoMorphPreferencesSchema.optional(),
 });
 
 /**
@@ -40,7 +44,12 @@ export class JsonPreferencesRepository implements PreferencesRepository {
   load(): StoredPreferences {
     const raw = this.file.read();
     const v3 = v3Schema.safeParse(raw);
-    if (v3.success) return { theme: v3.data.theme, browser: v3.data.browser };
+    if (v3.success)
+      return {
+        theme: v3.data.theme,
+        browser: v3.data.browser,
+        ...(v3.data.autoMorph ? { autoMorph: v3.data.autoMorph } : {}),
+      };
     const v2 = v2Schema.safeParse(raw);
     if (v2.success) return { theme: v2.data.theme, browser: v2.data.browser };
     const v1 = v1Schema.safeParse(raw);
@@ -50,7 +59,12 @@ export class JsonPreferencesRepository implements PreferencesRepository {
   }
 
   save(value: StoredPreferences): void {
-    this.file.write({ version: 3, theme: value.theme, browser: value.browser });
+    this.file.write({
+      version: 3,
+      theme: value.theme,
+      browser: value.browser,
+      ...(value.autoMorph ? { autoMorph: value.autoMorph } : {}),
+    });
   }
 }
 
@@ -127,6 +141,16 @@ export class PreferencesService {
     this.repository.save(this.stored);
     for (const listener of this.listeners) listener(effective);
     return effective;
+  }
+
+  /** Auto Morph choices; off with no sites until the user opts in. */
+  get autoMorph(): AutoMorphPreferences {
+    return this.stored.autoMorph ?? defaultAutoMorphPreferences;
+  }
+
+  setAutoMorph(autoMorph: AutoMorphPreferences): void {
+    this.stored = { ...this.stored, autoMorph: autoMorphPreferencesSchema.parse(autoMorph) };
+    this.repository.save(this.stored);
   }
 
   onBrowserChanged(listener: (prefs: BrowserPreferences) => void): () => void {

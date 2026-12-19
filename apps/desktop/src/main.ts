@@ -21,6 +21,7 @@ import {
 import { app, BrowserWindow, nativeTheme, safeStorage, session } from "electron";
 import { AnalysisCoordinator } from "./analysis.js";
 import { ApiSupervisor } from "./api-supervisor.js";
+import { AutoMorph } from "./automorph.js";
 import { configureBrowsingSession } from "./browser/browsing-session.js";
 import { BrowserController } from "./browser/controller.js";
 import {
@@ -72,6 +73,7 @@ let context: LocalContext;
 let morph: MorphCoordinator;
 let workspaces: WorkspaceCoordinator;
 let leases: ObservationLeases;
+let autoMorph: AutoMorph | undefined;
 const analysis = new AnalysisCoordinator({
   inspect: (request) => context.inspect(request),
   current: (key) => context.valid(key),
@@ -269,6 +271,11 @@ function createCaptureService(): CaptureService {
   );
 }
 
+function autoMorphReady(): AutoMorph {
+  if (!autoMorph) throw new Error("Auto Morph is not ready");
+  return autoMorph;
+}
+
 function registerIpc(): void {
   handle("morph:command", (command) => done(() => morph.command(command)));
   handle("workspace:command", (command) => done(() => workspaces.command(command)));
@@ -296,6 +303,11 @@ function registerIpc(): void {
     workspaces.interrupt("The Gateway credential changed. Refresh when ready.");
     await api.applyCredential();
   };
+  handle("automorph:get", () => ({ ok: true, value: autoMorphReady().current }));
+  handle("automorph:command", (command) => ({
+    ok: true,
+    value: autoMorphReady().command(command),
+  }));
   handle("credential:status", () => ({ ok: true, value: credentials.status() }));
   handle("credential:set", async ({ key }) => {
     const value = credentials.save(key);
@@ -363,7 +375,11 @@ function registerIpc(): void {
   });
   nativeTheme.on("updated", () => broadcast("theme:changed", preferences.themeState));
   preferences.onBrowserChanged((prefs) => broadcast("preferences:changed", prefs));
-  api.onChange((state) => broadcast("api:state-changed", state));
+  api.onChange((state) => {
+    broadcast("api:state-changed", state);
+    autoMorph?.observe(controller.snapshot());
+  });
+  autoMorphReady().onChanged((prefs) => broadcast("automorph:changed", prefs));
 }
 
 void app.whenReady().then(() => {
@@ -413,6 +429,7 @@ void app.whenReady().then(() => {
       analysis.prune();
       morph?.prune();
       workspaces?.prune();
+      autoMorph?.observe(snapshot);
       broadcast("browser:state-changed", snapshot);
     },
   });
@@ -430,7 +447,23 @@ void app.whenReady().then(() => {
     },
     api,
     eligible,
-    emit: (event) => broadcast("morph:progress", event),
+    emit: (event) => {
+      broadcast("morph:progress", event);
+      autoMorph?.progress(event);
+    },
+    onEligible: (tabId) => autoMorph?.eligible(tabId),
+  });
+  autoMorph = new AutoMorph({
+    load: () => preferences.autoMorph,
+    save: (next) => preferences.setAutoMorph(next),
+    browser: controller,
+    morph,
+    api: () => api.state,
+    now: () => Date.now(),
+    timer: (run, ms) => {
+      const timer = setTimeout(run, ms);
+      return () => clearTimeout(timer);
+    },
   });
   workspaces = new WorkspaceCoordinator({
     browser: controller,

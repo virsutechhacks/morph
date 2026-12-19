@@ -99,3 +99,32 @@ describe("browser session repository", () => {
     expect(existsSync(`${path}.corrupt`)).toBe(true);
   });
 });
+
+describe("Auto Morph preferences (AD-47)", () => {
+  test("are off until chosen, persist explicit choices and survive a reload", () => {
+    const path = join(dir(), "preferences.json");
+    const service = new PreferencesService(new JsonPreferencesRepository(path));
+    expect(service.autoMorph).toEqual({ enabled: false, sites: [] });
+    const choice = {
+      enabled: true,
+      sites: [{ origin: "https://en.wikipedia.org", objective: "Key facts" }],
+    };
+    service.setAutoMorph(choice);
+    expect(stored(path).autoMorph).toEqual(choice);
+    expect(new PreferencesService(new JsonPreferencesRepository(path)).autoMorph).toEqual(choice);
+    expect(() =>
+      service.setAutoMorph({ enabled: true, sites: [{ origin: "http://x", objective: "y" }] }),
+    ).toThrow();
+  });
+
+  test("a v3 file without Auto Morph loads as off and keeps browser choices", () => {
+    const path = join(dir(), "preferences.json");
+    writeFileSync(
+      path,
+      JSON.stringify({ version: 3, theme: "dark", browser: { search: { engine: "bing" } } }),
+    );
+    const service = new PreferencesService(new JsonPreferencesRepository(path));
+    expect(service.autoMorph.enabled).toBe(false);
+    expect(service.browser.search.engine).toBe("bing");
+  });
+});

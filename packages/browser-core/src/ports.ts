@@ -1,4 +1,8 @@
-import type { BrowserPreferencesPatch, ThemePreference } from "@morph/contracts";
+import type {
+  AutoMorphPreferences,
+  BrowserPreferencesPatch,
+  ThemePreference,
+} from "@morph/contracts";
 import type { PersistedSession } from "./session.js";
 
 /**
@@ -13,6 +17,8 @@ import type { PersistedSession } from "./session.js";
 export interface StoredPreferences {
   theme: ThemePreference;
   browser: BrowserPreferencesPatch;
+  /** Opt-in Auto Morph (AD-47). Absent until the user changes it, which means off. */
+  autoMorph?: AutoMorphPreferences;
 }
 
 export interface PreferencesRepository {
