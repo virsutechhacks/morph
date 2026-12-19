@@ -1,10 +1,17 @@
 "use client";
 
 import { searchEngineLabels } from "@morph/browser-core";
-import { type SearchEngine, SIDEBAR_DEFAULT_WIDTH, type ThemePreference } from "@morph/contracts";
-import { Button, cn, Dialog, Kbd, SegmentedControl, Switch } from "@morph/design-system";
-import type { ReactNode } from "react";
 import {
+  type CredentialStatus,
+  type SearchEngine,
+  SIDEBAR_DEFAULT_WIDTH,
+  type ThemePreference,
+} from "@morph/contracts";
+import { Button, cn, Dialog, Kbd, SegmentedControl, Switch } from "@morph/design-system";
+import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { getBridge } from "../../lib/bridge";
+import {
+  autoMorphCommand,
   runCommand,
   type SettingsSection,
   setThemePreference,
@@ -17,6 +24,7 @@ const SECTIONS: { id: SettingsSection; label: string }[] = [
   { id: "appearance", label: "Appearance" },
   { id: "search", label: "Search" },
   { id: "sidebar", label: "Sidebar" },
+  { id: "connection", label: "API connection" },
   { id: "privacy", label: "Privacy" },
   { id: "shortcuts", label: "Shortcuts" },
   { id: "about", label: "About" },
@@ -103,8 +111,11 @@ function Section({ section }: { section: SettingsSection }) {
               onChange={(restore) => void updatePreferences({ startup: { restore } })}
             />
           </Row>
+          <AutoMorphSettings />
         </Rows>
       );
+    case "connection":
+      return <ApiConnection />;
     case "appearance":
       return (
         <Rows>
@@ -232,9 +243,9 @@ function Section({ section }: { section: SettingsSection }) {
           <dt className="text-text-secondary-chrome">Local service</dt>
           <dd data-testid="api-state">{api?.state ?? "-"}</dd>
           <p className="col-span-2 pt-3 text-meta text-text-secondary-chrome">
-            Manual Morph sends eligible public excerpts and your objective to OpenUI Gateway with
-            your consent. Free models may use requests for training. Auto Morph and workspaces are
-            off.
+            Morph and workspaces send eligible public excerpts and your objective to OpenUI Gateway
+            with your consent. Auto Morph is off unless you turn it on for chosen sites. Free models
+            may use requests for training.
           </p>
         </dl>
       );
@@ -284,4 +295,242 @@ function Row({
 
 function Note({ children }: { children: ReactNode }) {
   return <p className="py-4 text-ui text-text-secondary-chrome">{children}</p>;
+}
+
+/**
+ * Opt-in Auto Morph (AD-47). Turning it on needs an informed acknowledgement; sites are added
+ * from Morph View with the objective to use, and can be removed here.
+ */
+function AutoMorphSettings() {
+  const autoMorph = useShell((s) => s.autoMorph);
+  const [confirming, setConfirming] = useState(false);
+  const [understood, setUnderstood] = useState(false);
+  const enabled = !!autoMorph?.enabled;
+  return (
+    <div className="py-4" data-testid="auto-morph-settings">
+      <div className="flex items-start justify-between gap-6">
+        <div className="min-w-0">
+          <h3 className="text-ui-strong text-text-primary">Auto Morph</h3>
+          <p className="mt-0.5 text-ui text-text-secondary-chrome">
+            {enabled
+              ? "On for the sites listed below. Original is always one click away."
+              : "Off. Pages open as they are; Morph runs only when you ask."}
+          </p>
+        </div>
+        <Switch
+          aria-label="Auto Morph"
+          checked={enabled || confirming}
+          onCheckedChange={(on) => {
+            if (on) {
+              setConfirming(true);
+              setUnderstood(false);
+            } else {
+              setConfirming(false);
+              if (enabled) void autoMorphCommand({ type: "disable" });
+            }
+          }}
+        />
+      </div>
+      {confirming && !enabled && (
+        <div className="mt-3 rounded-card border border-border bg-canvas p-4 text-ui">
+          <p className="text-text-primary">
+            When a page you allowed finishes loading in the active tab, MORPH sends its eligible
+            public content and that site&apos;s objective to OpenUI Gateway without asking again.
+          </p>
+          <ul className="mt-2 list-disc pl-5 text-text-secondary-chrome">
+            <li>
+              Only sites you add from Morph View, only HTTPS pages that pass the public-page checks.
+            </li>
+            <li>Signed-in, private and sensitive pages are never sent.</li>
+            <li>
+              At most one automatic request per page and three per session. A valid earlier result
+              is reused.
+            </li>
+            <li>Free models may use requests for training.</li>
+          </ul>
+          <label className="mt-3 flex items-start gap-2 text-text-primary">
+            <input
+              type="checkbox"
+              checked={understood}
+              onChange={(e) => setUnderstood(e.target.checked)}
+            />
+            I understand and want Auto Morph on for the sites I choose.
+          </label>
+          <div className="mt-3 flex gap-2">
+            <Button
+              size="sm"
+              disabled={!understood}
+              onClick={() =>
+                void autoMorphCommand({ type: "enable", acknowledged: true }).then(
+                  (ok) => ok && setConfirming(false),
+                )
+              }
+            >
+              Turn on
+            </Button>
+            <Button size="sm" onClick={() => setConfirming(false)}>
+              Cancel
+            </Button>
+          </div>
+        </div>
+      )}
+      {enabled && (
+        <div className="mt-3">
+          {autoMorph?.sites.length ? (
+            <ul className="flex flex-col divide-y divide-border" aria-label="Auto Morph sites">
+              {autoMorph.sites.map((site) => (
+                <li key={site.origin} className="flex items-center justify-between gap-4 py-2">
+                  <span className="min-w-0">
+                    <span className="block font-mono text-meta text-text-primary">
+                      {site.origin.replace("https://", "")}
+                    </span>
+                    <span className="block truncate text-meta text-text-secondary-chrome">
+                      {site.objective}
+                    </span>
+                  </span>
+                  <Button
+                    size="sm"
+                    onClick={() => void autoMorphCommand({ type: "remove", origin: site.origin })}
+                  >
+                    Remove
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-meta text-text-secondary-chrome">
+              No sites yet. Open a page, choose Morph, and add the site with an objective.
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+const sourceLabel = {
+  "secure-storage": "Your key, from secure storage",
+  development: "Development key from apps/api/.env.local",
+  none: "No key",
+} as const;
+
+/**
+ * S05 API connection (AD-09, AD-47). The key is typed into an uncontrolled field, read once on
+ * submit, cleared immediately and sent to main. It never enters React or store state, and only
+ * status comes back.
+ */
+function ApiConnection() {
+  const api = useShell((s) => s.api);
+  const [status, setStatus] = useState<CredentialStatus | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const field = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    void getBridge()
+      ?.credential.status()
+      .then((result) => result.ok && setStatus(result.value));
+  }, []);
+  const health = api?.state === "ready" ? api.health : null;
+  const unavailable = status?.secureStorage === "unavailable";
+  const save = async (e: FormEvent) => {
+    e.preventDefault();
+    const input = field.current;
+    const key = input?.value.trim() ?? "";
+    if (input) input.value = "";
+    if (!key || busy) return;
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    const result = await getBridge()?.credential.set({ key });
+    setBusy(false);
+    if (result?.ok) {
+      setStatus(result.value);
+      setNotice("Key saved. It is encrypted on this Mac and is never shown again.");
+    } else
+      setError(
+        result?.error.code === "ipc.invalid_payload"
+          ? "That does not look like a Gateway key. Paste the whole key without spaces."
+          : (result?.error.message ?? "Desktop unavailable."),
+      );
+  };
+  const remove = async () => {
+    setBusy(true);
+    setError(null);
+    const result = await getBridge()?.credential.remove();
+    setBusy(false);
+    if (result?.ok) {
+      setStatus(result.value);
+      setNotice("Key removed. Morph and workspaces stay off until you add one.");
+    } else setError(result?.error.message ?? "Desktop unavailable.");
+  };
+  return (
+    <div className="flex flex-col gap-4 text-ui" data-testid="api-connection">
+      <dl className="grid grid-cols-[140px_1fr] gap-x-4 gap-y-2.5">
+        <dt className="text-text-secondary-chrome">Status</dt>
+        <dd data-testid="credential-state">
+          {!health
+            ? `Local service ${api?.state ?? "unavailable"}`
+            : health.gatewayCredential === "configured"
+              ? `Connected · ${sourceLabel[health.credentialSource ?? "secure-storage"]}`
+              : "No key configured. Browsing works; Morph and workspaces are off."}
+        </dd>
+        <dt className="text-text-secondary-chrome">Saved key</dt>
+        <dd data-testid="credential-stored">
+          {!status ? "-" : status.stored ? "Saved, encrypted with the system keychain" : "None"}
+        </dd>
+        <dt className="text-text-secondary-chrome">Models</dt>
+        <dd className="font-mono text-meta">
+          {health ? `${health.models.analysis} · ${health.models.generation}` : "-"}
+        </dd>
+      </dl>
+      {unavailable ? (
+        <p role="alert" className="text-warning">
+          Secure storage is unavailable on this system, so MORPH will not save a key. It never
+          stores keys in plain text. Browsing still works; Morph and workspaces stay off.
+        </p>
+      ) : (
+        <form className="flex flex-col gap-2" onSubmit={(e) => void save(e)}>
+          <label htmlFor="gateway-key" className="text-ui-strong text-text-primary">
+            {status?.stored ? "Replace your OpenUI Gateway key" : "Add your OpenUI Gateway key"}
+          </label>
+          <div className="flex gap-2">
+            <input
+              id="gateway-key"
+              ref={field}
+              type="password"
+              autoComplete="off"
+              spellCheck={false}
+              maxLength={512}
+              placeholder="Paste your key"
+              disabled={busy}
+              className="morph-focusable h-8 min-w-0 flex-1 rounded-control border border-border bg-canvas px-2.5 font-mono text-meta text-text-primary"
+            />
+            <Button size="sm" type="submit" disabled={busy}>
+              {status?.stored ? "Replace key" : "Save key"}
+            </Button>
+            {status?.stored && (
+              <Button size="sm" type="button" disabled={busy} onClick={() => void remove()}>
+                Remove key
+              </Button>
+            )}
+          </div>
+        </form>
+      )}
+      {error && (
+        <p role="alert" className="text-error">
+          {error}
+        </p>
+      )}
+      {notice && <p role="status">{notice}</p>}
+      <p className="text-meta text-text-secondary-chrome">
+        The key stays in MORPH&apos;s local service. Pages, generated views and logs never see it.
+        MORPH ships without a key and uses free models only. Their requests may be used for
+        training.
+        {status && !status.packaged
+          ? " This development build uses apps/api/.env.local first; a saved key applies when that file has no key."
+          : ""}
+      </p>
+    </div>
+  );
 }

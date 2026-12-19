@@ -11,8 +11,9 @@ import { Generated } from "@morph/openui-runtime";
 import { ArrowUpRight, BookOpen, RefreshCw, X } from "lucide-react";
 import { Component, type ReactNode, useEffect, useRef, useState } from "react";
 import { getBridge } from "../../lib/bridge";
-import { useShell } from "../../lib/store";
+import { autoMorphCommand, useShell } from "../../lib/store";
 import { Favicon } from "./favicon";
+import { Progress } from "./progress";
 
 function identity(tab: TabSnapshot) {
   return {
@@ -77,6 +78,9 @@ function MorphView({ tab, visible }: { tab: TabSnapshot; visible: boolean }) {
   const [inspect, setInspect] = useState<string | null>(null);
   const [consent, setConsent] = useState(false);
   const latest = useRef<MorphEvent | undefined>(undefined);
+  const since = useRef(0);
+  const autoMorph = useShell((s) => s.autoMorph);
+  const openOverlay = useShell((s) => s.openOverlay);
   const { id, pageInstanceId, navigationEpoch } = tab;
   useEffect(
     () =>
@@ -108,6 +112,7 @@ function MorphView({ tab, visible }: { tab: TabSnapshot; visible: boolean }) {
           next.generationId !== old?.generationId
         ) {
           latest.current = next;
+          since.current = Date.now();
         } else {
           if (
             !old ||
@@ -156,18 +161,73 @@ function MorphView({ tab, visible }: { tab: TabSnapshot; visible: boolean }) {
   const load = () => {
     if (enabled && action) void command({ ...action, type: "load", eventId: crypto.randomUUID() });
   };
+  const goal = (objective.trim() || pack?.objective || "").slice(0, 1000);
   const start = () => {
-    if (err || busy || !consent || !objective.trim()) return;
+    if (err || busy || !goal) return;
+    if (!consent) {
+      useShell.getState().showMessage("Confirm sending this page below to continue.");
+      return;
+    }
     setInspect(null);
     setConsent(false);
+    if (!objective.trim()) setObjective(goal);
     void command({
       ...identity(tab),
       generationId: crypto.randomUUID(),
       type: "start",
-      objective: objective.trim(),
+      objective: goal,
       consent: true,
     });
   };
+  const terminal = event && ["failed", "cancelled", "stale"].includes(event.state);
+  let origin: string | null = null;
+  try {
+    origin = tab.url?.startsWith("https:") ? new URL(tab.url).origin : null;
+  } catch {
+    origin = null;
+  }
+  const site = origin ? autoMorph?.sites.find((s) => s.origin === origin) : undefined;
+  // Auto Morph for this site: consent is the objective the user chooses here (AD-47).
+  const autoControl = origin && !err && (
+    <div className="mv-auto" data-testid="auto-morph-site">
+      {!autoMorph?.enabled ? (
+        <>
+          <span>Auto Morph is off.</span>
+          <button
+            type="button"
+            className="mv-auto-action"
+            onClick={() => openOverlay({ kind: "settings", section: "general" })}
+          >
+            Settings
+          </button>
+        </>
+      ) : site ? (
+        <>
+          <span>
+            Auto Morph is on for {new URL(site.origin).hostname} · “{site.objective}”
+          </span>
+          <button
+            type="button"
+            className="mv-auto-action"
+            onClick={() => void autoMorphCommand({ type: "remove", origin: site.origin })}
+          >
+            Turn off for this site
+          </button>
+        </>
+      ) : (
+        <button
+          type="button"
+          className="mv-auto-action"
+          disabled={!goal}
+          onClick={() =>
+            void autoMorphCommand({ type: "allow", ...identity(tab), objective: goal })
+          }
+        >
+          Auto Morph {new URL(origin).hostname} with this objective
+        </button>
+      )}
+    </div>
+  );
   const controls = (
     <form
       className="mv-form"
@@ -210,6 +270,7 @@ function MorphView({ tab, visible }: { tab: TabSnapshot; visible: boolean }) {
         Send this objective and eligible public content from this tab to OpenUI Gateway. Free models
         may use requests for training.
       </label>
+      {autoControl}
     </form>
   );
   return (
@@ -252,9 +313,21 @@ function MorphView({ tab, visible }: { tab: TabSnapshot; visible: boolean }) {
           <div className="mv-body">
             <div className="mv-scroll">
               <div className="mv-content">
+                {busy && event.state !== "loading" && (
+                  <Progress state={event.state} since={since.current} />
+                )}
                 {event.message && (
                   <div className="mv-status" role="status">
-                    <span>{event.message}</span>
+                    <span>
+                      {event.automatic ? "Auto Morph · " : ""}
+                      {event.message}
+                    </span>
+                    {terminal && (
+                      <button type="button" onClick={start} disabled={!goal || !!err}>
+                        <RefreshCw size={16} />
+                        Try again
+                      </button>
+                    )}
                     {busy && (
                       <button
                         type="button"

@@ -23,8 +23,10 @@ export function useShellSync(): void {
       bridge.app.getInfo(),
       bridge.api.getState(),
       bridge.workspace.list(),
-    ]).then(([snapshot, prefs, theme, info, api, workspaces]) => {
+      bridge.autoMorph.get(),
+    ]).then(([snapshot, prefs, theme, info, api, workspaces, autoMorph]) => {
       if (!active) return;
+      if (autoMorph.ok) store.setAutoMorph(autoMorph.value);
       if (snapshot.ok) store.receiveSnapshot(snapshot.value);
       if (workspaces.ok) useWorkspaces.getState().hydrate(workspaces.value);
       if (prefs.ok) store.setPreferences(prefs.value);
@@ -41,6 +43,7 @@ export function useShellSync(): void {
     const offs = [
       bridge.browser.onStateChanged((snapshot) => useShell.getState().receiveSnapshot(snapshot)),
       bridge.preferences.onChanged((prefs) => useShell.getState().setPreferences(prefs)),
+      bridge.autoMorph.onChanged((prefs) => useShell.getState().setAutoMorph(prefs)),
       bridge.theme.onChanged((theme) => {
         useShell.getState().setTheme(theme);
         applyResolvedTheme(theme.resolved);

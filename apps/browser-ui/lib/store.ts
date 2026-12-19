@@ -3,6 +3,8 @@
 import type {
   ApiConnectionState,
   AppInfo,
+  AutoMorphCommand,
+  AutoMorphPreferences,
   BrowserCommand,
   BrowserCommandResult,
   BrowserPreferences,
@@ -18,7 +20,14 @@ import { getBridge } from "./bridge";
 
 export type PaletteMode = "current" | "new-tab";
 export type SettingsSection =
-  "general" | "appearance" | "search" | "sidebar" | "privacy" | "shortcuts" | "about";
+  | "general"
+  | "appearance"
+  | "search"
+  | "sidebar"
+  | "connection"
+  | "privacy"
+  | "shortcuts"
+  | "about";
 export type Overlay =
   { kind: "palette"; mode: PaletteMode } | { kind: "settings"; section: SettingsSection };
 
@@ -31,6 +40,8 @@ interface ShellState {
   connected: boolean | null;
   snapshot: BrowserSnapshot | null;
   preferences: BrowserPreferences | null;
+  /** Mirror of main's Auto Morph choices (AD-47). Off with no sites until the user opts in. */
+  autoMorph: AutoMorphPreferences | null;
   theme: ThemeState | null;
   appInfo: AppInfo | null;
   api: ApiConnectionState | null;
@@ -46,6 +57,7 @@ interface ShellState {
 
   receiveSnapshot(snapshot: BrowserSnapshot): void;
   setPreferences(preferences: BrowserPreferences): void;
+  setAutoMorph(autoMorph: AutoMorphPreferences): void;
   setTheme(theme: ThemeState): void;
   setConnection(state: Partial<Pick<ShellState, "connected" | "appInfo" | "api">>): void;
   openOverlay(overlay: Overlay): void;
@@ -62,6 +74,7 @@ export const useShell = create<ShellState>()((set, get) => ({
   connected: null,
   snapshot: null,
   preferences: null,
+  autoMorph: null,
   theme: null,
   appInfo: null,
   api: null,
@@ -79,6 +92,7 @@ export const useShell = create<ShellState>()((set, get) => ({
     set({ snapshot });
   },
   setPreferences: (preferences) => set({ preferences }),
+  setAutoMorph: (autoMorph) => set({ autoMorph }),
   setTheme: (theme) => set({ theme }),
   setConnection: (state) => set(state),
   openOverlay: (overlay) => set({ overlay }),
@@ -110,6 +124,17 @@ export async function runCommand(command: BrowserCommand): Promise<BrowserComman
 export async function updatePreferences(patch: BrowserPreferencesPatch): Promise<void> {
   const result = await getBridge()?.preferences.set(patch);
   if (result?.ok) useShell.getState().setPreferences(result.value);
+}
+
+/** Main validates every Auto Morph change; a rejection is shown, never assumed to succeed. */
+export async function autoMorphCommand(command: AutoMorphCommand): Promise<boolean> {
+  const result = await getBridge()?.autoMorph.command(command);
+  if (result?.ok) {
+    useShell.getState().setAutoMorph(result.value);
+    return true;
+  }
+  useShell.getState().showMessage(result?.error.message ?? "Desktop unavailable.");
+  return false;
 }
 
 export async function setThemePreference(preference: ThemePreference): Promise<void> {

@@ -4,7 +4,7 @@ import { resolveItem } from "@morph/action-engine";
 import { sameSnapshot, type WorkspaceSource } from "@morph/contracts";
 import { Generated } from "@morph/openui-runtime";
 import { ArrowUpRight, BookOpen, RefreshCw, X } from "lucide-react";
-import { Component, type ReactNode, useState } from "react";
+import { Component, type ReactNode, useRef, useState } from "react";
 import { tabsById, useShell } from "../../lib/store";
 import {
   hostOf,
@@ -15,9 +15,10 @@ import {
 } from "../../lib/workspaces";
 import { Favicon } from "../shell/favicon";
 import { surfaceSources } from "../shell/morph-view";
+import { Progress } from "../shell/progress";
 import { WorkspaceComposer } from "./workspace-composer";
 
-const busyStates = new Set(["capturing", "analyzing", "generating", "streaming"]);
+const busyStates = new Set(["capturing", "confirming", "analyzing", "generating", "streaming"]);
 const statusText: Record<WorkspaceSource["status"], string> = {
   pending: "Waiting",
   capturing: "Reading…",
@@ -50,7 +51,10 @@ export function WorkspaceView({ workspaceId }: { workspaceId: string }) {
   const snapshot = useShell((s) => s.snapshot);
   const showMessage = useShell((s) => s.showMessage);
   const [inspect, setInspect] = useState<string | null>(null);
+  const started = useRef<{ generationId: string; at: number } | null>(null);
   if (!event) return null;
+  if (started.current?.generationId !== event.generationId)
+    started.current = { generationId: event.generationId, at: Date.now() };
   const tabs = tabsById(snapshot);
   const busy = busyStates.has(event.state);
   const ready = event.state === "completed";
@@ -71,11 +75,17 @@ export function WorkspaceView({ workspaceId }: { workspaceId: string }) {
         destination,
       }).then((ok) => ok && show(null));
   };
-  // Refresh is explicit: it re-reads the same tabs as they are now, never other tabs.
-  const current = event.sources.flatMap((s) => {
+  // Refresh is explicit: it re-reads the same tabs as they are now, never other tabs. A tab that
+  // closed or became unusable is still sent by its old identity, so main names it and asks
+  // before continuing with fewer sources instead of silently dropping it (AD-47).
+  const current = event.sources.map((s) => {
     const tab = tabs.get(s.tabId);
-    return tab && !sourceIneligibility(tab) ? [sourceRef(tab)] : [];
+    return tab && !sourceIneligibility(tab)
+      ? sourceRef(tab)
+      : { tabId: s.tabId, pageInstanceId: s.pageInstanceId, navigationEpoch: s.navigationEpoch };
   });
+  const decide = (type: "continue" | "cancel") =>
+    void workspaceCommand({ type, workspaceId, generationId: event.generationId });
   const refresh = () => {
     if (busy || !current.length) return;
     setInspect(null);
@@ -157,12 +167,31 @@ export function WorkspaceView({ workspaceId }: { workspaceId: string }) {
       <div className="mv-body">
         <div className="mv-scroll">
           <div className="mv-content">
+            {busy && event.state !== "confirming" && (
+              <Progress state={event.state} since={started.current.at} />
+            )}
             {event.message && (
-              <div className="mv-status" role="status">
+              <div
+                className="mv-status"
+                role={event.state === "confirming" ? "alert" : "status"}
+                data-testid="workspace-status"
+              >
                 <span>{event.message}</span>
-                {event.state === "stale" && current.length > 0 && (
+                {event.state === "confirming" && (
+                  <span className="ws-decide">
+                    <button type="button" onClick={() => decide("continue")}>
+                      Continue with {event.sources.filter((s) => s.status === "captured").length} of{" "}
+                      {event.sources.length}
+                    </button>
+                    <button type="button" onClick={() => decide("cancel")}>
+                      Stop
+                    </button>
+                  </span>
+                )}
+                {(event.state === "stale" || event.state === "failed") && current.length > 0 && (
                   <button type="button" onClick={refresh}>
-                    Refresh
+                    <RefreshCw size={16} />
+                    {event.state === "stale" ? "Refresh" : "Try again"}
                   </button>
                 )}
               </div>

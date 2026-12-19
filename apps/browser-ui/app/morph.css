@@ -624,3 +624,67 @@
     min-width: 168px;
   }
 }
+/* Real stage progress (AD-47): no percentages, no looping animation. */
+.mv-progress {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+  font: 400 12px / 16px var(--morph-font-sans);
+  color: var(--morph-text-secondary);
+}
+.mv-progress ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mv-progress li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.mv-progress li::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+}
+.mv-progress li[data-stage="done"]::before,
+.mv-progress li[data-stage="current"]::before {
+  background: currentColor;
+}
+.mv-progress li[data-stage="current"] {
+  color: var(--morph-text-primary);
+  font-weight: 500;
+}
+.mv-elapsed {
+  font-family: var(--morph-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.mv-auto {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  font: 400 12px / 16px var(--morph-font-sans);
+  color: var(--morph-text-secondary-chrome);
+}
+.mv .mv-auto-action {
+  min-height: 26px;
+  padding: 2px 8px;
+  font-size: 12px;
+}
+.ws-decide {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.mv[data-state="confirming"] .mv-status {
+  color: var(--morph-warning);
+}
