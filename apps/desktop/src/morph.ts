@@ -5,9 +5,12 @@ import {
   type ContextPack,
   type LocalCollection,
   libraryVersion,
+  type MediaRequest,
+  type MediaResult,
   type MorphCommand,
   MorphError,
   type MorphEvent,
+  mediaRegistry,
   type SnapshotInfo,
   type SnapshotKey,
 } from "@morph/contracts";
@@ -15,6 +18,7 @@ import type { ApiSupervisor } from "./api-supervisor.js";
 import type { BrowserController } from "./browser/controller.js";
 import { gatherCollections } from "./collections.js";
 import type { LocalContext } from "./context.js";
+import type { MediaResolver } from "./media.js";
 
 type Start = Extract<MorphCommand, { type: "start" }>;
 interface Ports {
@@ -27,6 +31,8 @@ interface Ports {
   api: Pick<ApiSupervisor, "state" | "generate">;
   eligible: (source: SnapshotInfo) => Promise<boolean>;
   emit: (event: MorphEvent) => void;
+  /** Resolves registered source images (P14D). Absent in tests that do not display media. */
+  media?: Pick<MediaResolver, "resolve" | "forget">;
   /** Auto Morph: the page passed capture and has relevant content. */
   onEligible?: (tabId: string) => void;
 }
@@ -154,6 +160,7 @@ class Job {
     const cancel = this.state === "loading" || this.state === "capturing";
     this.send(state, message, { diagnostics });
     this.abort.abort();
+    if (this.key) this.ports.media?.forget(this.key.snapshotId);
     delete this.cache;
     delete this.pack;
     this.collections = [];
@@ -386,6 +393,41 @@ export class MorphCoordinator {
   close() {
     for (const job of this.jobs.values()) job.stop("cancelled", "Window closed.");
     this.jobs.clear();
+  }
+  /**
+   * One registered image of the requesting generation's pinned snapshot (P14D). The request names
+   * an asset id only. The job, document identity, live pin and the image's own evidence must all
+   * still be current; anything else is reported as stale or unregistered, never substituted.
+   */
+  async media(request: MediaRequest): Promise<MediaResult> {
+    const { browser, context } = this.ports;
+    const unavailable = (reason: "stale" | "unregistered"): MediaResult => ({
+      status: "unavailable",
+      asset: request.asset,
+      reason,
+    });
+    const job = this.jobs.get(request.tabId);
+    const page = browser.capturePage(request.tabId);
+    if (
+      !job ||
+      !job.key ||
+      !job.pack ||
+      job.request.generationId !== request.generationId ||
+      job.request.pageInstanceId !== request.pageInstanceId ||
+      job.request.navigationEpoch !== request.navigationEpoch ||
+      page?.pageInstanceId !== request.pageInstanceId ||
+      page.navigationEpoch !== request.navigationEpoch ||
+      !["generating", "streaming", "completed", "loading"].includes(job.state) ||
+      !context.valid(job.key)
+    )
+      return unavailable("stale");
+    const key = job.key;
+    const asset = mediaRegistry(job.pack.records).find((a) => a.id === request.asset);
+    const record = asset && job.pack.records[asset.index];
+    if (!asset || !record || !this.ports.media) return unavailable("unregistered");
+    if (!(await context.resolves(record.reference)) || !context.valid(key))
+      return unavailable("stale");
+    return this.ports.media.resolve(key.snapshotId, asset);
   }
   async command(cmd: MorphCommand) {
     const { browser, capture, context } = this.ports;

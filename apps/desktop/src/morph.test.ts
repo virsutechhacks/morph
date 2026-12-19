@@ -12,8 +12,8 @@ import { draft, fixture } from "../../../packages/ai-orchestrator/test/fixture.j
 import type { Generate } from "./generation-client.js";
 import { MorphCoordinator } from "./morph.js";
 
-async function setup() {
-  const input = await fixture(),
+async function setup(images = 0) {
+  const input = await fixture("Orchid flowers", 1, "flowers", 2, 0, images),
     { pack, generationId } = input;
   const source = pack.sources[0];
   if (!source) throw new Error("Missing source");
@@ -291,4 +291,63 @@ test("a manual request on another tab is never cancelled by switching tabs", asy
   browser.activeTabId = "tab_other";
   coordinator.prune();
   expect(signal.aborted).toBe(false);
+});
+
+test("source media resolves only registered assets of the live generation and document", async () => {
+  const { coordinator, start, entered, gate, events, ports, context, browser } = await setup(2);
+  const media = {
+    resolve: vi.fn(async (_snapshot: string, asset: { id: string }) => ({
+      status: "ready" as const,
+      asset: asset.id,
+      dataUrl: "data:image/png;base64,AAAA",
+      width: 1,
+      height: 1,
+    })),
+    forget: vi.fn(),
+  };
+  Object.assign(ports, { media });
+  await coordinator.command(start);
+  await entered.promise;
+  const request = {
+    tabId: start.tabId,
+    pageInstanceId: start.pageInstanceId,
+    navigationEpoch: start.navigationEpoch,
+    generationId: start.type === "start" ? start.generationId : "",
+    asset: "m1",
+  };
+  gate.resolve();
+  await vi.waitFor(() => expect(events.at(-1)?.state).toBe("completed"));
+  expect(await coordinator.media(request)).toMatchObject({ status: "ready", asset: "m1" });
+  const snapshot = events.find((e) => e.pack)?.pack?.sources[0]?.key.snapshotId;
+  expect(media.resolve).toHaveBeenCalledWith(
+    snapshot,
+    expect.objectContaining({
+      id: "m1",
+      media: expect.objectContaining({ src: "https://upload.example.org/figure-0.png" }),
+    }),
+  );
+  // Unregistered ids, other generations, other tabs and other documents never resolve.
+  expect(await coordinator.media({ ...request, asset: "m9" })).toMatchObject({
+    status: "unavailable",
+    reason: "unregistered",
+  });
+  for (const other of [
+    { ...request, generationId: crypto.randomUUID() },
+    { ...request, tabId: "tab_other0" },
+    { ...request, navigationEpoch: request.navigationEpoch + 1 },
+  ])
+    expect(await coordinator.media(other)).toMatchObject({
+      status: "unavailable",
+      reason: "stale",
+    });
+  // Revoked image evidence or an invalid pin is stale, never substituted.
+  context.resolves.mockResolvedValueOnce(false);
+  expect(await coordinator.media(request)).toMatchObject({ reason: "stale" });
+  context.valid.mockReturnValue(false);
+  expect(await coordinator.media(request)).toMatchObject({ reason: "stale" });
+  expect(media.resolve).toHaveBeenCalledTimes(1);
+  // Ending the job releases the snapshot's cached images.
+  coordinator.prune();
+  expect(media.forget).toHaveBeenCalledWith(snapshot);
+  void browser;
 });

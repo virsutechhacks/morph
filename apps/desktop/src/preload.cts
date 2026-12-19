@@ -35,6 +35,8 @@ const bridge: MorphBridge = {
         return Promise.resolve(noGesture);
       return invoke("morph:command", request);
     },
+    // Display of a registered image needs no gesture; main checks the generation and registry.
+    media: (request) => invoke("morph:media", request),
     onProgress: (listener) => subscribe("morph:progress", listener),
   },
   workspace: {

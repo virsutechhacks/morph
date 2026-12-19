@@ -18,6 +18,7 @@ import { contextRequestSchema, databaseStatusSchema, inspectionSchema } from "./
 import { credentialStatusSchema, gatewayKeyInputSchema } from "./credentials.js";
 import { resultSchema } from "./errors.js";
 import { morphCommandSchema, morphEventSchema } from "./generation.js";
+import { mediaRequestSchema, mediaResultSchema } from "./media.js";
 import {
   captureCancelRequestSchema,
   captureCancelResultSchema,
@@ -53,6 +54,8 @@ export type AppInfo = z.infer<typeof appInfoSchema>;
  */
 export const ipcContract = {
   "morph:command": { request: morphCommandSchema, response: resultSchema(z.null()) },
+  // One registered image of the requesting generation's pinned snapshot (P14D). Never a URL.
+  "morph:media": { request: mediaRequestSchema, response: resultSchema(mediaResultSchema) },
   "workspace:command": { request: workspaceCommandSchema, response: resultSchema(z.null()) },
   "workspace:list": {
     request: z.undefined(),
@@ -160,6 +163,7 @@ export type IpcEventPayload<C extends IpcEventChannel> = z.infer<(typeof ipcEven
 export interface MorphBridge {
   generation: {
     command(request: IpcRequest<"morph:command">): Promise<IpcResponse<"morph:command">>;
+    media(request: IpcRequest<"morph:media">): Promise<IpcResponse<"morph:media">>;
     onProgress(listener: (event: IpcEventPayload<"morph:progress">) => void): () => void;
   };
   workspace: {

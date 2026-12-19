@@ -22,7 +22,7 @@ import { app, BrowserWindow, nativeTheme, safeStorage, session } from "electron"
 import { AnalysisCoordinator } from "./analysis.js";
 import { ApiSupervisor } from "./api-supervisor.js";
 import { AutoMorph } from "./automorph.js";
-import { configureBrowsingSession } from "./browser/browsing-session.js";
+import { browsingSession, configureBrowsingSession } from "./browser/browsing-session.js";
 import { BrowserController } from "./browser/controller.js";
 import {
   installApplicationMenu,
@@ -38,6 +38,8 @@ import { CredentialStore } from "./credentials.js";
 import { broadcast, handle, trustWebContents, untrustWebContents } from "./ipc.js";
 import { isTrustedUrl } from "./ipc-security.js";
 import { ObservationLeases } from "./leases.js";
+import { MediaResolver } from "./media.js";
+import { electronMediaPorts } from "./media-session.js";
 import { MorphCoordinator } from "./morph.js";
 import { APP_ORIGIN, devServerUrl, preloadPath, uiRoot } from "./paths.js";
 import { JsonPreferencesRepository, PreferencesService } from "./preferences.js";
@@ -278,6 +280,7 @@ function autoMorphReady(): AutoMorph {
 
 function registerIpc(): void {
   handle("morph:command", (command) => done(() => morph.command(command)));
+  handle("morph:media", async (request) => ({ ok: true, value: await morph.media(request) }));
   handle("workspace:command", (command) => done(() => workspaces.command(command)));
   handle("workspace:list", () => ({ ok: true, value: workspaces.list() }));
   handle("app:get-info", () => {
@@ -452,6 +455,7 @@ void app.whenReady().then(() => {
       autoMorph?.progress(event);
     },
     onEligible: (tabId) => autoMorph?.eligible(tabId),
+    media: new MediaResolver(electronMediaPorts(browsingSession().getUserAgent())),
   });
   autoMorph = new AutoMorph({
     load: () => preferences.autoMorph,
