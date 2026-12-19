@@ -48,6 +48,10 @@ test("FTS5 and context are bound to selected captures, revisions, navigation and
     await expect(inspector.getByTestId("ranked-records")).toContainText("Graphite Notebook");
     await expect(inspector.getByTestId("ranked-records")).toContainText("Shadow DOM");
     await expect(inspector).toContainText("24,000");
+    const analysis = inspector.getByRole("region", { name: "Semantic analysis" });
+    await expect(analysis).toContainText("may use request data for training");
+    await expect(analysis.getByRole("button", { name: "Analyze selection" })).toBeDisabled();
+    await expect(analysis).toContainText(/google\/gemini-.*-free/);
     await expect(inspector).toContainText(a.snapshotId);
     await inspector.getByRole("checkbox", { name: /Capture Article/ }).uncheck();
     await inspector.getByRole("button", { name: "Build context" }).click();
@@ -70,6 +74,20 @@ test("FTS5 and context are bound to selected captures, revisions, navigation and
     ).toBe(true);
     expect(single.value.pack.records.some((r) => r.instructionLike)).toBe(true);
     expect(JSON.stringify(single.value)).not.toContain("Graphite Notebook");
+    const rejected = await page.evaluate(
+      ({ key, pack }) =>
+        window.morph?.analysis.start({
+          generationId: crypto.randomUUID(),
+          consent: true,
+          requestId: pack.requestId,
+          context: { objective: pack.objective, sources: [key] },
+        }),
+      { key: updated.key, pack: single.value.pack },
+    );
+    expect(rejected).toMatchObject({
+      ok: true,
+      value: { state: "failed", error: { code: "analysis.ineligible" } },
+    });
     const both = await inspect(page, [updated.key, b], "Shadow Graphite");
     if (!both?.ok) throw new Error(both?.error.code);
     expect(

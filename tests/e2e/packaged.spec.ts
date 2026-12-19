@@ -54,6 +54,11 @@ test("packaged app serves the static export with no Next server and starts the m
       ok: false,
       error: { code: "capture.unavailable" },
     });
+    expect(
+      await page.evaluate(() =>
+        window.morph?.analysis.cancel({ generationId: crypto.randomUUID() }),
+      ),
+    ).toMatchObject({ ok: false, error: { code: "capture.unavailable" } });
     const capture = await page.evaluate(() =>
       window.morph?.capture.page({ tabId: "tab_packaged-check", pageInstanceId: 1 }),
     );

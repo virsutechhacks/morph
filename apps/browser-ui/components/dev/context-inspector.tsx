@@ -5,6 +5,8 @@ import { Button } from "@morph/design-system";
 import { useEffect, useRef, useState } from "react";
 import { getBridge } from "../../lib/bridge";
 
+import { AnalysisInspector } from "./analysis-inspector";
+
 type Status = DatabaseStatus & { failedTabs: string[] };
 
 export function ContextInspector({ activeId }: { activeId: string | null }) {
@@ -13,6 +15,7 @@ export function ContextInspector({ activeId }: { activeId: string | null }) {
   const [pins, setPins] = useState<SnapshotKey[] | null>(null);
   const [objective, setObjective] = useState("");
   const [result, setResult] = useState<Inspection | null>(null);
+  const [stale, setStale] = useState(false);
   const [pending, setPending] = useState(false);
   const generation = useRef(0);
   const inspected = useRef<SnapshotKey[]>([]);
@@ -23,6 +26,7 @@ export function ContextInspector({ activeId }: { activeId: string | null }) {
     function refresh(changedTab?: string) {
       const ticket = ++version;
       if (inspected.current.some((source) => source.tabId === changedTab)) {
+        setStale(true);
         generation.current++;
         setPending(false);
         setResult(null);
@@ -63,12 +67,15 @@ export function ContextInspector({ activeId }: { activeId: string | null }) {
   const sources =
     pins ?? status?.snapshots.filter((s) => s.key.tabId === activeId).map((s) => s.key) ?? [];
   function invalidate() {
+    setStale(false);
+    inspected.current = [];
     generation.current++;
     setPending(false);
     setResult(null);
     setError("");
   }
   async function inspect() {
+    setStale(false);
     const ticket = ++generation.current;
     inspected.current = sources;
     setError("");
@@ -164,6 +171,7 @@ export function ContextInspector({ activeId }: { activeId: string | null }) {
             </Button>
           )}
           {error ? <p role="alert">{error}</p> : null}
+          {stale ? <p role="status">Context stale. A selected source changed.</p> : null}
           {result ? <ContextResults result={result} /> : null}
         </div>
       ) : null}
@@ -184,6 +192,7 @@ function ContextResults({ result }: { result: Inspection }) {
       <p>
         Search {searchMs.toFixed(1)} ms · Assembly {assemblyMs.toFixed(1)} ms
       </p>
+      <AnalysisInspector key={pack.requestId} pack={pack} />
       {pack.limitations.length ? <p>{pack.limitations.join(" · ")}</p> : null}
       {pack.excluded.map((e) => (
         <p key={e.tabId}>
