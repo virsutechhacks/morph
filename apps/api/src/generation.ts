@@ -1,6 +1,7 @@
 import {
   GenerationService,
   gateway,
+  type PlanningRejection,
   SemanticService,
   streamingGateway,
 } from "@morph/ai-orchestrator";
@@ -34,12 +35,18 @@ export class SessionBudget {
   }
 }
 export type Ledger = Pick<SessionBudget, "claim" | "stop" | "consumed">;
+type Rejections = (record: PlanningRejection) => void;
 
 /**
  * One service per key, so the in-memory analysis reuse survives between requests. A replaced or
  * removed key takes effect on the next request; a running request keeps its transport.
  */
-function service(config: ApiEnvironment, budget: Ledger, credential: GatewayCredential) {
+function service(
+  config: ApiEnvironment,
+  budget: Ledger,
+  credential: GatewayCredential,
+  rejections?: Rejections,
+) {
   let current: { key: string; service: GenerationService } | null = null;
   return () => {
     const key = credential.key;
@@ -52,6 +59,7 @@ function service(config: ApiEnvironment, budget: Ledger, credential: GatewayCred
             budget,
             model: config.MORPH_ANALYSIS_MODEL,
             transport: gateway(key),
+            ...(rejections ? { rejections } : {}),
           }),
           config.MORPH_GENERATION_MODEL,
           streamingGateway(key),
@@ -133,8 +141,15 @@ export function registerGeneration(
   config: ApiEnvironment,
   budget: Ledger,
   credential: GatewayCredential,
+  rejections?: Rejections,
 ) {
-  route(app, "/v1/morph", 14500, generationInputSchema, service(config, budget, credential));
+  route(
+    app,
+    "/v1/morph",
+    14500,
+    generationInputSchema,
+    service(config, budget, credential, rejections),
+  );
 }
 
 /** Multi-source workspaces: a 24k pack plus collection summaries. */
@@ -143,6 +158,13 @@ export function registerWorkspace(
   config: ApiEnvironment,
   budget: Ledger,
   credential: GatewayCredential,
+  rejections?: Rejections,
 ) {
-  route(app, "/v1/workspace", 27500, workspaceInputSchema, service(config, budget, credential));
+  route(
+    app,
+    "/v1/workspace",
+    27500,
+    workspaceInputSchema,
+    service(config, budget, credential, rejections),
+  );
 }

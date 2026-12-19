@@ -11,6 +11,7 @@ import Fastify, { type FastifyInstance } from "fastify";
 import { registerAnalysis } from "./analysis.js";
 import { GatewayCredential } from "./credential.js";
 import { registerGeneration, registerWorkspace, SessionBudget } from "./generation.js";
+import { planningLog } from "./planning-log.js";
 
 export const API_VERSION = "0.0.0";
 
@@ -52,18 +53,23 @@ export function buildServer({
     }
   });
 
-  // Development spends only recorded benchmark claims. AD-47 authorizes the shared P12 ledger;
-  // the earlier P9 and P10 flags no longer enable dispatch. Packaged builds keep one in-memory
-  // allowance per API session, shared by Morph and workspaces.
-  const paused = !!devEnvFile && config.MORPH_P12_AUTHORIZED !== "yes";
+  // Development spends only recorded benchmark claims. AD-48 authorizes the shared P12
+  // verification ledger; the earlier P9, P10 and P12 flags no longer enable dispatch. Only that
+  // authorized benchmark retains rejected plans, in a restricted ignored file. Packaged builds
+  // keep one in-memory allowance per API session, shared by Morph and workspaces, and never
+  // retain responses.
+  const paused = !!devEnvFile && config.MORPH_P12V_AUTHORIZED !== "yes";
   const generationPaused = paused;
   const workspacePaused = paused;
   if (!paused) {
     const budget = devEnvFile
-      ? new Budget(join(dirname(devEnvFile), ".p12-budget"), "p12")
+      ? new Budget(join(dirname(devEnvFile), ".p12v-budget"), "p12v")
       : new SessionBudget();
-    registerGeneration(app, config, budget, credential);
-    registerWorkspace(app, config, budget, credential);
+    const rejections = devEnvFile
+      ? planningLog(join(dirname(devEnvFile), ".planning-diagnostics"))
+      : undefined;
+    registerGeneration(app, config, budget, credential, rejections);
+    registerWorkspace(app, config, budget, credential, rejections);
   }
   if (devEnvFile) registerAnalysis(app, config, devEnvFile);
 

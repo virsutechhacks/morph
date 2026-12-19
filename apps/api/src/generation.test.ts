@@ -1,4 +1,12 @@
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gateway, streamingGateway } from "@morph/ai-orchestrator";
@@ -15,7 +23,7 @@ vi.mock("openai", () => ({
   },
 }));
 
-import type { GenerationFrame } from "@morph/contracts";
+import type { ApiEnvironment, GenerationFrame } from "@morph/contracts";
 import { afterEach, expect, test, vi } from "vitest";
 import { draft, fixture } from "../../../packages/ai-orchestrator/test/fixture.js";
 import { generationClient } from "../../desktop/src/generation-client.js";
@@ -201,35 +209,40 @@ test("workspace streams validate every source, and earlier phase flags no longer
   }
 });
 
-test("Morph and workspaces share the seven P12 claims across API restarts", async ({
+test("Morph and workspaces share the three P12 verification claims and retain rejected plans privately", async ({
   onTestFinished,
 }) => {
-  const root = mkdtempSync(join(tmpdir(), "morph-p12-api-"));
+  const root = mkdtempSync(join(tmpdir(), "morph-p12v-api-"));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
-  for (const [name, count] of [
+  const earlier = [
     [".p8-budget", 3],
     [".p9-budget", 11],
     [".p10-budget", 3],
-    [".p12-budget", 3],
-  ] as const) {
+    [".p12-budget", 7],
+  ] as const;
+  for (const [name, count] of earlier) {
     mkdirSync(join(root, name));
     for (let n = 1; n <= count; n++) writeFileSync(join(root, name, String(n)), "", { flag: "wx" });
   }
-  const dir = join(root, ".p12-budget");
+  mkdirSync(join(root, ".p12v-budget"));
+  const dir = join(root, ".p12v-budget");
   const claims: number[] = [];
+  const rejected = JSON.stringify({ ...draft, groups: [{ role: "topic", evidence: ["e99"] }] });
+  let first = true;
   vi.mocked(gateway).mockReturnValue(async () => {
     claims.push(readdirSync(dir).length);
-    return { text: JSON.stringify(draft), finish: "stop", usage: null };
+    const text = first ? rejected : JSON.stringify(draft);
+    first = false;
+    return { text, finish: "stop", usage: null };
   });
   vi.mocked(streamingGateway).mockReturnValue(async (_m, _p, _s, delta) => {
     claims.push(readdirSync(dir).length);
     delta('root=Stack([Paragraph("e1")])');
     return null;
   });
-  async function run(route: "morph" | "workspace") {
+  async function run(route: "morph" | "workspace", flags: Partial<ApiEnvironment>) {
     const sessionToken = crypto.randomUUID();
-    const config = loadConfig({ env: {}, gatewayKey: "fixture" });
-    config.MORPH_P12_AUTHORIZED = "yes";
+    const config = { ...loadConfig({ env: {}, gatewayKey: "fixture" }), ...flags };
     const app = buildServer({ sessionToken, config, devEnvFile: join(root, ".env.local") });
     const url = await app.listen({ host: "127.0.0.1", port: 0 });
     try {
@@ -244,15 +257,29 @@ test("Morph and workspaces share the seven P12 claims across API restarts", asyn
       await app.close();
     }
   }
-  await run("morph");
-  await run("workspace");
-  await expect(run("morph")).rejects.toMatchObject({ code: "gateway.budget_exhausted" });
-  expect(claims).toEqual([4, 5, 6, 7]);
-  expect(readdirSync(dir)).toHaveLength(7);
-  for (const [name, count] of [
-    [".p8-budget", 3],
-    [".p9-budget", 11],
-    [".p10-budget", 3],
-  ] as const)
-    expect(readdirSync(join(root, name))).toHaveLength(count);
+  // The P12 flag alone no longer dispatches.
+  await expect(run("morph", { MORPH_P12_AUTHORIZED: "yes" })).rejects.toBeTruthy();
+  expect(claims).toEqual([]);
+  const authorized = { MORPH_P12V_AUTHORIZED: "yes" } as const;
+  // A rejected plan, its repair and the generation take all three claims.
+  await run("morph", authorized);
+  await expect(run("workspace", authorized)).rejects.toMatchObject({
+    code: "gateway.budget_exhausted",
+  });
+  expect(claims).toEqual([1, 2, 3]);
+  expect(readdirSync(dir)).toHaveLength(3);
+  for (const [name, count] of earlier) expect(readdirSync(join(root, name))).toHaveLength(count);
+  // The rejected response is retained once, readable only by the user, with its reasons.
+  const diagnostics = join(root, ".planning-diagnostics");
+  expect(statSync(diagnostics).mode & 0o777).toBe(0o700);
+  const file = join(diagnostics, "rejections.jsonl");
+  expect(statSync(file).mode & 0o777).toBe(0o600);
+  const lines = readFileSync(file, "utf8").trim().split("\n");
+  expect(lines).toHaveLength(1);
+  expect(JSON.parse(lines[0] ?? "")).toMatchObject({
+    code: "analysis.invalid_evidence",
+    text: rejected,
+    reasons: [{ kind: "unknown-alias", path: "groups.0.evidence.0" }],
+  });
+  expect(lines[0]).not.toContain("fixture");
 });

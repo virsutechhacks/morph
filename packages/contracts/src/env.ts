@@ -22,6 +22,8 @@ function backendSchema() {
     MORPH_P10_AUTHORIZED: z.literal("yes").optional(),
     /** AD-47: development dispatch for Morph and workspaces spends only P12 claims. */
     MORPH_P12_AUTHORIZED: z.literal("yes").optional(),
+    /** AD-48: the final P12 workspace verification spends only P12 verification claims. */
+    MORPH_P12V_AUTHORIZED: z.literal("yes").optional(),
     MORPH_P8_AUTHORIZED: z.literal("yes").optional(),
     MORPH_P8_VERIFIED_FREE_MODEL: analysisModelSchema.optional(),
   });
