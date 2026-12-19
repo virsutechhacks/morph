@@ -1,21 +1,25 @@
-# Phase 9 Gateway recovery handoff, 2026-12-19
+# Phase 9 parser compatibility handoff, 2026-12-19
 
-**C30 was approved and executed. P9 and F04 remain blocked at live validation.** [Report and exact commands](../engineering/P9_MORPH.md) · [Original](../design/screenshots/p9-recovery/news-original.png) · [Morph failure](../design/screenshots/p9-recovery/news-failure.png) · [Decision record](../decisions/OPEN_ITEMS.md)
+**P9 and manual F04 passed live verification and await architect review.** C31 records the owner's parser recovery instruction. [Report and commands](../engineering/P9_MORPH.md) · [Decision](../decisions/OPEN_ITEMS.md) · [Registry](../tasks/REGISTRY.md)
 
-## Live result
+## Evidence
 
-The production Electron workflow captured public Hacker News revision 1 with consent. The truncated three-record pack matched a second lookup. Flash validated a fresh plan. Hydrogen returned HTTP 200 and `stop` on both the first generation and its single approved repair with the same plan. Both failed the local program validator under `syntax`. Zero previews or generated components rendered. No live interaction, generated value, theme or Original-to-completed-Morph verification was possible. The operation failed in 31.477 seconds and used 14,575 reported tokens.
+The controlled synthetic Hydrogen response began with an OpenUI content marker. The previous validator rejected the marker at line 1, column 1. The official parser accepted seven statements with no errors. Repeated offline replay of the original content chunks passed after the correction. The restricted temporary response and scripts were removed. No raw responses were committed. The discarded C30 responses cannot be independently classified.
 
-C29 discarded its exact unsuccessful finish. Both C30 completions exceeded the old 2,048-token ceiling. That supports a possible explanation for C29 but cannot establish it. The C30 blocker is local validation. The original responses were never logged. After C30, finer offline rejection categories distinguished framing, vocabulary, structure, lossless serialization, evidence and lang-core failures without weakening validation. The exact failed rule cannot be recovered retrospectively. Diagnose the specific rule before changing the accepted syntax.
+The production app opened Hacker News with a fresh isolated profile. Flash produced a verified plan and Hydrogen generated the interface on its first attempt. The official Renderer received four validated previews. The first component was visible after 19.138 s and completion took 19.813 s. All 8 bindings and 7 cited values matched the pinned capture. Search, sort, filtering, citation inspection, source navigation and same-document Original/Morph switching passed.
 
-## Budget and boundary
+[Original](../design/screenshots/p9-parser/news-original.png) · [Light](../design/screenshots/p9-parser/news-light.png) · [Dark](../design/screenshots/p9-parser/news-dark.png) · [Narrow](../design/screenshots/p9-parser/news-narrow.png) · [Source inspection](../design/screenshots/p9-parser/news-source.png)
 
-Preserve the ignored empty claim files in `apps/api/.p8-budget/` (1–3) and `apps/api/.p9-budget/` (1–8). P9 slots 1–3 cover the earlier isolation incident, 4–5 cover C29, and 6–8 cover C30. **11/12 combined requests are consumed. The final request is protected.** Both development authorization flags were verified off. No active plan survives the closed session. Another live workflow requires fresh consent and separate authorization for at least two dispatches.
+The selected pack was truncated to three records. The list showed two linked stories, so the links-only filter retained both. Generic labels and repeated separators make records dense. The generated LoadMore and separate OpenSource shortcut were not clicked in the live run. The offline suite covers their renderer and command paths. Auto Morph, multi-tab AI and packaged key entry remain deferred.
+
+## Ledger and execution boundary
+
+Preserve the ignored empty markers in `apps/api/.p8-budget/` (1–3) and `apps/api/.p9-budget/` (1–11). C31 used P9 slot 9 for the synthetic diagnostic, 10 for live analysis and 11 for generation. Combined use is **14/16** with the unused repair and one protected request. Both authorization flags were verified off. No implicit retries, BYOK, paid fallback or credential exposure. No additional dispatch is authorized.
 
 ## Repository and checks
 
-Local branch `phase-7-context` started clean at `b3b55ba`. Commits `19897db` and `26d4409` record approval and accounting, `3ff4628` covers the adapter, services, validator and contracts, `b1e478d` covers the desktop relay and measurement harness, and `980f658` distinguishes validation rules. This documentation commit updates the architecture, contracts, decisions, P9/F04 records, screenshots, registry and handoff. No dependency changes, remote push, history rewrite or Phase 10 work.
+The local branch `phase-7-context` started clean at `c0c3cff`. Commit `1660b47` records C31 and the expanded restart-safe ledger. Commit `73d5eef` applies the official parser and adds compatibility, streaming and security regressions. This documentation commit records the live result, captures, architecture, decisions, registry and handoff. No dependency change, history rewrite, push or Phase 10 work.
 
-Build, typecheck, lint and unsigned macOS arm64 packaging passed. The initial pre-existing package timed out opening About. Both full runs after rebuilding passed. Final results were 359 unit and integration tests, 63 offline E2E passes and 16 opt-in skips. Isolation tests blocked synthetic requests before sockets opened. The separately authorized live test failed as described above.
+The unsigned macOS arm64 package, build, typecheck, lint, 363 unit and integration tests, and 63 offline Electron checks passed. The offline suite skipped 16 opt-in tests. The separately authorized live test passed. See the report for exact commands and measurements.
 
-**Next authorized action is none.** Keep dispatch disabled and await owner review.
+**Next authorized action is none.** Stop at the Phase 9 boundary.

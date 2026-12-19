@@ -26,13 +26,13 @@ ADR-001 to ADR-008 and AD-01 to AD-25 in LOCK.md, plus the architect-specified b
 | 14  | Signing / Xcode                                         | AD-23 deferred to packaging                                                        |
 | 15  | Phase 1 definition                                      | AD-24 UI/UX design first, then F00                                                 |
 | 16  | Electron E2E                                            | AD-22 Playwright Electron, subject to experiments                                  |
-| —   | Lucide icons, model candidates, benchmark budget, Monid | AD-07, AD-13/14, AD-17 (12 calls), AD-25                                           |
+| —   | Lucide icons, model candidates, benchmark budget, Monid | AD-07, AD-13/14, AD-17 (16 under C31), AD-25                                       |
 
 ## C. Outstanding (tracked)
 
 1. **Credential setup** was verified in P8. The development API detected the local credential in Git-ignored `apps/api/.env.local`.
 2. **Compatibility experiments:** DONE. All 14 passed (COMPATIBILITY.md 2b); versions locked (AD-31).
-3. **Gateway benchmark** passed for [P8](../engineering/P8_GATEWAY.md). [P9](../engineering/P9_MORPH.md) remains blocked at local validation after two complete C30 generation streams. Combined usage is 11/12. The last request is protected.
+3. **Gateway benchmark** passed for [P8](../engineering/P8_GATEWAY.md) and [P9](../engineering/P9_MORPH.md). C31 confirmed live rendering and source-grounded interactions on Hacker News. Combined use is 14/16. Dispatch is disabled.
 4. **Versions to confirm:** CLOSED by AD-32.
 5. **Runtime:** resolved without global changes. Node 24.24.0 is supplied per project by pnpm (AD-29).
 6. **AI-processing disclosure UX (AD-18).** F04 discloses external processing and training risk and requires consent per submission. The live Hacker News workflow exercised consent before capture. Auto Morph remains disabled.
@@ -74,5 +74,5 @@ ADR-001 to ADR-008 and AD-01 to AD-25 in LOCK.md, plus the architect-specified b
 28. **Edited content (closed, AD-43).** P6 logical identity, version links and bounded historical evidence accepted.
 
 29. **C29 closed, approved and verified on 2026-12-19.** Prior claims preserved in separate ignored ledgers. Concurrency, restart, refusal, network isolation and pre-dispatch accounting checks passed. The authorized Hacker News run used slots 4 and 5. Authorization was removed. No further dispatch is authorized.
-30. **C30 approved and executed on 2026-12-19. P9 and F04 remain blocked.** [Live recovery](../engineering/P9_MORPH.md) consumed P9 claims 6–8. Flash analysis passed. Hydrogen generation and the one reviewed repair returned HTTP 200 with `stop`. Morph rejected both under the broad syntax category before any preview. The precise offending construct cannot be recovered. Finer rejection categories passed offline after the run.
-    - **Decision needed before more live work.** Preserve the final combined request. The validated plan expired with the session. A new workflow would require a new allocation and fresh consent. Diagnose the specific guard before considering any change to the allowed grammar. No new dispatch, validation relaxation or subsequent phase is authorized.
+30. **C30 closed, superseded by C31.** P9 claims 6–8 recorded a verified plan and two complete streams that failed local validation. Their exact rejected statements were never retained.
+31. **P9 parser compatibility recovery verified on 2026-12-19.** The owner approved the official parser and schema path, a bounded synthetic replay and up to four new attempts under the extended 16-attempt cap. A valid OpenUI message marker triggered the local rejection in the controlled sample. Offline replay passed after decoding the message with lang-core. [Live verification](../engineering/P9_MORPH.md) then passed on the first generation with Flash and Hydrogen. Slots 9–11 were used. The optional repair and final reserve are unused. No additional dispatch or Phase 10 is authorized.

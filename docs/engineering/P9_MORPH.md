@@ -1,8 +1,65 @@
 # Phase 9 verification, 2026-12-19
 
-**P9 and manual F04 remain blocked at live acceptance.** C30 recovered a complete provider stream twice on 2026-12-19. Both responses failed local validation. No generated interface reached the user. The three approved dispatches are spent and one combined request remains protected. Phase 10 is outside this task.
+**P9 and manual F04 passed live verification under C31.** The production Electron app rendered a fresh Hacker News transformation through the official OpenUI Renderer. The diagnostic and live workflow used three of four approved attempts. No repair was needed. Combined usage is 14/16. Both authorization flags are off and no further work is authorized.
 
-## C30 live Hacker News result
+## C31 parser recovery
+
+### Confirmed incompatibility
+
+A controlled generation used the production generation prompt with a synthetic three-record gardening pack and locally validated synthetic intent. The diagnostic made one Hydrogen request without a semantic call. It returned HTTP 200 and `stop`, with six SDK chunks and 303 content characters. The five nonempty deltas contained 69, 97, 103, 20 and 14 characters in order. A mode 0600 Git-ignored file inside a mode 0700 directory held only those bounded synthetic deltas. The response and one-off scripts were removed after replay. No private page or credential entered the diagnostic payload or fixture.
+
+The first rejection was at **line 1, column 1** on the OpenUI content marker. It specified `thesys=true` and `libraryVersion=morph-v1`. The corresponding end marker followed the fenced program. The old validator explicitly threw `message-envelope` before inspecting the root assignment. There was no failing component statement. The official parser resolved seven statements to the registered Stack with no errors, missing references, orphans or incomplete expression. The root schema requires 1–32 allowed children. Its Section child used an approved label and contained a Grid of local controls and a RecordList of grounded aliases.
+
+The old guard accepted the body returned by `parseMessage`. Replaying the same ordered deltas multiple times offline after the fix produced a valid program and two renderable prefixes. This isolates framing as the cause in the controlled sample. It cannot prove that either discarded C30 response had identical framing.
+
+### Differential checks and security
+
+The installed skill, library source and generated specification were compared with the [language specification](https://www.openui.com/docs/openui-lang/specification), [syntax guide](https://www.openui.com/docs/openui-lang/syntax) and [Renderer documentation](https://www.openui.com/docs/openui-lang/renderer). The implementation uses the installed `@openuidev/lang-core` and `@openuidev/react-lang` 1.3.1, CLI 0.6.6 and OpenAI SDK 7.77.0. No dependency, prompt or model change was required. The CLI spec matches the registered 24-component library.
+
+| Case                                                                    | Official result                                                           | Morph policy after recovery                                                                                                             |
+| ----------------------------------------------------------------------- | ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Late root, root reference, forward reference and static named arrays    | Static component tree                                                     | Accept complete, scoped trees. The official fallback warning is allowed only for the library root                                       |
+| Single quotes, Unicode escapes, comments, optional or trailing commas   | Resolved strings and arrays                                               | Validate decoded values against exact aliases and allowed labels. Removed the old textual equality check                                |
+| Nested positional components                                            | Props mapped by the generated schema                                      | Enforce registered children, sizes, numeric compatibility and layout                                                                    |
+| Unknown calls, object in string position, absent or excess arguments    | Schema error or nonstatic input                                           | Reject                                                                                                                                  |
+| Partial stream and final boundaries                                     | Parser can recover incomplete trees                                       | Emit only grounded subtrees. Reject incomplete final expressions, truncated messages, hidden state, replacements and missing references |
+| Expressions, actions, queries, mutations, duplicates, cycles or orphans | Language supports some dynamic forms and can recover or drop declarations | Inspect all declarations and reject unsupported behavior. Never evaluate model code or forward raw text to React                        |
+
+The API retains the 16,384-character cap, 64-statement budget, six component levels and 128 component/reference visits. Main and React revalidate the canonical program with the pinned pack. Previews remain inert and the Renderer has tools disabled.
+
+## C31 production result
+
+The [promotional catalog](https://www.openui.com/cloud/gateway/models) listed both selected models. The requested and returned identifiers matched. Flash used `google/gemini-3.6-flash-free` and Hydrogen used `google/gemini-4-hydrogen-free`. No authentication, quota, billing or promotion errors, BYOK, fallback, implicit retries or repair occurred.
+
+| P9 slot                           | Result     | First content | Provider duration | Prompt / completion / total tokens |
+| --------------------------------- | ---------- | ------------: | ----------------: | ---------------------------------- |
+| 9 · synthetic Hydrogen diagnostic | 200 · stop |       8.908 s |           9.273 s | 2,957 / 1,297 / 4,254              |
+| 10 · live Flash analysis          | 201 · stop |       2.750 s |           2.750 s | 1,421 / 276 / 1,697                |
+| 11 · live Hydrogen generation     | 200 · stop |      15.970 s |          16.948 s | 3,759 / 2,998 / 6,757              |
+
+From capture start the first visible component appeared at **19.138 s** and completion at **19.813 s**. The backend took 19.731 s. Generation delivered 739 characters in 11 chunks, four validated previews and no parser errors. Live usage totaled **8,454 tokens**. Including the separate diagnostic, C31 used **12,708 tokens**.
+
+- Revision 1 reported complete capture. The truncated context pack contained three records. A repeat lookup reproduced the pinned request and all three records. Flash returned a fresh verified plan. All eight generated bindings matched the source snapshot and revision. Seven of seven cited text values matched the captured values exactly. Source inspection matched verbatim.
+- The program contained 15 component instances across 11 types. Stack contained three Sections with Search, RecordFilter, RecordSort, RecordList, LoadMore, two Grids, two BarCharts, SourcePreview and OpenSource. The list displayed two stories from the selected excerpts.
+- Search returned zero results for a missing term and restored both rows when cleared. Descending order reversed ascending order and source order was restored. Both rows had links, so the links-only filter correctly retained both. All records restored. Citation inspection and View source opened the original Hacker News page in a separate native tab. Original retained the same webContents ID and performance time origin. Returning to Morph restored the completed interface without generation.
+- The live test did not activate LoadMore or the separate OpenSource shortcut. The offline suite covers the renderer controls and pinned command paths. No claim of full-page story coverage or factual accuracy beyond the captured evidence is made.
+- Both themes showed legible section headings and distinct controls. Story records retained repeated separator characters and generic dataset labels. The stacked controls use considerable vertical space. Comparison starts below the list, with charts mostly below the first viewport. At 800 × 560 the sidebar collapsed and text wrapped without horizontal overflow. The objective field shows only part of the long prompt. No visual redesign was performed.
+
+### Actual application captures
+
+[Original](../design/screenshots/p9-parser/news-original.png) · [Light](../design/screenshots/p9-parser/news-light.png) · [Dark](../design/screenshots/p9-parser/news-dark.png) · [800 × 560](../design/screenshots/p9-parser/news-narrow.png) · [Source inspection](../design/screenshots/p9-parser/news-source.png). The five files were byte-compared with the live test output and inspected. No fixture images are included in this set.
+
+### C31 verification record
+
+- `pnpm exec tsc -b apps/api` and `pnpm exec vitest run packages/ai-orchestrator/src/budget.test.ts packages/ai-orchestrator/src/offline.test.ts apps/api/src/generation.test.ts packages/contracts` passed with 26 tests. Eight competing processes acquired only slots 9–12. Restart exhaustion, sticky refusal and pre-SDK network isolation passed.
+- Offline `pnpm --filter @morph/openui-runtime exec node --input-type=module` compared the official parser and the pre-fix guard. The temporary backend command `pnpm exec node apps/api/.tmp/parser-replay/diagnose.mjs send` ran once. Its `replay` command ran offline before and after the correction. The checked-in synthetic regression uses a different program with the same framing.
+- `pnpm exec tsc -b apps/api apps/desktop`, `pnpm exec vitest run packages/openui-runtime packages/ai-orchestrator` (57 tests), `pnpm run typecheck`, `pnpm run lint`, `git diff --check` and `git diff --staged --check` passed.
+- `pnpm run package:dir && pnpm test && pnpm run test:e2e` passed. The unsigned macOS arm64 build passed packaged smoke. 363 tests in 33 files passed and 63 Electron checks passed with 16 opt-in skips. A separate `pnpm test` confirmed 363 passes.
+- `MORPH_P9_TARGET=news MORPH_P9_BENCHMARK=consent-live pnpm exec playwright test tests/e2e/phase9-live.spec.ts --retries=0` passed once in 28.6 s including setup and inspection. The temporary backend flag was removed in a finally block. The compiled loader confirmed both flags off. P8 claims 1–3 and P9 claims 1–11 remain in the ignored ledgers. Of 16 combined attempts, 14 were consumed, the repair was unused and one request is protected.
+
+## Historical C30 result
+
+### C30 live Hacker News result
 
 The running Electron application opened [Hacker News](https://news.ycombinator.com/) and received explicit processing consent for a new objective. Revision 1 reported complete page capture. The compact context selected three records and was truncated. A second lookup matched the exact pinned records and request. Flash returned a validated semantic plan. Main reviewed that plan and verified the same source before the one generation repair. No cache from C29 was reused.
 

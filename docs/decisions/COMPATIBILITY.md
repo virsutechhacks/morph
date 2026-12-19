@@ -138,12 +138,12 @@ Constraints:
 
 ### Benchmark plan (AD-17, AD-44 and AD-45, 2026-12-19)
 
-P9 deterministic streaming and static-export rendering passed. The [P9 report](../engineering/P9_MORPH.md) records the C29 failure and C30 recovery. Both Hydrogen generation attempts with the larger 8,192-token ceiling finished normally. Both failed local syntax validation before rendering. C30 used 14,575 reported tokens and three calls, bringing total use to 11/12. The remaining call is protected.
+P9 deterministic and [live rendering](../engineering/P9_MORPH.md) passed under C31. OpenUI 1.3.1 accepts a Gateway content message around a fenced OpenUI program. The controlled replay isolated a rejection of this framing in the pre-C31 Morph validator. After switching to official message parsing, Flash analysis and Hydrogen generation passed on Hacker News with no repair. All eight bindings were grounded. C31 used 12,708 tokens including the diagnostic. Combined use is 14/16 requests.
 
 The [catalog](https://www.openui.com/cloud/gateway/models) listed both AD-14 free candidates. [Chat Completions](https://www.openui.com/docs/gateway/api/chat-completions) documents ordinary text traffic. The [models guide](https://www.openui.com/docs/gateway/models) says parameter support varies. The owner authorized the first semantic request to verify promotional account access. The [P8 live benchmark](../engineering/P8_GATEWAY.md) used three Flash calls. All passed with strict JSON instructions and local validation. Native structured-output support remains unverified.
 
-- **Budget:** **12 calls total, including retries and repairs.** Stop immediately on quota exhaustion or `promotion_blocked`.
-- **Allocation under AD-44** allows up to six P8 inference attempts, including failures and single validation repairs, reserving at least six for P9. No automatic transport retries. Require explicit authorization, free account access, an approved backend key, public eligibility and consent. Stop on any quota, promotion or billing block.
+- **Budget:** **16 calls total under C31, including failures, diagnostics and repairs.** Stop immediately on quota exhaustion or `promotion_blocked`.
+- **Current allocation under C31** preserves three P8 claims and eight previous P9 claims. Four new P9 slots leave the last combined request protected. No automatic transport retries. Require explicit authorization, free account access, an approved backend key, public eligibility and consent. Stop on any quota, promotion or billing block.
 - **Metrics:**
   - Zod-valid plan rate and repair need.
   - Invented evidence-ID rate.
