@@ -310,7 +310,9 @@ function AutoMorphSettings() {
     <div className="py-4" data-testid="auto-morph-settings">
       <div className="flex items-start justify-between gap-6">
         <div className="min-w-0">
-          <h3 className="text-ui-strong text-text-primary">Auto Morph</h3>
+          <h3 className="text-ui-strong text-text-primary">
+            <label htmlFor="auto-morph-switch">Auto Morph</label>
+          </h3>
           <p className="mt-0.5 text-ui text-text-secondary-chrome">
             {enabled
               ? "On for the sites listed below. Original is always one click away."
@@ -318,7 +320,7 @@ function AutoMorphSettings() {
           </p>
         </div>
         <Switch
-          aria-label="Auto Morph"
+          id="auto-morph-switch"
           checked={enabled || confirming}
           onCheckedChange={(on) => {
             if (on) {
