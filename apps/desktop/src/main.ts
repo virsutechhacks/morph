@@ -18,7 +18,7 @@ import {
   type TabId,
   type UiCommandEvent,
 } from "@morph/contracts";
-import { app, BrowserWindow, nativeTheme, session } from "electron";
+import { app, BrowserWindow, nativeTheme, safeStorage, session } from "electron";
 import { AnalysisCoordinator } from "./analysis.js";
 import { ApiSupervisor } from "./api-supervisor.js";
 import { configureBrowsingSession } from "./browser/browsing-session.js";
@@ -33,6 +33,7 @@ import {
 import { JsonBrowserSessionRepository } from "./browser/session-store.js";
 import { NetworkOriginTracker } from "./capture/network-origin.js";
 import { LocalContext } from "./context.js";
+import { CredentialStore } from "./credentials.js";
 import { broadcast, handle, trustWebContents, untrustWebContents } from "./ipc.js";
 import { isTrustedUrl } from "./ipc-security.js";
 import { ObservationLeases } from "./leases.js";
@@ -54,7 +55,13 @@ registerAppScheme();
 app.enableSandbox();
 if (!app.requestSingleInstanceLock()) app.quit();
 
-const api = new ApiSupervisor();
+// The user's own Gateway key, encrypted with safeStorage in the profile (AD-09, AD-47).
+const credentials = new CredentialStore(
+  safeStorage,
+  join(app.getPath("userData"), "gateway-credential.bin"),
+  app.isPackaged,
+);
+const api = new ApiSupervisor(credentials);
 let mainWindow: BrowserWindow | null = null;
 let controller: BrowserController;
 let preferences: PreferencesService;
@@ -283,6 +290,23 @@ function registerIpc(): void {
   handle("theme:get", () => ({ ok: true, value: preferences.themeState }));
   handle("theme:set", (preference) => ({ ok: true, value: preferences.setTheme(preference) }));
   handle("api:get-state", () => ({ ok: true, value: api.state }));
+  // Status only. A change stops running generations, then reaches the API over its parent port.
+  const credentialChanged = async () => {
+    morph.interrupt("The Gateway credential changed. Start again when ready.");
+    workspaces.interrupt("The Gateway credential changed. Refresh when ready.");
+    await api.applyCredential();
+  };
+  handle("credential:status", () => ({ ok: true, value: credentials.status() }));
+  handle("credential:set", async ({ key }) => {
+    const value = credentials.save(key);
+    await credentialChanged();
+    return { ok: true as const, value };
+  });
+  handle("credential:remove", async () => {
+    const value = credentials.remove();
+    await credentialChanged();
+    return { ok: true as const, value };
+  });
   handle("browser:get-state", () => ({ ok: true, value: controller.snapshot() }));
   handle("browser:execute", (command) => browserResult(() => controller.execute(command)));
   handle("view:set-bounds", (bounds) => done(() => controller.setCanvasBounds(bounds)));

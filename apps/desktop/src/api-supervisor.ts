@@ -3,13 +3,14 @@ import { fileURLToPath } from "node:url";
 import {
   type ApiBootstrapMessage,
   type ApiConnectionState,
+  type ApiCredentialMessage,
   apiHealthSchema,
   apiReadyMessageSchema,
   type WorkspaceInput,
 } from "@morph/contracts";
 import { app, type UtilityProcess, utilityProcess } from "electron";
 import { type Analyze, analysisClient } from "./analysis-client.js";
-import { readGatewayCredential } from "./credentials.js";
+import type { CredentialStore } from "./credentials.js";
 import { type Generate, generationClient } from "./generation-client.js";
 import { devApiEnvFile } from "./paths.js";
 
@@ -26,6 +27,9 @@ export class ApiSupervisor {
   #listeners = new Set<Listener>();
   #token = randomBytes(32).toString("base64url");
   #port: number | null = null;
+  #applied: (() => void) | null = null;
+
+  constructor(private readonly credentials: Pick<CredentialStore, "read">) {}
 
   get state(): ApiConnectionState {
     return this.#state;
@@ -67,6 +71,10 @@ export class ApiSupervisor {
     child.on("message", (raw: unknown) => {
       const msg = apiReadyMessageSchema.safeParse(raw);
       if (!msg.success) return;
+      if (msg.data.type === "credential-applied") {
+        this.#applied?.();
+        return;
+      }
       clearTimeout(timeout);
       if (msg.data.type === "fatal") return this.#fail(msg.data.reason);
       this.#port = msg.data.port;
@@ -79,12 +87,38 @@ export class ApiSupervisor {
         this.#set({ state: "stopped", reason: `exited (${code})` });
     });
 
-    const credential = app.isPackaged ? readGatewayCredential() : { status: "missing" as const };
+    // A development env-file key keeps precedence inside the API; the stored key is the fallback.
+    const credential = this.credentials.read();
     const bootstrap: ApiBootstrapMessage = { type: "bootstrap", sessionToken: this.#token };
     if (credential.status === "available") bootstrap.gatewayKey = credential.key;
     const envFile = devApiEnvFile();
     if (envFile) bootstrap.devEnvFile = envFile;
     child.postMessage(bootstrap);
+  }
+
+  /**
+   * Hands a replaced or removed key to the running API over the parent port (AD-47), then
+   * re-checks health so the renderer sees the new status. The key never leaves main otherwise.
+   */
+  async applyCredential(): Promise<void> {
+    const child = this.#child;
+    if (!child || this.#state.state !== "ready") return;
+    const lookup = this.credentials.read();
+    const message: ApiCredentialMessage = { type: "credential" };
+    if (lookup.status === "available") message.gatewayKey = lookup.key;
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this.#applied = null;
+        reject(new Error("The local API did not confirm the credential change."));
+      }, 5_000);
+      this.#applied = () => {
+        clearTimeout(timer);
+        this.#applied = null;
+        resolve();
+      };
+      child.postMessage(message);
+    });
+    await this.#checkHealth();
   }
 
   async #checkHealth(): Promise<void> {

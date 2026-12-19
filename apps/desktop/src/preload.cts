@@ -38,9 +38,12 @@ const bridge: MorphBridge = {
     onProgress: (listener) => subscribe("morph:progress", listener),
   },
   workspace: {
-    // Starting a generation and opening a source need a direct user gesture.
+    // Starting, continuing with fewer sources and opening a source need a direct user gesture.
     command: (request) => {
-      if ((request.type === "start" || request.type === "open") && !gesture())
+      if (
+        (request.type === "start" || request.type === "open" || request.type === "continue") &&
+        !gesture()
+      )
         return Promise.resolve(noGesture);
       return invoke("workspace:command", request);
     },
@@ -52,6 +55,20 @@ const bridge: MorphBridge = {
     get: () => invoke("theme:get"),
     set: (preference) => invoke("theme:set", preference),
     onChanged: (listener) => subscribe("theme:changed", listener),
+  },
+  // The key passes through once, inbound, on a direct gesture. Every result is status only.
+  credential: {
+    status: () => invoke("credential:status"),
+    set: (request) => (gesture() ? invoke("credential:set", request) : Promise.resolve(noGesture)),
+    remove: () => (gesture() ? invoke("credential:remove") : Promise.resolve(noGesture)),
+  },
+  autoMorph: {
+    get: () => invoke("automorph:get"),
+    command: (request) =>
+      request.type === "disable" || request.type === "remove" || gesture()
+        ? invoke("automorph:command", request)
+        : Promise.resolve(noGesture),
+    onChanged: (listener) => subscribe("automorph:changed", listener),
   },
   api: {
     getState: () => invoke("api:get-state"),

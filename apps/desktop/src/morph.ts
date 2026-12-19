@@ -275,6 +275,12 @@ export class MorphCoordinator {
       }
     }
   }
+  /** Stops generations in flight; completed results stay until their source changes. */
+  interrupt(message: string) {
+    for (const job of this.jobs.values())
+      if (["capturing", "analyzing", "generating", "streaming"].includes(job.state))
+        job.stop("cancelled", message);
+  }
   close() {
     for (const job of this.jobs.values()) job.stop("cancelled", "Window closed.");
     this.jobs.clear();
