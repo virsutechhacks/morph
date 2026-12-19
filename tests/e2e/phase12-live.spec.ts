@@ -35,8 +35,8 @@ const pair = {
 const mode = process.env.MORPH_P12_BENCHMARK;
 const target = process.env.MORPH_P12_TARGET;
 const shots = resolve(import.meta.dirname, "../../docs/design/screenshots/p12-live");
-// AD-48: the final verification spends the P12 verification ledger.
-const ledger = resolve(import.meta.dirname, "../../apps/api/.p12v-budget");
+// AD-49: live runs now spend the P13 ledger (AD-48 used the P12 verification ledger).
+const ledger = resolve(import.meta.dirname, "../../apps/api/.p13-budget");
 const claims = () => {
   try {
     return readdirSync(ledger).filter((n) => n !== "stop").length;

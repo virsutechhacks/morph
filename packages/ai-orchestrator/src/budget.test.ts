@@ -187,3 +187,29 @@ test("P12 verification allows three attempts only after P12 claims 1-7", ({ onTe
   const total = [p8, p9, p10, p12, p12v].reduce((n, d) => n + readdirSync(d).length, 0);
   expect(total).toBe(27);
 });
+
+test("P13 allows three attempts only after P12 verification claims 1-3", ({ onTestFinished }) => {
+  const { p8, p9 } = setup(onTestFinished);
+  for (const claim of ["9", "10", "11"]) writeFileSync(join(p9, claim), "", { flag: "wx" });
+  const dirs = {
+    p10: [join(p9, "..", ".p10-budget"), 3],
+    p12: [join(p9, "..", ".p12-budget"), 7],
+    p12v: [join(p9, "..", ".p12v-budget"), 2],
+  } as const;
+  for (const [dir, count] of Object.values(dirs)) {
+    mkdirSync(dir, { mode: 0o700 });
+    for (let n = 1; n <= count; n++) writeFileSync(join(dir, String(n)), "", { flag: "wx" });
+  }
+  const p13 = join(p9, "..", ".p13-budget");
+  const ledger = () => new Budget(p13, "p13");
+  // The P13 ledger must already exist, and two verification claims are not the recorded three.
+  expect(() => ledger().claim()).toThrow();
+  mkdirSync(p13, { mode: 0o700 });
+  expect(() => ledger().claim()).toThrow();
+  writeFileSync(join(dirs.p12v[0], "3"), "", { flag: "wx" });
+  expect([ledger().claim(), ledger().claim(), ledger().claim()]).toEqual([1, 2, 3]);
+  expect(() => ledger().claim()).toThrow();
+  // 3 + 11 + 3 + 7 + 3 + 3 = 30 of 31 combined: the reserve stays unclaimed.
+  const all = [p8, p9, dirs.p10[0], dirs.p12[0], dirs.p12v[0], p13];
+  expect(all.reduce((n, d) => n + readdirSync(d).length, 0)).toBe(30);
+});

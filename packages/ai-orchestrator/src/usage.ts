@@ -16,41 +16,59 @@ export function metrics(model: AnalysisModel): AnalysisMetrics {
   };
 }
 
+// A missing or unreadable ledger is never exact, so the claim is refused with a budget error.
 const exactly = (directory: string, count: number) => {
-  const names = readdirSync(directory).sort((a, b) => Number(a) - Number(b));
-  return (
-    names.length === count &&
-    names.every((n, i) => {
-      const info = lstatSync(join(directory, n));
-      return n === String(i + 1) && info.isFile() && info.size === 0;
-    })
-  );
+  try {
+    const names = readdirSync(directory).sort((a, b) => Number(a) - Number(b));
+    return (
+      names.length === count &&
+      names.every((n, i) => {
+        const info = lstatSync(join(directory, n));
+        return n === String(i + 1) && info.isFile() && info.size === 0;
+      })
+    );
+  } catch {
+    return false;
+  }
+};
+const isDirectory = (path: string) => {
+  try {
+    return lstatSync(path).isDirectory();
+  } catch {
+    return false;
+  }
 };
 // Exclusive empty claims and a sticky refusal marker. An interrupted call stays charged.
 // AD-46 raised the combined cap to 18: P8 claims 1-3, P9 claims 1-11 and three P10 attempts.
 // AD-47 raises it to 25: at most seven P12 attempts shared by Morph and workspaces, and one
 // protected reserve. AD-48 raises it to 28: three P12 verification attempts after P12 claims
-// 1-7, and one protected reserve. A later claim requires every earlier ledger exactly as recorded.
+// 1-7, and one protected reserve. AD-49 raises it to 31: three P13 attempts after P12
+// verification claims 1-3, and one protected reserve. A later claim requires every earlier
+// ledger exactly as recorded.
 export class Budget {
   #stopped = false;
   constructor(
     private readonly directory: string,
-    private readonly phase: "p8" | "p9" | "p10" | "p12" | "p12v" = "p8",
+    private readonly phase: "p8" | "p9" | "p10" | "p12" | "p12v" | "p13" = "p8",
   ) {}
   get limit() {
-    return { p8: 6, p9: 12, p10: 3, p12: 7, p12v: 3 }[this.phase];
+    return { p8: 6, p9: 12, p10: 3, p12: 7, p12v: 3, p13: 3 }[this.phase];
   }
   #files() {
     if (this.phase === "p8") mkdirSync(this.directory, { recursive: true, mode: 0o700 });
     const earlier = (name: string, count: number) =>
       exactly(join(this.directory, "..", name), count);
     if (
-      (this.phase === "p10" || this.phase === "p12" || this.phase === "p12v") &&
-      (!lstatSync(this.directory).isDirectory() ||
+      (this.phase === "p10" ||
+        this.phase === "p12" ||
+        this.phase === "p12v" ||
+        this.phase === "p13") &&
+      (!isDirectory(this.directory) ||
         !earlier(".p8-budget", 3) ||
         !earlier(".p9-budget", 11) ||
         (this.phase !== "p10" && !earlier(".p10-budget", 3)) ||
-        (this.phase === "p12v" && !earlier(".p12-budget", 7)))
+        ((this.phase === "p12v" || this.phase === "p13") && !earlier(".p12-budget", 7)) ||
+        (this.phase === "p13" && !earlier(".p12v-budget", 3)))
     )
       throw failure("gateway.budget_exhausted", "Cannot verify previous claims.");
     // C29 is provisioned once. Never bootstrap a replacement ledger on restart.

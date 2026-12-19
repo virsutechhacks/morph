@@ -7,7 +7,7 @@ import { clickMenu, launch, snapshot } from "./helpers";
 import { exerciseQueries, measureMorph } from "./morph-measure";
 
 // Offline Phase 12 checks (AD-47). No Gateway request is possible: development dispatch is
-// paused without MORPH_P12V_AUTHORIZED, and Chromium traffic is confined to loopback.
+// paused without MORPH_P13_AUTHORIZED, and Chromium traffic is confined to loopback.
 const fakeKey = "test-key-not-a-real-credential-0001";
 
 test("API connection saves, replaces and removes a key with status only", async () => {
