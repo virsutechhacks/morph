@@ -16,7 +16,16 @@ export async function fixture(
   count = 1,
   objective = "flowers",
   rows = 2,
+  table = 0,
 ): Promise<AnalysisInput> {
+  const cell = (text: string, header = false) => ({
+    text,
+    links: [],
+    header,
+    scope: null,
+    colspan: 1,
+    rowspan: 1,
+  });
   const sessionId = crypto.randomUUID();
   const search = Array.from({ length: count }, (_, index): SearchResult => {
     const key: SnapshotKey = {
@@ -55,13 +64,34 @@ export async function fixture(
           noAi: false,
         },
         withheld: false,
-        blocks: Array.from({ length: rows }, (_, n) => ({
-          kind: "paragraph" as const,
-          region: "main" as const,
-          anchor: null,
-          text: `${text} ${n}`,
-          links: [],
-        })),
+        blocks: [
+          ...Array.from({ length: rows }, (_, n) => ({
+            kind: "paragraph" as const,
+            region: "main" as const,
+            anchor: null,
+            text: `${text} ${n}`,
+            links: [],
+          })),
+          ...(table
+            ? [
+                {
+                  kind: "table" as const,
+                  region: "main" as const,
+                  anchor: null,
+                  caption: null,
+                  truncatedRows: 0,
+                  truncatedColumns: 0,
+                  rows: [
+                    { section: "head" as const, cells: [cell("Name", true), cell("Price", true)] },
+                    ...Array.from({ length: table }, (_, n) => ({
+                      section: "body" as const,
+                      cells: [cell(`${text} item ${n}`), cell(`$${n + 1}`)],
+                    })),
+                  ],
+                },
+              ]
+            : []),
+        ],
         navigation: [],
         stats: {
           elements: rows,

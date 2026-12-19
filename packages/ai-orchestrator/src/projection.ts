@@ -1,7 +1,9 @@
 import { createHash } from "node:crypto";
 import { urlEligibility } from "@morph/capture-engine";
 import {
+  type CollectionSummary,
   type ContextPack,
+  collectionsMatch,
   contextRequestSchema,
   type SemanticPlan,
   sameSnapshot,
@@ -33,7 +35,9 @@ function checkText(data: unknown): void {
 }
 
 // Only the serialized projection leaves the backend. The alias table always stays local.
-export function project(pack: ContextPack) {
+// Defaults (strong identity, present, not instruction-like, markup labels) are omitted.
+// Collections disclose only their source, size and sampled ids, never unsent records.
+export function project(pack: ContextPack, collections: readonly CollectionSummary[] = []) {
   const keys = pack.sources.map((s) => s.key);
   if (
     !contextRequestSchema.safeParse({ objective: pack.objective, sources: keys }).success ||
@@ -41,7 +45,8 @@ export function project(pack: ContextPack) {
     digest([pack.scopeFingerprint, pack.objective]) !== pack.requestId ||
     !pack.records.length ||
     size(pack) !== pack.estimatedTokens ||
-    pack.excluded.length !== keys.length
+    pack.excluded.length !== keys.length ||
+    !collectionsMatch(pack, collections)
   )
     throw deny();
   checkText(pack.objective);
@@ -91,8 +96,8 @@ export function project(pack: ContextPack) {
       if (text?.trim()) aliases.set(alias, { alias, reference, field });
       return {
         id: text?.trim() ? alias : undefined,
-        label,
-        labelSource,
+        label: label ?? undefined,
+        generated: labelSource === "generated" || undefined,
         columns,
         text,
         type: value?.type,
@@ -101,15 +106,19 @@ export function project(pack: ContextPack) {
         qualifier: value?.qualifier ?? undefined,
       };
     });
+    const collection = collections.find(
+      (c) => c.source === index + 1 && c.host === reference.blockId && reference.unit !== "block",
+    );
     return {
       id,
       source: index + 1,
+      collection: collection?.alias,
       kind: r.kind,
-      headings: r.headings,
+      headings: r.headings.length ? r.headings : undefined,
       table: r.table,
-      confidence: r.confidence,
-      presence: reference.presence,
-      instructionLike: r.instructionLike,
+      confidence: r.confidence === "strong" ? undefined : r.confidence,
+      presence: reference.presence === "present" ? undefined : reference.presence,
+      instructionLike: r.instructionLike || undefined,
       ...(fields.length ? { fields } : { text: r.text }),
     };
   });
@@ -117,6 +126,14 @@ export function project(pack: ContextPack) {
     trust: pack.trust,
     sources,
     records,
+    collections: collections.length
+      ? collections.map((c) => ({
+          id: c.alias,
+          source: c.source,
+          available: c.available,
+          sampled: records.filter((r) => r.collection === c.alias).map((r) => r.id),
+        }))
+      : undefined,
     limitations: pack.limitations,
     truncated: pack.truncated,
   };

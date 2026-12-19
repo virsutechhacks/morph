@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { draft, fixture } from "../test/fixture.js";
+import { generationMessages } from "./generation.js";
 import { ground } from "./planning.js";
 import { project, size } from "./projection.js";
 import { prompt } from "./prompt.js";
@@ -109,4 +110,66 @@ test("field references preserve qualifications and resolve only nonempty capture
   expect(() =>
     ground(input, projection, { ...draft, groups: [{ role: "metric", evidence: ["e1.1"] }] }),
   ).toThrow();
+});
+test("collections expose counts and sampled ids while the renderer owns the remaining records", async () => {
+  const input = await fixture("Orchid", 2, "orchid prices", 1, 6);
+  const first = input.pack.records.find((r) => r.reference.unit === "table-row")?.reference;
+  if (!first) throw new Error("Missing table rows");
+  const source = input.pack.sources.findIndex((s) => s.key.tabId === first.tabId) + 1;
+  const available = input.pack.records.filter(
+    (r) => r.reference.unit === "table-row" && r.reference.tabId === first.tabId,
+  ).length;
+  const collections = [{ alias: "c1", source, host: first.blockId, available }];
+  const view = project(input.pack, collections);
+  const data = JSON.parse(view.content);
+  const sampled = data.records.filter((r: { collection?: string }) => r.collection === "c1");
+  expect(sampled.length).toBeGreaterThan(0);
+  expect(data.collections).toEqual([
+    { id: "c1", source, available, sampled: sampled.map((r: { id: string }) => r.id) },
+  ]);
+  expect(view.content).not.toMatch(/"confidence":"strong"|"presence":"present"|"headings":\[\]/);
+  for (const invalid of [
+    [{ ...collections[0], available: available - 1 }],
+    [{ ...collections[0], alias: "c2" }],
+    [{ ...collections[0], host: "ev_0000000000000000" }],
+    [{ ...collections[0], source: 3 }],
+    [collections[0], { ...collections[0], alias: "c2" }],
+  ])
+    expect(() => project(input.pack, invalid as typeof collections)).toThrow();
+});
+test("cross-source roles need evidence from the sources they claim", async () => {
+  const input = await fixture("Orchid flowers", 2, "flowers", 2);
+  const view = project(input.pack);
+  const bySource = (n: number) =>
+    JSON.parse(view.content)
+      .records.filter((r: { source: number }) => r.source === n)
+      .map((r: { id: string }) => r.id);
+  const [a, b] = [bySource(1)[0], bySource(2)[0]];
+  const plan = (role: string, evidence: string[]) =>
+    ground(input, view, {
+      ...draft,
+      presentation: "research",
+      groups: [{ role, evidence }],
+    } as never);
+  expect(plan("shared", [a, b]).intent.groups[0]?.role).toBe("shared");
+  expect(plan("conflict", [a, b]).intent.groups[0]?.role).toBe("conflict");
+  expect(plan("distinct", [a]).intent.groups[0]?.role).toBe("distinct");
+  expect(plan("complementary", [a, b]).intent.groups[0]?.role).toBe("complementary");
+  expect(() => plan("shared", [a, bySource(1)[1]])).toThrow(/evidence/);
+  expect(() => plan("conflict", [a])).toThrow(/evidence/);
+  expect(() => plan("distinct", [a, b])).toThrow(/evidence/);
+  expect(prompt("flowers", view).messages[0]?.content).toMatch(/Never merge sources/);
+});
+test("generation rules add source and collection guidance only when they apply", async () => {
+  const one = await fixture();
+  const two = await fixture("Orchid", 2, "orchid prices", 1, 3);
+  const plan = ground(one, project(one.pack), parseOutput(JSON.stringify(draft)));
+  const system = (input: typeof one, collections: never[] = []) =>
+    generationMessages(plan, { ...input, collections }, false)[0]?.content ?? "";
+  expect(system(one)).not.toMatch(/SourceSection\(n|Collections such as/);
+  expect(system(two)).toMatch(/SourceSection\(n/);
+  const host = two.pack.records.find((r) => r.reference.unit === "table-row")?.reference.blockId;
+  expect(system(two, [{ alias: "c1", source: 1, host, available: 4 }] as never[])).toMatch(
+    /Collections such as/,
+  );
 });

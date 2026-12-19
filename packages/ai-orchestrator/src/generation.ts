@@ -1,5 +1,6 @@
 import {
   type AnalysisInput,
+  type CollectionSummary,
   type GatewayAttempt,
   type GenerationFrame,
   type GenerationModel,
@@ -26,22 +27,32 @@ const rules = [
   "Prefer relevant content over navigation. Include related evidence and useful local controls. Put Search(), RecordFilter(), RecordSort() with RecordList, CardCollection, DataTable, ComparisonTable or Selection only. Never repeat the same content. Use charts or Metric only for exact comparable numeric field ids without qualifiers. Use Tabs only with distinctly labelled Section children.",
   "Use at most 32 statements and 24 items per collection. Do not invent facts. Do not supply any URL. Each content component includes source inspection.",
 ];
-export function generationMessages(plan: SemanticPlan, input: AnalysisInput, repair: boolean) {
-  const view = project(input.pack);
+// AD-46: several explicitly selected sources. The application titles each source.
+const multiRules = [
+  "Records carry a source number. Keep sources distinct and never present one source's record as another's. Use SourceSection(n, [...]) for findings from source n only; the application supplies its title.",
+  'Compare shared attributes with ComparisonTable using field or record ids from different sources; rows align by label and absent values appear as missing, so never pair unrelated ids or fill gaps. Use Section labels "Shared", "Differences", "Complementary", "Possible conflicts", "Gaps" or "Findings" to organize research. Different wording is not a conflict.',
+];
+const collectionRule =
+  'Collections such as "c1" show every captured record of that container locally. Use a collection id alone in RecordList, CardCollection, DataTable or Selection, e.g. RecordList(["c1"]), instead of listing its sampled records; inside SourceSection use only that source\'s collections.';
+type Input = AnalysisInput & { collections?: readonly CollectionSummary[] };
+export function generationMessages(plan: SemanticPlan, input: Input, repair: boolean) {
+  const collections = input.collections ?? [];
+  const view = project(input.pack, collections);
+  const additionalRules = [
+    ...rules,
+    ...(input.pack.sources.length > 1 ? multiRules : []),
+    ...(collections.length ? [collectionRule] : []),
+    ...(repair
+      ? ["Correct the invalid structure. Use only simple content components with known aliases."]
+      : []),
+  ];
   return [
     {
       role: "system" as const,
       content: generateSystemPrompt({
         cloud: true,
         library: specification,
-        promptOptions: {
-          additionalRules: repair
-            ? [
-                ...rules,
-                "Correct the invalid structure. Use only simple content components with known aliases.",
-              ]
-            : rules,
-        },
+        promptOptions: { additionalRules },
       }),
     },
     {
@@ -61,7 +72,7 @@ export class GenerationService {
     private transport: StreamTransport,
     private budget: Accounting,
   ) {}
-  async run(input: AnalysisInput, external: AbortSignal, emit: Emit) {
+  async run(input: Input, external: AbortSignal, emit: Emit) {
     const start = performance.now();
     const diagnostics: GatewayAttempt[] = [];
     const deadline = AbortSignal.timeout(75000);
@@ -70,6 +81,10 @@ export class GenerationService {
       repair = false,
       owns = false;
     const { pack, generationId } = input;
+    const scope = {
+      sources: pack.sources.map((source) => source.key),
+      collections: input.collections ?? [],
+    };
     const frame = (data: object) =>
       generationFrameSchema.parse({
         generationId,
@@ -126,7 +141,7 @@ export class GenerationService {
           line = boundary;
           let program: string;
           try {
-            program = validateProgram(raw.slice(0, boundary), pack.records, false);
+            program = validateProgram(raw.slice(0, boundary), pack.records, false, scope);
           } catch {
             trace.previewErrors++;
             return;
@@ -165,7 +180,7 @@ export class GenerationService {
         }
         let program: string;
         try {
-          program = validateProgram(raw, pack.records);
+          program = validateProgram(raw, pack.records, true, scope);
         } catch (error) {
           trace.parserError = error instanceof ProgramError ? error.issue : "syntax";
           trace.termination = "parser";

@@ -16,18 +16,37 @@ export function metrics(model: AnalysisModel): AnalysisMetrics {
   };
 }
 
+const exactly = (directory: string, count: number) => {
+  const names = readdirSync(directory).sort((a, b) => Number(a) - Number(b));
+  return (
+    names.length === count &&
+    names.every((n, i) => {
+      const info = lstatSync(join(directory, n));
+      return n === String(i + 1) && info.isFile() && info.size === 0;
+    })
+  );
+};
 // Exclusive empty claims and a sticky refusal marker. An interrupted call stays charged.
+// AD-46 raises the combined cap to 18: P8 claims 1-3, P9 claims 1-11, at most three P10
+// attempts and one protected reserve. A P10 claim requires the earlier ledgers unchanged.
 export class Budget {
   #stopped = false;
   constructor(
     private readonly directory: string,
-    private readonly phase: "p8" | "p9" = "p8",
+    private readonly phase: "p8" | "p9" | "p10" = "p8",
   ) {}
   get limit() {
-    return this.phase === "p9" ? 12 : 6;
+    return this.phase === "p9" ? 12 : this.phase === "p10" ? 3 : 6;
   }
   #files() {
     if (this.phase === "p8") mkdirSync(this.directory, { recursive: true, mode: 0o700 });
+    if (
+      this.phase === "p10" &&
+      (!lstatSync(this.directory).isDirectory() ||
+        !exactly(join(this.directory, "..", ".p8-budget"), 3) ||
+        !exactly(join(this.directory, "..", ".p9-budget"), 11))
+    )
+      throw failure("gateway.budget_exhausted", "Cannot verify previous claims.");
     // C29 is provisioned once. Never bootstrap a replacement ledger on restart.
     if (this.phase === "p9") {
       const previous = join(this.directory, "..", ".p8-budget");
@@ -43,17 +62,17 @@ export class Budget {
       names.some((n) => n !== "stop" && (!/^(?:[1-9]|1[0-2])$/.test(n) || Number(n) > this.limit))
     )
       throw failure("gateway.budget_exhausted", "Cannot verify the benchmark budget.");
-    if (this.phase === "p9") {
+    if (this.phase !== "p8") {
       const attempts = names.filter((n) => n !== "stop").sort((a, b) => Number(a) - Number(b));
       if (
-        attempts.length < 8 ||
+        (this.phase === "p9" && attempts.length < 8) ||
         attempts.some((n, i) => n !== String(i + 1)) ||
         names.some((n) => {
           const info = lstatSync(join(this.directory, n));
           return !info.isFile() || info.size !== 0;
         })
       )
-        throw failure("gateway.budget_exhausted", "Cannot verify the Phase 9 budget.");
+        throw failure("gateway.budget_exhausted", "Cannot verify the phase budget.");
     }
     return names;
   }
@@ -71,7 +90,7 @@ export class Budget {
             mode: 0o600,
             flush: true,
           });
-          if (this.phase === "p9" && this.#files().includes("stop"))
+          if (this.phase !== "p8" && this.#files().includes("stop"))
             throw failure("gateway.budget_exhausted", "The benchmark is stopped.");
           return n;
         } catch (error) {

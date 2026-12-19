@@ -90,3 +90,25 @@ test("reject missing, inconsistent or changed prior claims", ({ onTestFinished }
   writeFileSync(join(p8, "4"), "");
   expect(() => restart().claim()).toThrow();
 });
+test("P10 allows three attempts only while the P8 and P9 ledgers are exactly as recorded", ({
+  onTestFinished,
+}) => {
+  const { p8, p9 } = setup(onTestFinished);
+  const p10 = join(p9, "..", ".p10-budget");
+  const ledger = () => new Budget(p10, "p10");
+  expect(() => ledger().claim()).toThrow();
+  mkdirSync(p10, { mode: 0o700 });
+  expect(() => ledger().claim()).toThrow();
+  for (const claim of ["9", "10", "11"]) writeFileSync(join(p9, claim), "", { flag: "wx" });
+  expect(ledger().claim()).toBe(1);
+  writeFileSync(join(p8, "4"), "", { flag: "wx" });
+  expect(() => ledger().claim()).toThrow();
+  rmSync(join(p8, "4"));
+  writeFileSync(join(p9, "12"), "", { flag: "wx" });
+  expect(() => ledger().claim()).toThrow();
+  rmSync(join(p9, "12"));
+  expect([ledger().claim(), ledger().claim()]).toEqual([2, 3]);
+  expect(() => ledger().claim()).toThrow();
+  expect(ledger().consumed).toBe(3);
+  expect(readdirSync(p9)).toHaveLength(11);
+});

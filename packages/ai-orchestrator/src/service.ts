@@ -3,6 +3,7 @@ import {
   type AnalysisInput,
   type AnalysisMetrics,
   type AnalysisModel,
+  type CollectionSummary,
   type GatewayAttempt,
   MorphError,
   type MorphErrorCode,
@@ -54,7 +55,7 @@ export class SemanticService {
   #active = false;
   constructor(private readonly options: Options) {}
   async run(
-    input: AnalysisInput,
+    input: AnalysisInput & { collections?: readonly CollectionSummary[] },
     external: AbortSignal,
     emit: (event: AnalysisEvent) => void,
     confirmRepair: (signal: AbortSignal) => Promise<void>,
@@ -73,8 +74,8 @@ export class SemanticService {
     let active = false;
     try {
       signal.throwIfAborted();
-      const view = project(input.pack);
-      const key = this.#cache.key(model, input.pack);
+      const view = project(input.pack, input.collections);
+      const key = this.#cache.key(model, input.pack, input.collections);
       const cached = this.#cache.get(key);
       data.consumed = budget.consumed;
       data.estimated = prompt(input.pack.objective, view).estimated;
