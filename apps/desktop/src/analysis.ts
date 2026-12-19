@@ -5,6 +5,7 @@ import {
   type ContextPack,
   type DurableReference,
   MorphError,
+  mediaRegistry,
   type SemanticPlan,
   type SnapshotKey,
 } from "@morph/contracts";
@@ -31,13 +32,34 @@ export function matches(plan: SemanticPlan, pack: ContextPack, generationId: str
     !isDeepStrictEqual(plan.excluded, pack.excluded)
   )
     return false;
-  const used = new Set(plan.intent.groups.flatMap((group) => group.evidence));
+  const grouped = new Set(plan.intent.groups.flatMap((group) => group.evidence));
   if (
     plan.intent.relationships.some(
-      (r) => !used.has(r.left) || !used.has(r.right) || r.left === r.right,
+      (r) => !grouped.has(r.left) || !grouped.has(r.right) || r.left === r.right,
     )
   )
     return false;
+  // Plan v2 (P14D) also binds primary, stage and coverage evidence and each selected image.
+  // Media ids must be registered in this pack and requirement ids supplied by it.
+  const assets = new Map(mediaRegistry(pack.records).map((a) => [a.id, a.alias]));
+  const requirements = new Set(pack.requirements?.map((r) => r.id) ?? []);
+  const { primary = [], stages = [], media = [], coverage = [] } = plan.intent;
+  if (
+    media.some((id) => !assets.has(id)) ||
+    coverage.some(
+      (c) =>
+        !requirements.has(c.requirement) || (c.status === "unsupported") !== !c.evidence.length,
+    ) ||
+    new Set(coverage.map((c) => c.requirement)).size !== coverage.length
+  )
+    return false;
+  const used = new Set([
+    ...grouped,
+    ...primary,
+    ...stages,
+    ...coverage.flatMap((c) => c.evidence),
+    ...media.flatMap((id) => assets.get(id) ?? []),
+  ]);
   return (
     plan.bindings.every(({ alias, reference, field }) => {
       const [recordIndex, fieldIndex] = alias.slice(1).split(".");

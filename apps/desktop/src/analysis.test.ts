@@ -4,7 +4,7 @@ import { ground } from "../../../packages/ai-orchestrator/src/planning.js";
 import { project } from "../../../packages/ai-orchestrator/src/projection.js";
 import { metrics } from "../../../packages/ai-orchestrator/src/usage.js";
 import { draft, fixture } from "../../../packages/ai-orchestrator/test/fixture.js";
-import { AnalysisCoordinator } from "./analysis.js";
+import { AnalysisCoordinator, matches } from "./analysis.js";
 import { analysisClient } from "./analysis-client.js";
 
 async function setup() {
@@ -136,4 +136,38 @@ test("loopback client rejects out-of-order and cross-request frames", async () =
       vi.unstubAllGlobals();
     }
   }
+});
+
+test("main accepts a grounded plan v2 and rejects unregistered media or unsupplied requirements", async () => {
+  const input = await fixture("Orchid flowers", 1, "flowers: growth, and why it matters", 3, 0, 2);
+  const requirements = input.pack.requirements ?? [];
+  expect(requirements.length).toBeGreaterThan(1);
+  const v2 = {
+    ...draft,
+    pattern: "explainer" as const,
+    primary: ["e2"],
+    stages: ["e1", "e3"],
+    media: ["m1"],
+    coverage: requirements.map((r, i) => ({
+      requirement: r.id,
+      status: i ? ("unsupported" as const) : ("supported" as const),
+      evidence: i ? [] : ["e3"],
+    })),
+  };
+  const plan = ground(input, project(input.pack), v2);
+  expect(plan.version).toBe(2);
+  expect(matches(plan, input.pack, input.generationId)).toBe(true);
+  for (const intent of [
+    { ...plan.intent, media: ["m9"] },
+    {
+      ...plan.intent,
+      coverage: [{ requirement: "r5", status: "supported" as const, evidence: ["e1"] }],
+    },
+    {
+      ...plan.intent,
+      coverage: [{ requirement: "r1", status: "supported" as const, evidence: [] }],
+    },
+    { ...plan.intent, primary: [], stages: [], coverage: [], media: [] },
+  ])
+    expect(matches({ ...plan, intent }, input.pack, input.generationId)).toBe(false);
 });

@@ -402,3 +402,75 @@ test("cancelling during streaming aborts the upstream request promptly (P13-04)"
     await app.close();
   }
 });
+
+test("a plan v2 with media and a v3 program pass API, main review and the candidate benchmark end to end", async () => {
+  const local = globalThis.fetch;
+  vi.stubGlobal("fetch", (url: string, init: RequestInit) => {
+    if (new URL(url).hostname !== "127.0.0.1") throw new Error("External request in loopback test");
+    return local(url, init);
+  });
+  const sessionToken = crypto.randomUUID();
+  const input = {
+    ...(await fixture(
+      "Orchids grow 30 cm tall",
+      1,
+      "orchids: growth, and why it matters",
+      3,
+      0,
+      2,
+    )),
+    collections: [],
+  };
+  const requirements = input.pack.requirements ?? [];
+  vi.mocked(gateway).mockReturnValue(async () => ({
+    text: JSON.stringify({
+      ...draft,
+      pattern: "explainer",
+      primary: ["e1"],
+      stages: ["e2", "e3"],
+      media: ["m1", "m2"],
+      coverage: requirements.map((r, i) => ({
+        requirement: r.id,
+        status: i ? "unsupported" : "supported",
+        evidence: i ? [] : ["e1"],
+      })),
+    }),
+    finish: "stop",
+    usage: null,
+  }));
+  const programs = {
+    "google/gemini-4-hydrogen-free":
+      'root = Stack([hero, steps, cover])\nhero = Hero("Orchid Growth", "Orchids grow about 30 cm tall.", ["e1"], "m1")\nsteps = Process("How they grow", [Step("Early growth", "Orchids grow tall.", ["e2"], "m2"), Step("Later growth", "Orchids grow 30 cm.", ["e3"])])\ncover = Coverage()',
+    "google/gemini-4-neon-free":
+      'root = Stack([a])\na = Explorer("Orchid growth", [Topic("Height", "Orchids grow 30 cm tall.", ["e1"], "m1"), Topic("Form", "Orchids grow tall.", ["e2"])])',
+  } as Record<string, string>;
+  vi.mocked(streamingGateway).mockReturnValue(async (model, _messages, _signal, delta) => {
+    delta(programs[model] ?? "");
+    return { prompt: 1, completion: 1, total: 2 };
+  });
+  const config = {
+    ...loadConfig({ env: {}, gatewayKey: "fixture" }),
+    MORPH_P14D_CANDIDATE: "google/gemini-4-neon-free" as const,
+  };
+  const app = buildServer({ config, sessionToken });
+  const base = await app.listen({ host: "127.0.0.1", port: 0 });
+  const frames: GenerationFrame[] = [];
+  try {
+    await generationClient(Number(new URL(base).port), sessionToken)(
+      input,
+      new AbortController().signal,
+      async (f) => {
+        frames.push(f);
+      },
+    );
+    const review = frames.find((f) => f.state === "review");
+    expect(review?.state === "review" && review.plan.intent.media).toEqual(["m1", "m2"]);
+    const done = frames.at(-1);
+    if (done?.state !== "completed") throw new Error("Expected completion");
+    expect(done.program).toContain('Hero("Orchid Growth"');
+    expect(done.benchmark?.program).toContain("Explorer(");
+    expect(done.benchmark?.model).toBe("google/gemini-4-neon-free");
+  } finally {
+    await app.close();
+  }
+});
