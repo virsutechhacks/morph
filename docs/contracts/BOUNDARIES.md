@@ -19,6 +19,12 @@ These define responsibilities and minimum data fields. Concrete TypeScript/Zod s
 | Errors                  | packages/contracts                  | Shared typed error contracts across capture, IPC, API, Gateway and actions, defined at foundation (AD-11).                                                                                                                                                                    |
 | Persistence             | Repository adapter                  | Typed read/write transactions, revision/migration handling, clear/forget routines, isolated private context, no open API credentials or raw authentication data.                                                                                                              |
 
+## P7 local contracts (AD-43)
+
+`packages/contracts/src/context.ts` owns strict snapshot, evidence, pack and worker schemas. The trusted development shell can request `context:status` and `context:inspect` and receive `context:changed` with a tab ID. Inspection requires a trimmed objective of 1–1,000 characters and one to eight unique tab pins from the same session. Main validates all pins against current captures. Packaged builds refuse inspection.
+
+Only the application owns the persistence client. Its closed operation set is `status`, `write`, `search`, `resolve`, `forget`, `retain`, `delete` and `close`. Worker requests and replies are validated. No renderer operation accepts SQL, a database path, arbitrary worker messages or a retention command. P7 packs remain local. See [the implemented schema and ranking rules](../architecture/SYSTEM.md#local-evidence-and-context-implementation-p7-ad-43-2026-12-19).
+
 ## Invariants
 
 - Preload APIs are narrowly scoped and typed, with sender validation and Zod payload validation. No generic IPC bridge (AD-10).
