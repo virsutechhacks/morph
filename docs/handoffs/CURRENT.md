@@ -1,122 +1,70 @@
-# P7 in progress — 2026-12-19
+# P7 handoff — local evidence and context, 2026-12-19
 
-Authorized under AD-43 only. Local branch `phase-7-context` started from clean `main` at `894b19d` (verified ancestor). No remote changes. Decisions C23–C28 recorded. Original P6 record below is historical.
+**Status.** P7 implemented and verified under AD-43. The P6 resize verification condition is met. C23–C28 are closed as directed in LOCK.md and OPEN_ITEMS.md. P7 awaits architect acceptance. **Next authorized action is none.** Phase 8, F04 and F05 remain unauthorized.
 
-Interim results through local context implementation
+**Git.** Local branch `phase-7-context` began at clean `main` (`894b19d`, confirmed by `git merge-base --is-ancestor 894b19d HEAD`). The last code/test commit is `1d53d00`. Architecture notes follow at `69ae39e`, then the registry and this handoff. The only changes awaiting that final commit were these two documents. No pushes, remote changes, amendments or history rewrites. The earlier handoff is available with `git show 894b19d:docs/handoffs/CURRENT.md`. The previously reported remote availability issue was outside P7 and was not rechecked.
 
-- `pnpm exec playwright test tests/e2e/shell.spec.ts:53 --repeat-each 5` passed 5/5. `pnpm exec playwright test tests/e2e/shell.spec.ts:97` reproduced a missing native view without fixture setup. After moving setup, `pnpm exec playwright test tests/e2e/shell.spec.ts -g "window resizing"` passed, `pnpm exec playwright test tests/e2e/shell.spec.ts` passed 11/11 and `pnpm exec playwright test tests/e2e/shell.spec.ts -g "resize|resizing" --repeat-each 3` passed 6/6. No original assertion removed.
-- `pnpm install --offline` used the existing store with approved better-sqlite3 13.2.0. `pnpm run setup:electron` restored the pinned binary. `pnpm run build:packages` passed. `pnpm test` passed 266/266 with loopback allowed (sandbox otherwise denies the existing API listener).
+## Delivered and verified
 
-Execution order and verification gates
+- `a068c97`, `a2e1039`, `51d3682`, `d4371cd` record authorization, isolate resize setup, wire packages, pin better-sqlite3 13.2.0 and record interim checks. The only additional transitive package is node-addon-api 8.9.2.
+- `bec67e2`, `ea3af07`, `f08a4d1` implement `packages/contracts/src/context.ts`, `packages/page-graph/src/evidence.ts`, `packages/persistence` and `packages/context-engine`. See [schema, retention and scoring](../architecture/SYSTEM.md#local-evidence-and-context-implementation-p7-ad-43-2026-12-19) and [boundaries](../contracts/BOUNDARIES.md#p7-local-contracts-ad-43).
+- `96d7de6`, `3fc8436`, `3a27985`, `68e9fcd` connect accepted capture revisions and invalidations in `packages/capture-engine/src/service.ts` to desktop main, preload, the development graph inspector and public measurements in `tests/e2e`. Open the development graph inspector, capture an eligible page, expand Local context, choose sources, enter an objective and build the pack.
+- `1997475`, `a6399db`, `bc507ae`, `4dbe0a5`, `d1b2c31`, `1d53d00` cover repeated removal after reappearance, late observation, cancellation during a committed write, inherited and spanning table labels, unselected tab updates and loss of eligibility during observation.
 
-- [x] Reproduce both sidebar resize tests in isolation, then verify the serial suite.
-- [x] Validate durable references, worker operations and pack contracts in contracts and page-graph.
-- [x] Test SQLite migrations, transactions, retention, FTS isolation, failure and worker shutdown in persistence.
-- [x] Verify deterministic ranking, completeness, source diversity, race handling and serialized budgets in context-engine.
-- [ ] Integrate validated capture lifecycle, desktop IPC and development inspector. Verify native loading in both builds.
-- [ ] Run all verification gates, real public packs and measurements. Record results and limitations here. Stop at P7.
+The worker owns transactional, in-memory SQLite databases per immutable snapshot, including FTS5. Tests exercised rollback, schema v1 to v2 upgrade, unknown version refusal, overflow, startup failure, restart and shutdown. Session-only writes left the temporary storage directory empty. An explicitly retained test revision survived an edit, forget and restart with its original evidence and index. Deletion emptied the directory, returned `deleted` and made search unavailable. A forged version returned `unavailable`. Same-URL sessions did not affect each other's search scores. New revisions cannot silently replace old citations.
 
-# Current handoff: Phase 6 complete (dynamic synchronization, reconciliation and bounded infinite scroll)
+Tests also exercised malicious search syntax, rejected URL and credential patterns, hidden inputs, form data, instruction flags, dynamic credential-field revocation, stale and cross-tab results, navigation during assembly, source diversity, whole-record budgets, IPC, CSP and sandbox isolation. The packaged worker ran a real FTS5 insert and MATCH. The packaged app refused development capture and context status and omitted the inspector menu. Browser settings and session JSON are unchanged. No renderer SQL, retention control, model request, Gateway call, generated UI or autonomous action was introduced.
 
-- **Phase / task:** P6 was executed 2026-12-18 under the owner's Phase 6 authorization following architect approval of P5 (`b1290b2`). Awaiting architect acceptance. No further task is authorized.
-- **Git:** branch `main`, local commits on top of `b1290b2` (`c2d6b87..HEAD`, 12 implementation/test commits plus this documentation commit). All Phase 6 commits are **local and not pushed**; git remotes were not changed; no history was rewritten or amended. All commits follow Conventional Commits with no AI attribution.
-- **Open items reviewed (C23–C28):** none unilaterally closed or approved outside Phase 6 scope. C28 (edited-record identity) is technically addressed by Phase 6's `logicalId` / `evidenceVersion` / `previousEvidenceId` / `historicalEvidence` model and awaits architect acceptance; C23–C27 remain open with updated Phase 6 context in `docs/decisions/OPEN_ITEMS.md`.
+## Sidebar investigation
 
-## Completed work
+The saved failure showed a missing native view in the window-resize case. That test relied on the preceding test to open a page. The reported drag failure did not reproduce in five baseline runs. The suite now opens its fixture in shared setup, checks each keyboard width change and waits for the resizer's actual right edge before dragging. Existing drag, width, reset, native-fit and persistence assertions remain. No OS throttling cause was established.
 
-- **Contracts (`packages/contracts`):**
-  - `capture.ts`: added `reconciliationLimits`, `loadMoreLimits`, `observationLimits`, `virtualized-partial` / `retained-records` coverage limits, container virtualization metadata (`RawVirtualizationSignals`), `slotKey` / `posInSet` / `virtualOffset` record metadata, targeted container extraction schemas (`RawTargetedCapture`), observer batch schemas (`RawMutationBatch`) and scroll-step schemas (`RawScrollStepResult`).
-  - `page-graph.ts`: added logical identity and versioning fields on every block, table row and dataset record (`logicalId` `lg_...`, versioned `id` `ev_...`, `evidenceVersion`, `previousEvidenceId`, `contentHash`, `firstSeenRevision`, `lastSeenRevision`, `presence`, `identityStrategy`, `identityConfidence`), `historicalEvidence[]`, durable-ready `SourceReference` fields, extended `GraphChanges` (`reappeared`, `previouslyObserved`, `newDatasets`, `recycledNodesDetected`, `duplicatesAvoided`, `keyCollisions`, `ambiguousMatches`, `ambiguousCollections`, `captureMode`, `targetedRoots`), plus `ObserveCaptureRequest`, `ObservationState`, `LoadMoreRequest`, `LoadMoreOutcome` and `CaptureUpdateEvent`.
-  - `ipc.ts`: added narrow dev-only IPC channels `capture:observe`, `capture:load-more` and push event `capture:updated`.
-- **Page graph (`packages/page-graph`):**
-  - `build.ts`, `records.ts`, `tables.ts`, `reference.ts`: stable logical vs versioned evidence IDs, record `contentHash` computed from sorted non-empty `(path, text, url, datetime)` pairs (invariant to dataset-wide optional-column threshold shifts), collision tracking (`keyCollisions`), and durable-ready `SourceReference` projection for Phase 7.
-  - `reconcile.ts`, `diff.ts`: bounded per-tab `ReconciliationLedger` (`reconciliationLimits`), 5-pass dataset record matcher (unique non-recycled attribute key -> canonical primary link -> `posInSet` -> 1-to-1 same-dataset `contentHash` -> positional field-continuity edit), LIS reordering detection, sticky `slotRecyclingDetected` demotion for recycled virtualized DOM node pools, `present` / `previously-observed` / `removed` tracking (preventing viewport unmount from being treated as deletion), `historicalEvidence` preservation, `reconcileTargetedCapture`, and honest `virtualized-partial` / `retained-records` coverage reporting.
-- **Capture engine (`packages/capture-engine`):**
-  - `observer.ts`: application-owned isolated-world (world 1001) `MutationObserver` stored on `globalThis.__morphIsolatedCaptureState__` (`WeakMap`/`WeakRef` container tokens, open shadow roots up to 256, decorative/styling and non-rendered filtering, single-slot burst coalescing with 500 ms debounce / 1500 ms maxWait, zero idle captures).
-  - `extractor.ts`, `script.ts`: container tokenization, virtualization signal capture, and `extractTargeted` / `targetedCaptureScript` for bounded targeted recapture with full-recapture fallback.
-  - `scroller.ts`: isolated-world `performScrollStep` supporting document scrolling and scored nested scroll containers, `<main>` sentinel pause for `IntersectionObserver` triggers, virtualized viewport stepping, explicit end-of-content vs `no-growth` / `busy` detection, and strict prohibition against clicking controls, submitting forms or executing page/model JS.
-  - `service.ts`: `observe`, `loadMore`, `cancel` (covering capture + loadMore), per-tab `(tabId, pageInstanceId, navigationEpoch)` isolation, targeted capture with full fallback, dynamic re-eligibility enforcement (stopping observation if credentials/`noai` appear), approved load-more limits (max 3 scroll attempts, max 10 s, max 100 new unique logical records, max 500 ms/capture), early stops (`user-cancelled`, `navigated`, `tab-closed`, `invalid-tab`, `crashed`, `ineligible`, `end-of-content`, `no-growth`, `max-attempts`, `max-records`, `time-budget`, `capture-budget`), explicit logical-vs-physical `cancellationNote`, and bounded memory/observer cleanup.
-- **Desktop (`apps/desktop`) & Browser UI (`apps/browser-ui`):**
-  - `apps/desktop/src/main.ts`, `apps/desktop/src/preload.cts`: dev-only IPC wiring for `capture:observe`, `capture:load-more` and `capture:updated`; packaged builds refuse `capture:observe` and `capture:load-more` with `capture.unavailable`.
-  - `apps/browser-ui/components/dev/graph-inspector.tsx`: extended dev-only Page Graph Inspector showing capture revision, logical IDs, evidence versions and `previousEvidenceId`, presence/history views (`present`, `previously-observed`, `historicalEvidence`), mutation processing stats (`targeted` vs `full-fallback`, batches, ignored mutations), Load More & Watch & Cancel controls, scroll attempts, new records, duration, stop reason, cancellation note and completeness.
-- **Tests:**
-  - Unit tests: `packages/contracts/src/capture.test.ts`, `packages/page-graph/src/reconcile.test.ts` (14 tests covering edits, duplicates, collisions, virtualization, multi-step slot recycling, optional-column invariance, deletion/reinsertion, targeted reconciliation and memory bounds), `packages/capture-engine/src/sync.test.ts` (11 tests covering observation, burst coalescing, fallback, dynamic ineligibility, scroll budgets, cancellation, navigation races, tab close, crash and memory cleanup). Total: 18 files, 250 tests.
-  - Deterministic E2E: `tests/e2e/capture-sync.spec.ts` (7 tests over 8 new fixtures in `tests/fixtures/capture-pages.ts`), plus updated narrow bridge checks (`tests/e2e/desktop.spec.ts`) and packaged refusal checks (`tests/e2e/packaged.spec.ts`).
-  - Live smoke: `tests/e2e/public-smoke.spec.ts` extended with idle-observation measurement (MDN) and bounded incremental scroll tests (`quotes.toscrape.com/scroll`, `dev.to/t/javascript`, `news.ycombinator.com`, `github.com/electron/electron/releases`).
+| Command                                                                                   | Result                             |
+| ----------------------------------------------------------------------------------------- | ---------------------------------- |
+| `pnpm exec playwright test tests/e2e/shell.spec.ts:53 --repeat-each 5`                    | 5/5 before fix                     |
+| `pnpm exec playwright test tests/e2e/shell.spec.ts:97`                                    | Reproduced missing view before fix |
+| `pnpm exec playwright test tests/e2e/shell.spec.ts -g "window resizing"`                  | Passed alone after fix             |
+| `pnpm exec playwright test tests/e2e/shell.spec.ts`                                       | 11/11                              |
+| `pnpm exec playwright test tests/e2e/shell.spec.ts -g "resize\|resizing" --repeat-each 3` | 6/6                                |
 
-Architecture notes: `docs/architecture/SYSTEM.md` ("Dynamic synchronization, reconciliation and incremental loading notes (Phase 6, 2026-12-18)").
+## Verification record
 
-## Real-site measurements (2026-12-18, macOS arm64, Electron 45.8.1)
+macOS arm64, Electron 45.8.1, Node 24.24.0, pnpm 12.29.0. Tests used isolated profiles and temporary databases. The initial restricted install lacked store access and the restricted unit run denied the API's loopback bind. Authorized reruns succeeded.
 
-Measured via `pnpm run test:smoke` (10/10 passed in 53.9 s):
+| Command                                                                                                   | Result                                                                                                                                                 |
+| --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `pnpm install --offline`, `pnpm run setup:electron`                                                       | Installed from store and restored pinned Electron                                                                                                      |
+| `pnpm run build`                                                                                          | Passed including packages, API, Next static export and desktop                                                                                         |
+| `pnpm run typecheck`                                                                                      | Passed including E2E                                                                                                                                   |
+| `pnpm run lint`                                                                                           | Passed, 187 files                                                                                                                                      |
+| `pnpm test`                                                                                               | 273/273 across 21 files                                                                                                                                |
+| `pnpm --filter @morph/desktop run package:dir`                                                            | Unsigned macOS arm64 directory build passed                                                                                                            |
+| `pnpm exec playwright test tests/e2e/packaged.spec.ts`                                                    | 1/1, also passed in final E2E                                                                                                                          |
+| `pnpm exec playwright test tests/e2e/capture-sync.spec.ts`                                                | 7/7                                                                                                                                                    |
+| `pnpm exec playwright test tests/e2e/context.spec.ts tests/e2e/desktop.spec.ts`                           | 8/8                                                                                                                                                    |
+| `pnpm exec playwright test tests/e2e/context.spec.ts tests/e2e/capture.spec.ts -g "FTS5\|grouped tables"` | 2/2                                                                                                                                                    |
+| `pnpm run test:e2e`                                                                                       | 60 passed in 42.1 s including packaged and both resize cases. 14 opt-in cases skipped (11 public tests run separately and 3 screenshot cases left off) |
+| `pnpm run test:smoke`                                                                                     | 11/11 in 49.0 s, including four public single-source packs and one combined pack                                                                       |
+| `pnpm audit --prod`                                                                                       | No known vulnerabilities found                                                                                                                         |
+| `git diff --check`, `git diff --staged --check`                                                           | Passed                                                                                                                                                 |
 
-### Bounded incremental scroll smoke
+## Final public measurements
 
-| Public webpage                                  | Initial records | New unique records | Updated records | Duplicates avoided | Scroll attempts | Capture ms (initial / final) | Op duration ms | Final outcome (`status` / `stopReason`)            |
-| ----------------------------------------------- | --------------: | -----------------: | --------------: | -----------------: | --------------: | ---------------------------: | -------------: | -------------------------------------------------- |
-| `https://quotes.toscrape.com/scroll`            |              10 |                 30 |               0 |                  0 |               3 |                      20 / 19 |          1,911 | `exhausted` / `max-attempts` (40 unique records)   |
-| `https://dev.to/t/javascript`                   |              15 |                  0 |               0 |                  0 |               2 |                      34 / 22 |          1,780 | `partial` / `no-growth`                            |
-| `https://news.ycombinator.com/`                 |              30 |                  0 |               0 |                  0 |               2 |                      29 / 21 |          1,759 | `partial` / `no-growth`                            |
-| `https://github.com/electron/electron/releases` |              10 |                  0 |               0 |                  0 |               2 |                      40 / 30 |          1,778 | `partial` / `no-growth` (`partial: record-fields`) |
+All five packs reported truncation and stayed within their full serialized budgets. The estimator counts one token per UTF-8 byte, including provenance, structure, limitations and the estimate itself. Single-source limit 12,000. Multi-source limit 24,000.
 
-### Real-site idle observation and recapture stability
+| Source and objective                              |          FTS hits |      Selected | Rank 1 kind | Estimated tokens | Write ms | Search ms | Assembly ms | Max main gap ms |
+| ------------------------------------------------- | ----------------: | ------------: | ----------- | ---------------: | -------: | --------: | ----------: | --------------: |
+| Wikipedia Web browser · `browser web`             |                49 |             7 | heading     |           11,069 |     4.68 |      5.43 |        2.14 |            7.28 |
+| GitHub electron/electron · `electron desktop`     |                21 |             7 | list        |           11,098 |     6.93 |      1.46 |        0.33 |           10.20 |
+| Hacker News front page · `points comments`        |                30 |             3 | dataset     |           11,683 |     4.64 |      2.49 |        0.77 |            7.19 |
+| MDN HTML table · `HTML table`                     |                80 |             8 | heading     |           11,684 |     9.65 |      2.37 |        0.39 |           10.07 |
+| All four · `browser electron comments HTML table` | 49 + 21 + 29 + 80 | 3 + 3 + 1 + 5 | heading     |           23,481 |   reused |      6.26 |        0.96 |               — |
 
-| Public webpage                                                               | Window / check              | Idle captures | Ignored mutations | Notes                                                                 |
-| ---------------------------------------------------------------------------- | --------------------------- | ------------: | ----------------: | --------------------------------------------------------------------- |
-| `https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/table` | 2,500 ms active observation |             0 |                 0 | Zero continuous extraction on idle page                               |
-| `https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/table` | Rev 1 -> Rev 2 recapture    |             — |                 — | 230 blocks, identical `id` and `logicalId` arrays (`68 ms` / `39 ms`) |
-| `https://en.wikipedia.org/wiki/Web_browser`                                  | Full capture                |             — |                 — | 51 blocks, `complete`, `36 ms` extract / `60 ms` total                |
-| `https://github.com/electron/electron`                                       | Full capture                |             — |                 — | 61 blocks, 2 datasets / 10 records, `28 ms` extract / `52 ms` total   |
+Write measures worker eligibility checks through completed indexing after request parsing. Search includes round trips and validation for the selected snapshots. Assembly includes ranking, packing and pack validation. A 5 ms main-process timer measured gaps across capture, indexing and inspection for each single-source run. The combined request reused the same four pins. These are individual observations on live pages. No latency guarantee or completeness claim follows from them.
 
-Every capture completed well within the 500 ms per-capture budget, and every `loadMore` run completed well within the 10 s operation budget.
+## Limitations and decisions
 
-## Not implemented, and not to be claimed
-
-- SQLite persistence, FTS5 retrieval, durable cross-session snapshot namespaces and multi-tab context ranking (Phase 7).
-- AI orchestration, OpenUI Gateway calls, OpenUI Lang generation and production Morph View / Workspace (F04 / F05).
-- Production capture or incremental-loading surface in packaged builds (remains dev-only until F04, OPEN_ITEMS C23).
-- Private tabs, downloads, permission prompts and packaged key entry (S05).
-
-## Verification
-
-Exact commands and observed results on macOS arm64 (2026-12-18):
-
-| Command                                                                    | Commit    | Result                                                                                                                                                                                                                                                                                        |
-| -------------------------------------------------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm run build`                                                           | `a4cdd57` | Exit 0 (`build:packages`, `build:api`, `build:ui` with 15 CSP hashes, `build:desktop`)                                                                                                                                                                                                        |
-| `pnpm run typecheck`                                                       | `a4cdd57` | Pass (all workspace packages, `apps/api`, `apps/desktop`, `apps/browser-ui`, `typecheck:e2e`)                                                                                                                                                                                                 |
-| `pnpm run lint`                                                            | `a4cdd57` | Biome: 177 files checked, 0 errors, 0 warnings                                                                                                                                                                                                                                                |
-| `pnpm test`                                                                | `a4cdd57` | Vitest: 18 files, 250 tests passed (546 ms)                                                                                                                                                                                                                                                   |
-| `pnpm --filter @morph/desktop run package:dir`                             | `a4cdd57` | Exit 0; unsigned arm64 `MORPH.app` (272 MB)                                                                                                                                                                                                                                                   |
-| `pnpm run test:e2e`                                                        | `186e76c` | Playwright Electron: 59 passed (`browser` 13, `capture-sync` 7, `capture` 20, `desktop` 7, `packaged` 1, `shell` 11), 13 opt-in skipped (52.3 s)                                                                                                                                              |
-| `pnpm exec playwright test tests/e2e/capture-sync.spec.ts --repeat-each 2` | `186e76c` | 14/14 passed (28.3 s)                                                                                                                                                                                                                                                                         |
-| `pnpm run test:e2e` (re-run after `records.ts` / `scroller.ts` fixes)      | `a4cdd57` | 48 passed (`browser` 13, `capture-sync` 7, `capture` 20, `desktop` 7, `packaged` 1 against rebuilt `MORPH.app`); pre-existing `shell.spec.ts:53` sidebar pointer-drag test timed out when macOS throttled background Electron window focus (0 bytes of shell/sidebar code changed in Phase 6) |
-| `pnpm run test:smoke`                                                      | `a4cdd57` | 10/10 passed (53.9 s), including Wikipedia, GitHub, HN, MDN recapture, MDN idle observation, `quotes.toscrape.com/scroll`, `dev.to/t/javascript`, HN bounded scroll and GitHub Releases                                                                                                       |
-| `pnpm audit --prod`                                                        | `a4cdd57` | No known vulnerabilities found                                                                                                                                                                                                                                                                |
-
-No new dependencies were added. No Gateway or AI request was made.
-
-## Open items and next action
-
-- **Open items:** OPEN_ITEMS C10–C12, C15–C18 and C22–C28. Most relevant for Phase 7 and F04:
-  - C23: packaged capture/observe/load-more surface awaits F04 decision and AD-18 disclosure;
-  - C24: coverage limits (closed shadow roots, cross-origin iframes, prototype-free shadow attachment, heuristic record/type detection, honest virtualized partial coverage);
-  - C25: graph building and reconciliation run in Electron main (monitor if Phase 7+ increases load);
-  - C26: logical/evidence IDs are app-session scoped; Phase 7 persistence must add a durable session/snapshot namespace using the prepared `SourceReference` fields;
-  - C27: logical cancellation vs non-interrupted isolated-world scripts (surfaced via `cancellationNote`);
-  - C28: edited-record identity resolved in Phase 6, awaiting architect acceptance.
-- **User actions:** decide how to restore `origin` (`wizardsWeb/morph` does not exist) and whether to push local Phase 5/6 commits.
-- **Next authorized action:** none authorized; stop after Phase 6 and await architect acceptance and explicit authorization for Phase 7.
-
-## Future handoff template
-
-Include:
-
-- phase and task ID, status and scope;
-- actual branch/diff, completed work and changed paths;
-- completed acceptance criteria;
-- verification commands and results;
-- known issues and unresolved blockers or decisions;
-- the next authorized action.
-
-Update this file truthfully before an agent switch. Never include API secrets or private source content.
+- P5–P6 coverage and public-eligibility heuristics still apply, including inaccessible closed roots, cross-origin frames, hidden sign-out signals, ambiguous matches and partial virtualized lists. See OPEN_ITEMS C24. Conflict and instruction flags are heuristic.
+- Eight live tab groups and two revisions per group are retained in memory. Worker loss requires recapture. The last 512 deletion markers are worker-local. After marker expiry or restart an absent citation returns `unavailable`. Only explicit internal retention writes a snapshot. No production save surface exists.
+- Logical cancellation can leave already-running read or capture work to finish. Dispatched database writes report the actual result. Ranking uses bounded lexical search and whole records. A source with no fitting match can contribute only metadata.
+- Only unsigned macOS arm64 packaging was exercised. Screenshot capture was outside this verification run. No outstanding P7 blocker. Architect review and separate authorization are required before Phase 8.
