@@ -1,5 +1,5 @@
 import { numeric, resolveItem } from "@morph/action-engine";
-import { type Evidence, maxProgram } from "@morph/contracts";
+import { type Evidence, type GatewayAttempt, maxProgram } from "@morph/contracts";
 import {
   type ASTNode,
   createParser,
@@ -12,8 +12,13 @@ import generated from "./library.spec.json" with { type: "json" };
 export const specification = generated as LibrarySpec;
 const parser = createParser(generated.schema, generated.root);
 const defs = generated.schema.$defs;
-const reject = (): never => {
-  throw new Error("Invalid OpenUI program");
+export class ProgramError extends Error {
+  constructor(readonly issue: NonNullable<GatewayAttempt["parserError"]>) {
+    super("Invalid OpenUI program");
+  }
+}
+const reject = (issue: ProgramError["issue"] = "syntax"): never => {
+  throw new ProgramError(issue);
 };
 function literal(node: ASTNode | undefined) {
   return node?.k === "Str" ? node.v : reject();
@@ -44,7 +49,7 @@ function serialize(node: ASTNode): string {
   }
 }
 export function validateProgram(raw: string, records: Evidence[], final = true) {
-  if (raw.length > maxProgram) reject();
+  if (raw.length > maxProgram) reject("limit");
   let text = raw.trim().replace(/^\x60\x60\x60(?:openui(?:-lang)?)?\s*\n/i, "");
   if (text !== raw.trim()) {
     if (final && !text.endsWith("```")) reject();
@@ -56,16 +61,16 @@ export function validateProgram(raw: string, records: Evidence[], final = true) 
   for (const c of text) {
     if (c === "(" || c === "[") depth++;
     if (c === ")" || c === "]") depth--;
-    if (depth < 0 || depth > 14) reject();
+    if (depth < 0 || depth > 14) reject("limit");
   }
   if (depth) return final ? reject() : "";
   const statements = split(tokenize(text));
-  if (statements.length > 64 || statements[0]?.id !== "root") reject();
+  if (statements.length > 64 || statements[0]?.id !== "root") reject("structure");
   const nodes = new Map<string, ASTNode>();
   const lines = statements.map(({ id, tokens }) => {
     if (!/^[a-z][a-zA-Z0-9_]{0,39}$/.test(id) || nodes.has(id) || id in Object.prototype) reject();
     const node = parseExpression(tokens);
-    if (node.k !== "Comp" || !Object.hasOwn(defs, node.name)) reject();
+    if (node.k !== "Comp" || !Object.hasOwn(defs, node.name)) reject("component");
     nodes.set(id, node);
     return `${id}=${serialize(node)}`;
   });
@@ -76,22 +81,22 @@ export function validateProgram(raw: string, records: Evidence[], final = true) 
   let query = false;
   let queryTarget = false;
   function expand(node: ASTNode, parent: string, level: number): string {
-    if (level > 6 || ++count > 128) return reject();
+    if (level > 6 || ++count > 128) return reject("limit");
     if (node.k === "Ref") {
       const target = nodes.get(node.n);
-      if (!target) return final ? reject() : "";
-      if (used.has(node.n)) return reject();
+      if (!target) return final ? reject("reference") : "";
+      if (used.has(node.n)) return reject("reference");
       used.add(node.n);
       return expand(target, parent, level);
     }
-    if (node.k !== "Comp" || !Object.hasOwn(defs, node.name)) return reject();
+    if (node.k !== "Comp" || !Object.hasOwn(defs, node.name)) return reject("component");
     const { name, args } = node;
     const properties = defs[name as keyof typeof defs].properties;
     if (args.length !== Object.keys(properties).length || (parent === "") !== (name === "Stack"))
-      reject();
-    if (parent === "Tabs" && name !== "Section") reject();
+      reject("component");
+    if (parent === "Tabs" && name !== "Section") reject("structure");
     if ("children" in properties) {
-      if (parent === "Grid" || (parent === "Section" && name !== "Grid")) reject();
+      if (parent === "Grid" || (parent === "Section" && name !== "Grid")) reject("structure");
       if (name === "Section" && !defs.Section.properties.label.enum.includes(literal(args[0])))
         reject();
       const children = array(args.at(-1), properties.children.maxItems)
@@ -126,20 +131,31 @@ export function validateProgram(raw: string, records: Evidence[], final = true) 
           ? array(args[0], properties.ids.maxItems).map(literal)
           : [literal(args[0])];
       unique(ids);
-      const items = ids.map((id) => resolveItem(records, id));
-      if (name === "OpenSource" && items[0]?.record.reference.presence !== "present") reject();
+      const items = ids.map((id) => {
+        try {
+          return resolveItem(records, id);
+        } catch {
+          return reject("evidence");
+        }
+      });
+      if (name === "OpenSource" && items[0]?.record.reference.presence !== "present")
+        reject("evidence");
       if (name === "Metric" || name.endsWith("Chart")) {
         if (name !== "Metric" && items.length < 2) reject();
-        numeric(items);
+        try {
+          numeric(items);
+        } catch {
+          reject("numeric");
+        }
       }
       if (name !== "OpenSource" && name !== "Citation") facts += items.length;
     }
     return serialize(node);
   }
   const program = `root = ${expand({ k: "Ref", n: "root" }, "", 0)}`;
-  if (final && used.size !== nodes.size) reject();
-  if (!facts || (query && !queryTarget)) return final ? reject() : "";
-  if (program.length > maxProgram) reject();
+  if (final && used.size !== nodes.size) reject("reference");
+  if (!facts || (query && !queryTarget)) return final ? reject("structure") : "";
+  if (program.length > maxProgram) reject("limit");
   const { root, meta } = parser.parse(program);
   if (
     !root ||

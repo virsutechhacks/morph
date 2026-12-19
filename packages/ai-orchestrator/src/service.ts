@@ -3,15 +3,17 @@ import {
   type AnalysisInput,
   type AnalysisMetrics,
   type AnalysisModel,
+  type GatewayAttempt,
   MorphError,
   type MorphErrorCode,
 } from "@morph/contracts";
 import { PlanCache } from "./cache.js";
+import { attempt } from "./diagnostics.js";
 import { failure } from "./failure.js";
 import type { Transport } from "./gateway.js";
 import { ground } from "./planning.js";
 import { project } from "./projection.js";
-import { prompt } from "./prompt.js";
+import { outputLimit, prompt } from "./prompt.js";
 import { type Budget, metrics } from "./usage.js";
 import { parseOutput } from "./validation.js";
 
@@ -56,6 +58,7 @@ export class SemanticService {
     external: AbortSignal,
     emit: (event: AnalysisEvent) => void,
     confirmRepair: (signal: AbortSignal) => Promise<void>,
+    diagnostics?: GatewayAttempt[],
   ): Promise<AnalysisEvent> {
     const { model, budget, transport } = this.options;
     const start = performance.now();
@@ -92,7 +95,9 @@ export class SemanticService {
         data.consumed = budget.claim();
         data.attempts++;
         emit({ ...snapshot(), state: "analyzing" });
-        const answer = await bounded(transport(model, request.messages, signal), signal);
+        const trace = attempt("analysis", model, request.messages, outputLimit);
+        diagnostics?.push(trace);
+        const answer = await bounded(transport(model, request.messages, signal, trace), signal);
         signal.throwIfAborted();
         if (answer.usage) data.usage.push(answer.usage);
         emit({ ...snapshot(), state: "validating" });
@@ -109,6 +114,13 @@ export class SemanticService {
           return { ...snapshot(), state: "completed", plan };
         } catch (error) {
           if (!(error instanceof MorphError)) throw error;
+          if (
+            error.code === "analysis.invalid_evidence" ||
+            error.code === "analysis.invalid_output"
+          ) {
+            trace.parserError = "semantic";
+            trace.termination = "parser";
+          }
           if (error.code === "analysis.invalid_evidence") data.evidence = "invalid";
           if (repair || !repairable.has(error.code)) throw error;
           repair = error.code;

@@ -6,12 +6,18 @@ export const analysisModelSchema = z.enum([
 ]);
 export type AnalysisModel = z.infer<typeof analysisModelSchema>;
 
+export const generationModelSchema = z.enum([
+  "google/gemini-4-hydrogen-free",
+  "google/gemini-4-neon-free",
+]);
+export type GenerationModel = z.infer<typeof generationModelSchema>;
+
 /** Backend-only environment. A model name alone never authorizes dispatch. */
 function backendSchema() {
   return z.strictObject({
     THESYS_API_KEY: z.string().trim().min(1).optional(),
     MORPH_ANALYSIS_MODEL: analysisModelSchema,
-    MORPH_GENERATION_MODEL: analysisModelSchema,
+    MORPH_GENERATION_MODEL: generationModelSchema,
     MORPH_P9_AUTHORIZED: z.literal("yes").optional(),
     MORPH_P8_AUTHORIZED: z.literal("yes").optional(),
     MORPH_P8_VERIFIED_FREE_MODEL: analysisModelSchema.optional(),

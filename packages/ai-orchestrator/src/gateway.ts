@@ -1,11 +1,15 @@
 import {
   type AnalysisModel,
   analysisModelSchema,
+  type GatewayAttempt,
+  type GenerationModel,
+  generationModelSchema,
+  MorphError,
   type TokenUsage,
-  tokenUsageSchema,
 } from "@morph/contracts";
 import OpenAI from "openai";
 import { z } from "zod";
+import { attempt, finishReason, providerError, reportedModel, usageOf } from "./diagnostics.js";
 import { failure } from "./failure.js";
 import { outputLimit, type prompt } from "./prompt.js";
 
@@ -18,6 +22,7 @@ export type Transport = (
   model: AnalysisModel,
   messages: ReturnType<typeof prompt>["messages"],
   signal: AbortSignal,
+  trace?: GatewayAttempt,
 ) => Promise<Completion>;
 
 function refusal(status: number, type: unknown) {
@@ -65,10 +70,6 @@ const resultSchema = z.object({
     .length(1),
   usage: z.unknown().optional(),
 });
-const errorSchema = z.object({
-  error: z.object({ type: z.string(), code: z.number().optional() }),
-});
-
 function clientFor(key: string) {
   if (!key.trim()) throw failure("credentials.missing", "Gateway key missing.");
   return new OpenAI({
@@ -83,130 +84,170 @@ function clientFor(key: string) {
     fetchOptions: { redirect: "error" },
   });
 }
+function mapFailure(error: unknown, trace: GatewayAttempt, signal: AbortSignal) {
+  if (signal.aborted || error instanceof OpenAI.APIConnectionTimeoutError) {
+    trace.termination =
+      signal.aborted && signal.reason?.name !== "TimeoutError" ? "cancelled" : "timeout";
+    return trace.termination === "cancelled"
+      ? failure("analysis.cancelled", "Morph cancelled.")
+      : failure(
+          trace.stage === "analysis" ? "analysis.timeout" : "generation.timeout",
+          "Gateway request timed out.",
+        );
+  }
+  if (error instanceof MorphError) {
+    if (trace.termination === "pending" || trace.termination === "stop")
+      trace.termination = "invalid-response";
+    return error;
+  }
+  if (error instanceof OpenAI.APIError && !(error instanceof OpenAI.APIConnectionError)) {
+    const detail = z
+      .object({ type: z.string().optional(), code: z.union([z.string(), z.number()]).optional() })
+      .safeParse(error.error).data;
+    const code = detail?.code ?? error.code;
+    const type = error.type ?? detail?.type ?? code;
+    providerError(trace, error.status, code ?? type);
+    return refusal(error.status ?? (typeof code === "number" ? code : 0), type);
+  }
+  trace.termination =
+    error instanceof SyntaxError || error instanceof z.ZodError ? "invalid-response" : "transport";
+  return failure("gateway.provider_error", "Gateway stream unavailable.");
+}
+
+function checkModel(trace: GatewayAttempt, model: unknown) {
+  reportedModel(trace, model);
+  if (model !== undefined && model !== trace.requested) {
+    trace.termination = "provider-error";
+    throw failure("gateway.billing_blocked", "Unexpected model identifier. Benchmark stopped.");
+  }
+}
+
 export function gateway(key: string): Transport {
   const client = clientFor(key);
-  return async (model, messages, signal) => {
+  return async (
+    model,
+    messages,
+    signal,
+    trace = attempt("analysis", model, messages, outputLimit),
+  ) => {
     analysisModelSchema.parse(model);
-    const raw: unknown = await client.chat.completions
-      .create({ model, messages, stream: false, max_completion_tokens: outputLimit }, { signal })
-      .catch((error: unknown) => {
-        if (error instanceof OpenAI.APIConnectionTimeoutError)
-          throw failure("analysis.timeout", "Gateway request timed out.");
-        if (error instanceof OpenAI.APIError) throw refusal(error.status ?? 0, error.type);
-        throw failure("gateway.provider_error", "Gateway unavailable.");
-      });
-    const error = errorSchema.safeParse(raw);
-    if (error.success) throw refusal(error.data.error.code ?? 0, error.data.error.type);
-    const response = resultSchema.safeParse(raw);
-    if (!response.success) throw failure("analysis.unsupported", "Invalid Gateway completion.");
-    const { model: reported, choices, usage } = response.data;
-    if (reported !== undefined && reported !== model)
-      throw failure("gateway.billing_blocked", "Unexpected model identifier. Benchmark stopped.");
-    const usageFields = z
-      .object({
-        prompt_tokens: z.number(),
-        completion_tokens: z.number(),
-        total_tokens: z.number(),
-      })
-      .safeParse(usage);
-    const counts = usageFields.data;
-    const tokens = tokenUsageSchema.safeParse(
-      counts && {
-        prompt: counts.prompt_tokens,
-        completion: counts.completion_tokens,
-        total: counts.total_tokens,
-      },
-    );
-    const choice = choices[0];
-    const message = choice?.message;
-    const finish = choice?.finish_reason;
-    return {
-      text: message?.content ?? "",
-      finish:
-        message?.refusal ||
-        message?.tool_calls ||
-        message?.function_call ||
-        !(finish === "stop" || finish === "length")
-          ? "unsupported"
-          : finish,
-      usage: tokens.data ?? null,
-    };
+    const start = performance.now();
+    try {
+      const { data, response } = await client.chat.completions
+        .create({ model, messages, stream: false, max_completion_tokens: outputLimit }, { signal })
+        .withResponse();
+      trace.status = response.status;
+      const error = z
+        .object({
+          error: z.object({ type: z.string(), code: z.union([z.string(), z.number()]).optional() }),
+        })
+        .safeParse(data).data?.error;
+      if (error) {
+        providerError(trace, undefined, error.code ?? error.type);
+        throw refusal(typeof error.code === "number" ? error.code : 0, error.type);
+      }
+      const parsed = resultSchema.safeParse(data);
+      if (!parsed.success) throw failure("analysis.unsupported", "Invalid Gateway completion.");
+      checkModel(trace, parsed.data.model);
+      trace.usage = usageOf(parsed.data.usage);
+      const choice = parsed.data.choices[0];
+      const message = choice?.message;
+      const finish = choice?.finish_reason;
+      finishReason(trace, finish);
+      const text = message?.content ?? "";
+      trace.characters = text.length;
+      if (text) trace.firstContentMs = performance.now() - start;
+      return {
+        text,
+        finish:
+          message?.refusal ||
+          message?.tool_calls ||
+          message?.function_call ||
+          !(finish === "stop" || finish === "length")
+            ? "unsupported"
+            : finish,
+        usage: trace.usage,
+      };
+    } catch (error) {
+      throw mapFailure(error, trace, signal);
+    } finally {
+      trace.durationMs = performance.now() - start;
+    }
   };
 }
 
+export const generationOutputLimit = 8192;
 export type StreamTransport = (
-  model: AnalysisModel,
+  model: GenerationModel,
   messages: Parameters<Transport>[1],
   signal: AbortSignal,
   delta: (text: string) => void,
+  trace?: GatewayAttempt,
 ) => Promise<TokenUsage | null>;
+
 export function streamingGateway(key: string): StreamTransport {
   const client = clientFor(key);
-  return async (model, messages, signal, delta) => {
-    analysisModelSchema.parse(model);
-    let stopped = false;
-    let usage: TokenUsage | null = null;
+  return async (
+    model,
+    messages,
+    signal,
+    delta,
+    trace = attempt("generation", model, messages, generationOutputLimit),
+  ) => {
+    generationModelSchema.parse(model);
+    const start = performance.now();
     try {
-      const stream = await client.chat.completions.create(
-        {
-          model,
-          messages,
-          stream: true,
-          stream_options: { include_usage: true },
-          max_completion_tokens: 2048,
-        },
-        { signal },
-      );
+      const { data: stream, response } = await client.chat.completions
+        .create(
+          {
+            model,
+            messages,
+            stream: true,
+            stream_options: { include_usage: true },
+            max_completion_tokens: trace.maxTokens,
+          },
+          { signal },
+        )
+        .withResponse();
+      trace.status = response.status;
       for await (const chunk of stream) {
         signal.throwIfAborted();
-        const error = errorSchema.safeParse(chunk);
-        if (error.success) throw refusal(error.data.error.code ?? 0, error.data.error.type);
-        if (chunk.model && chunk.model !== model)
-          throw failure(
-            "gateway.billing_blocked",
-            "Unexpected model identifier. Benchmark stopped.",
-          );
-        if (chunk.usage)
-          usage = tokenUsageSchema.parse({
-            prompt: chunk.usage.prompt_tokens,
-            completion: chunk.usage.completion_tokens,
-            total: chunk.usage.total_tokens,
-          });
-        if (!chunk.choices.length && chunk.usage) continue;
+        trace.chunks++;
+        checkModel(trace, chunk.model);
+        if (chunk.usage) trace.usage = usageOf(chunk.usage) ?? trace.usage;
+        if (!Array.isArray(chunk.choices))
+          throw failure("generation.invalid", "Missing Gateway choices.");
+        // Empty usage/metadata frames do not finish an interface.
+        if (chunk.choices.length === 0) continue;
         const choice = chunk.choices[0];
-        if (
-          stopped ||
-          chunk.choices.length !== 1 ||
-          !choice ||
-          choice.index !== 0 ||
-          choice.delta.refusal ||
-          choice.delta.function_call ||
-          choice.delta.tool_calls
-        )
+        if (trace.finish !== null || chunk.choices.length !== 1 || !choice || choice.index !== 0)
+          throw failure("generation.invalid", "Unexpected Gateway choice.");
+        const part = choice.delta;
+        finishReason(trace, choice.finish_reason);
+        if (part?.refusal || part?.function_call || part?.tool_calls || (!part && !trace.finish))
           throw failure("generation.invalid", "Unsupported Gateway response.");
-        if (choice.delta.content) delta(z.string().parse(choice.delta.content));
-        if (choice.finish_reason !== null) {
-          if (choice.finish_reason !== "stop")
-            throw failure(
-              "generation.incomplete",
-              "Gateway stopped before finishing the interface.",
-            );
-          stopped = true;
+        if (part?.content != null) {
+          const content = z.string().parse(part.content);
+          if (content.length) {
+            trace.firstContentMs ??= performance.now() - start;
+            trace.characters += content.length;
+            delta(content);
+          }
         }
       }
       signal.throwIfAborted();
-      if (!stopped) throw failure("generation.incomplete", "The generation stream ended early.");
-      return usage;
-    } catch (error) {
-      if (error instanceof OpenAI.APIConnectionTimeoutError)
-        throw failure("generation.timeout", "Gateway request timed out.");
-      if (error instanceof OpenAI.APIError) {
-        const detail = z
-          .object({ type: z.string().optional(), code: z.number().optional() })
-          .safeParse(error.error).data;
-        throw refusal(error.status ?? detail?.code ?? 0, error.type ?? detail?.type);
+      // Drain the stream for the SDK's separate usage frame before deciding the result.
+      if (!trace.finish) {
+        trace.termination = "no-finish";
+        throw failure("generation.incomplete", "The generation stream ended early.");
       }
-      throw error;
+      if (trace.finish !== "stop")
+        throw failure("generation.incomplete", "Gateway stopped before finishing the interface.");
+      return trace.usage;
+    } catch (error) {
+      throw mapFailure(error, trace, signal);
+    } finally {
+      trace.durationMs = performance.now() - start;
     }
   };
 }

@@ -1,6 +1,7 @@
 import type { GenerationFrame } from "@morph/contracts";
 import { afterEach, expect, test, vi } from "vitest";
 import { draft, fixture } from "../test/fixture.js";
+import { attempt } from "./diagnostics.js";
 import { failure } from "./failure.js";
 import type { StreamTransport } from "./gateway.js";
 import { GenerationService, SemanticService, streamingGateway } from "./index.js";
@@ -149,4 +150,161 @@ test("a successful generation repair accounts for both provider completions", as
     state: "completed",
     metrics: { usage: { prompt: 40, completion: 8, total: 48 } },
   });
+});
+
+const chunk = (content?: string, finish_reason?: string | null) => ({
+  model,
+  choices: [{ index: 0, delta: { content }, finish_reason }],
+});
+const usageFrame = {
+  choices: [],
+  usage: { prompt_tokens: 52, completion_tokens: 8, total_tokens: 60 },
+};
+function sdkStream(...events: unknown[]) {
+  return new Response(
+    `${events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join("")}data: [DONE]\n\n`,
+    { headers: { "content-type": "text/event-stream" } },
+  );
+}
+test("omitted and null interim finishes, empty deltas and terminal usage survive SDK decoding", async () => {
+  const send = vi.fn(async () =>
+    sdkStream(chunk(), chunk("", null), chunk(response), chunk(undefined, "stop"), usageFrame),
+  );
+  vi.stubGlobal("fetch", send);
+  const { frames } = await run(streamingGateway("fixture"));
+  expect(send).toHaveBeenCalledTimes(1);
+  expect(frames.map((f) => f.state)).toEqual(["analyzing", "review", "streaming", "completed"]);
+  expect(frames.at(-1)).toMatchObject({
+    diagnostics: [
+      { stage: "analysis" },
+      {
+        requested: model,
+        returned: model,
+        status: 200,
+        finish: "stop",
+        interimChoices: 3,
+        chunks: 5,
+        characters: response.length,
+        termination: "stop",
+        maxTokens: 8192,
+        firstContentMs: expect.any(Number),
+        usage: { total: 60 },
+      },
+    ],
+  });
+});
+test.each([
+  [undefined, "no-finish", null],
+  ["content_filter", "provider-finish", "content_filter"],
+  ["tool_calls", "provider-finish", "tool_calls"],
+  ["untrusted text", "provider-finish", "other"],
+])(
+  "rejects %s without a retry even after a complete preview",
+  async (reason, termination, finish) => {
+    vi.stubGlobal("fetch", async () => sdkStream(chunk(response, reason), usageFrame));
+    const { frames, ledger } = await run(streamingGateway("fixture"));
+    expect(ledger.consumed).toBe(2);
+    expect(frames.at(-1)).toMatchObject({
+      state: "failed",
+      diagnostics: [
+        {},
+        {
+          termination,
+          finish,
+          usage: { total: 60 },
+        },
+      ],
+    });
+    expect(JSON.stringify(frames)).not.toContain("untrusted text");
+  },
+);
+test("confirmed token truncation permits one reviewed repair on the same evidence and plan", async () => {
+  const bodies: string[][] = [];
+  vi.stubGlobal("fetch", async (_url: unknown, init: RequestInit) => {
+    const { messages, max_completion_tokens } = JSON.parse(String(init.body));
+    expect(max_completion_tokens).toBe(8192);
+    bodies.push(messages.slice(1));
+    return sdkStream(chunk(response, bodies.length === 1 ? "length" : "stop"), usageFrame);
+  });
+  const { frames, ledger } = await run(streamingGateway("fixture"));
+  expect(ledger.consumed).toBe(3);
+  expect(bodies[0]).toEqual(bodies[1]);
+  expect(frames.filter((f) => f.state === "repair")).toHaveLength(1);
+  expect(frames.at(-1)).toMatchObject({
+    state: "completed",
+    metrics: { usage: { total: 120 } },
+    diagnostics: [
+      {},
+      { termination: "truncated", finish: "length", usage: { total: 60 } },
+      { termination: "stop" },
+    ],
+  });
+});
+test.each([
+  ["AbortError", "cancelled"],
+  ["TimeoutError", "timeout"],
+])("classifies %s during content delivery", async (name, termination) => {
+  vi.stubGlobal("fetch", async () => sdkStream(chunk(response), chunk(undefined, "stop")));
+  const controller = new AbortController();
+  const trace = attempt("generation", model, [], 8192);
+  await expect(
+    streamingGateway("fixture")(
+      model,
+      [],
+      controller.signal,
+      () => {
+        controller.abort(new DOMException("private", name));
+      },
+      trace,
+    ),
+  ).rejects.toMatchObject({
+    code: name === "AbortError" ? "analysis.cancelled" : "generation.timeout",
+  });
+  expect(trace).toMatchObject({ termination, chunks: 1, finish: null });
+});
+test("transport failure differs from a missing terminal finish or an invalid trailing choice", async () => {
+  vi.stubGlobal("fetch", async () => {
+    throw new Error("private");
+  });
+  const interrupted = await run(streamingGateway("fixture"));
+  expect(interrupted.frames.at(-1)).toMatchObject({
+    state: "failed",
+    diagnostics: [{}, { termination: "transport", status: null }],
+  });
+  vi.stubGlobal("fetch", async () => sdkStream(chunk(response, "stop"), chunk("private")));
+  const trailing = await run(streamingGateway("fixture"));
+  expect(trailing.frames.at(-1)).toMatchObject({
+    state: "failed",
+    diagnostics: [{}, { termination: "invalid-response", finish: "stop" }],
+  });
+});
+test("retains the parser rejection category separately from a normal provider finish", async () => {
+  vi.stubGlobal("fetch", async () => sdkStream(chunk('root=Stack([Paragraph("e99")])', "stop")));
+  const { frames } = await run(streamingGateway("fixture"));
+  expect(frames.at(-1)).toMatchObject({
+    state: "failed",
+    diagnostics: [
+      {},
+      { termination: "parser", parserError: "evidence", finish: "stop" },
+      { parserError: "evidence" },
+    ],
+  });
+});
+test("redacts provider details and stops on an authentication refusal", async () => {
+  vi.stubGlobal("fetch", async () =>
+    Response.json(
+      { error: { message: "private", type: "authentication_error", code: "invalid_api_key" } },
+      { status: 401 },
+    ),
+  );
+  const { frames, ledger } = await run(streamingGateway("fixture"));
+  expect(ledger.stop).toHaveBeenCalledOnce();
+  expect(frames.at(-1)).toMatchObject({
+    state: "failed",
+    diagnostics: [
+      {},
+      { termination: "provider-error", providerCode: "invalid_api_key", status: 401 },
+    ],
+  });
+  expect(JSON.stringify(frames)).not.toContain("private");
 });

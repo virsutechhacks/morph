@@ -1,7 +1,8 @@
 import {
   type AnalysisInput,
-  type AnalysisModel,
+  type GatewayAttempt,
   type GenerationFrame,
+  type GenerationModel,
   generationFrameSchema,
   libraryVersion,
   MorphError,
@@ -9,10 +10,11 @@ import {
   type SemanticPlan,
   type TokenUsage,
 } from "@morph/contracts";
-import { specification, validateProgram } from "@morph/openui-runtime/validate";
+import { ProgramError, specification, validateProgram } from "@morph/openui-runtime/validate";
 import { generateSystemPrompt } from "@openuidev/lang-core";
+import { attempt } from "./diagnostics.js";
 import { failure } from "./failure.js";
-import type { StreamTransport } from "./gateway.js";
+import { generationOutputLimit, type StreamTransport } from "./gateway.js";
 import { project } from "./projection.js";
 import { type SemanticService, stopCodes } from "./service.js";
 import type { Budget } from "./usage.js";
@@ -55,12 +57,13 @@ export class GenerationService {
   #active = false;
   constructor(
     private semantic: SemanticService,
-    private model: AnalysisModel,
+    private model: GenerationModel,
     private transport: StreamTransport,
     private budget: Accounting,
   ) {}
   async run(input: AnalysisInput, external: AbortSignal, emit: Emit) {
     const start = performance.now();
+    const diagnostics: GatewayAttempt[] = [];
     const deadline = AbortSignal.timeout(75000);
     const signal = AbortSignal.any([external, deadline]);
     let sequence = 0,
@@ -94,6 +97,7 @@ export class GenerationService {
           repair = true;
           await check({ state: "repair" });
         },
+        diagnostics,
       );
       if ("error" in result) throw new MorphError(result.error);
       if (result.state !== "completed")
@@ -107,25 +111,45 @@ export class GenerationService {
           line = 0;
         signal.throwIfAborted();
         const consumed = this.budget.claim();
-        const attemptUsage = await this.transport(this.model, messages, signal, (delta) => {
+        const trace = attempt("generation", this.model, messages, generationOutputLimit);
+        diagnostics.push(trace);
+        const onDelta = (delta: string) => {
           signal.throwIfAborted();
           raw += delta;
-          if (raw.length > maxProgram)
+          if (raw.length > maxProgram) {
+            trace.termination = "output-limit";
+            trace.parserError = "limit";
             throw failure("generation.invalid", "The generated interface exceeds the size limit.");
-          const boundary = raw.lastIndexOf("\n");
+          }
+          const boundary = raw.trimEnd().endsWith(")") ? raw.length : raw.lastIndexOf("\n");
           if (boundary <= line || sequence >= 68) return;
           line = boundary;
           let program: string;
           try {
             program = validateProgram(raw.slice(0, boundary), pack.records, false);
           } catch {
+            trace.previewErrors++;
             return;
           } // A split or invalid statement cannot replace the last validated preview.
           if (program && program !== last) {
             last = program;
             void emit(frame({ state: "streaming", program }));
           }
-        });
+        };
+        let attemptUsage: TokenUsage | null;
+        try {
+          attemptUsage = await this.transport(this.model, messages, signal, onDelta, trace);
+        } catch (error) {
+          if (
+            !(error instanceof MorphError) ||
+            error.code !== "generation.incomplete" ||
+            trace.termination !== "truncated" ||
+            repair ||
+            consumed >= (this.budget.limit ?? 6)
+          )
+            throw error;
+          attemptUsage = trace.usage;
+        }
         signal.throwIfAborted();
         // A repaired result must include the preceding attempt. Never report a partial total.
         if (!attemptUsage || !usage) usage = null;
@@ -134,10 +158,17 @@ export class GenerationService {
           usage.completion += attemptUsage.completion;
           usage.total += attemptUsage.total;
         }
+        if (trace.termination === "truncated") {
+          repair = true;
+          await check({ state: "repair" });
+          continue;
+        }
         let program: string;
         try {
           program = validateProgram(raw, pack.records);
-        } catch {
+        } catch (error) {
+          trace.parserError = error instanceof ProgramError ? error.issue : "syntax";
+          trace.termination = "parser";
           if (repair || consumed >= (this.budget.limit ?? 6))
             throw failure(
               "generation.invalid",
@@ -149,6 +180,7 @@ export class GenerationService {
         }
         await check({
           state: "completed",
+          diagnostics,
           program,
           metrics: {
             analysis: result.metrics,
@@ -170,7 +202,11 @@ export class GenerationService {
             ? error
             : failure("gateway.provider_error", "Gateway unavailable. Check your connection.");
       await emit(
-        frame({ state: external.aborted ? "cancelled" : "failed", error: reason.toPayload() }),
+        frame({
+          diagnostics,
+          state: external.aborted ? "cancelled" : "failed",
+          error: reason.toPayload(),
+        }),
       );
     } finally {
       if (owns) this.#active = false;

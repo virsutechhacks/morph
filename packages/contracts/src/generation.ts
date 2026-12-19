@@ -7,7 +7,7 @@ import {
 } from "./analysis.js";
 import { tabIdSchema } from "./browser.js";
 import { contextPackSchema, contextRequestSchema, snapshotKeySchema } from "./context.js";
-import { analysisModelSchema } from "./env.js";
+import { analysisModelSchema, generationModelSchema } from "./env.js";
 import { morphErrorPayloadSchema } from "./errors.js";
 
 export const libraryVersion = "morph-v1";
@@ -48,9 +48,90 @@ const operation = {
   sequence: count.positive(),
   library: z.literal(libraryVersion),
 };
+// Only finite metadata crosses the boundary. No opaque SDK errors, text, URLs or headers.
+export const finishReasonSchema = z.enum([
+  "stop",
+  "length",
+  "content_filter",
+  "tool_calls",
+  "function_call",
+  "error",
+  "safety",
+  "max_tokens",
+  "other",
+]);
+export const providerCodeSchema = z.union([
+  z.int().min(100).max(599),
+  z.enum([
+    "promotion_blocked",
+    "ERR_FREE_MODEL_LIMIT",
+    "org_inactive",
+    "org_blocked",
+    "enrollment_incomplete",
+    "insufficient_balance",
+    "ERR_BILLING_THRESHOLD_EXCEEDED",
+    "billing_error",
+    "limit_exceeded",
+    "ERR_QUOTA_EXCEEDED",
+    "authentication_error",
+    "invalid_api_key",
+    "permission_error",
+    "invalid_request_error",
+    "api_error",
+    "rate_limit_exceeded",
+    "server_error",
+    "other",
+  ]),
+]);
+export const gatewayAttemptSchema = z.strictObject({
+  stage: z.enum(["analysis", "generation"]),
+  requested: z.union([analysisModelSchema, generationModelSchema]),
+  returned: z.union([analysisModelSchema, generationModelSchema, z.literal("other")]).nullable(),
+  status: z.int().min(100).max(599).nullable(),
+  providerCode: providerCodeSchema.nullable(),
+  finish: finishReasonSchema.nullable(),
+  interimChoices: count,
+  chunks: count,
+  characters: count,
+  maxTokens: count,
+  promptBytes: count,
+  firstContentMs: z.number().nonnegative().nullable(),
+  durationMs: z.number().nonnegative(),
+  termination: z.enum([
+    "pending",
+    "stop",
+    "truncated",
+    "provider-finish",
+    "provider-error",
+    "no-finish",
+    "transport",
+    "timeout",
+    "cancelled",
+    "invalid-response",
+    "parser",
+    "output-limit",
+  ]),
+  previewErrors: count,
+  parserError: z
+    .enum([
+      "syntax",
+      "structure",
+      "evidence",
+      "numeric",
+      "limit",
+      "reference",
+      "component",
+      "semantic",
+    ])
+    .nullable(),
+  usage: tokenUsageSchema.nullable(),
+});
+export type GatewayAttempt = z.infer<typeof gatewayAttemptSchema>;
+const diagnostics = z.array(gatewayAttemptSchema).max(3).optional();
+
 const stats = z.strictObject({
   analysis: analysisMetricsSchema,
-  model: analysisModelSchema,
+  model: generationModelSchema,
   usage: tokenUsageSchema.nullable(),
   consumed: count.max(8),
   durationMs: z.number().nonnegative(),
@@ -69,11 +150,13 @@ export const generationFrameSchema = z.discriminatedUnion("state", [
     state: z.literal("completed"),
     program: z.string().min(1).max(maxProgram),
     metrics: stats,
+    diagnostics,
   }),
   z.strictObject({
     ...operation,
     state: z.enum(["failed", "cancelled"]),
     error: morphErrorPayloadSchema,
+    diagnostics,
   }),
 ]);
 export const approvalSchema = z.strictObject({ ...operation, state: z.enum(["review", "repair"]) });
@@ -99,6 +182,7 @@ export const morphEventSchema = z.strictObject({
   pack: contextPackSchema.optional(),
   intent: semanticPlanSchema.shape.intent.optional(),
   metrics: stats.optional(),
+  diagnostics,
   library: z.literal(libraryVersion),
 });
 export type MorphEvent = z.infer<typeof morphEventSchema>;
