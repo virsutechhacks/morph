@@ -34,7 +34,8 @@ const pair = {
 } as const;
 const mode = process.env.MORPH_P12_BENCHMARK;
 const target = process.env.MORPH_P12_TARGET;
-const shots = resolve(import.meta.dirname, "../../docs/design/screenshots/p12-live");
+// AD-49 runs write P13 screenshots; the committed P12 screenshots stay as their record.
+const shots = resolve(import.meta.dirname, "../../docs/design/screenshots/p13-live");
 // AD-49: live runs now spend the P13 ledger (AD-48 used the P12 verification ledger).
 const ledger = resolve(import.meta.dirname, "../../apps/api/.p13-budget");
 const claims = () => {
@@ -71,6 +72,7 @@ function ready(page: Page, live: boolean) {
           health.generationPaused === !live &&
           health.workspacePaused === !live &&
           health.gatewayCredential === "configured" &&
+          (!live || health.accounting === "ledger") &&
           health.models.analysis === "google/gemini-3.6-flash-free" &&
           health.models.generation === "google/gemini-4-hydrogen-free"
         );
@@ -346,6 +348,10 @@ test("P12 live workspace acceptance", async () => {
           packRecords: pack?.records.length,
           packTokens: pack?.estimatedTokens,
           citedBySource: [0, 1].map((n) => cited.filter((a) => sourceOf(a) === n).length),
+          // The plan's validated compare pairings, by source span only (AD-49).
+          comparePairs: (last?.intent?.relationships ?? [])
+            .filter((r) => r.intent === "compare")
+            .map((r) => [sourceOf(r.left), sourceOf(r.right)]),
           metrics: last?.metrics,
           diagnostics: last?.diagnostics,
         };
@@ -359,12 +365,64 @@ test("P12 live workspace acceptance", async () => {
     await composer.getByRole("textbox", { name: "Objective" }).fill(pair.objective);
     await composer.getByRole("textbox", { name: "Title" }).fill(pair.title);
     await composer.getByRole("checkbox", { name: /Send this objective/ }).check();
+    // Responsiveness while the workspace generates: main-process loop and renderer frame gaps.
+    await app.evaluate(() => {
+      const s = { last: performance.now(), max: 0, slow: 0 };
+      const timer = setInterval(() => {
+        const now = performance.now();
+        s.max = Math.max(s.max, now - s.last);
+        if (now - s.last > 50) s.slow++;
+        s.last = now;
+      }, 5);
+      Object.assign(globalThis, {
+        stopLoop: () => (clearInterval(timer), { maxGapMs: Math.round(s.max), over50ms: s.slow }),
+      });
+    });
+    await page.evaluate(() => {
+      const s = { last: performance.now(), max: 0, slow: 0, on: true };
+      const tick = (now: number) => {
+        s.max = Math.max(s.max, now - s.last);
+        if (now - s.last > 50) s.slow++;
+        s.last = now;
+        if (s.on) requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+      Object.assign(window, {
+        stopFrames: () => ((s.on = false), { maxGapMs: Math.round(s.max), over50ms: s.slow }),
+      });
+    });
     await composer.getByRole("button", { name: "Create workspace" }).click();
     const view = page.getByTestId("workspace-view");
+    await expect(view).toBeVisible();
+    // Browsing stays available: switch to a source tab mid-generation, then return.
+    await expect
+      .poll(() => view.getAttribute("data-state"), { timeout: 60000 })
+      .toMatch(/^(analyzing|generating|streaming|completed|failed|cancelled|stale)$/);
+    const switchStart = Date.now();
+    const midState = await view.getAttribute("data-state");
+    await page.locator(`[data-tab-id="${tabs[1]?.id}"]`).first().click();
+    await expect
+      .poll(async () => (await views(app)).attached[0]?.url.split("#")[0], { intervals: [5] })
+      .toBe(pair.urls[1]);
+    const browsingSwitchMs = Date.now() - switchStart;
+    await page
+      .getByTestId("workspace-list")
+      .getByRole("button", { name: new RegExp(pair.title) })
+      .click();
     await expect(view).toBeVisible();
     await expect
       .poll(() => view.getAttribute("data-state"), { timeout: 200000 })
       .toMatch(/^(completed|cancelled|stale|failed)$/);
+    const responsiveness = {
+      midState,
+      browsingSwitchMs,
+      main: await app.evaluate(() =>
+        (globalThis as unknown as { stopLoop: () => unknown }).stopLoop(),
+      ),
+      renderer: await page.evaluate(() =>
+        (window as unknown as { stopFrames: () => unknown }).stopFrames(),
+      ),
+    };
     const generated = claims();
     const report = await probeHandle.evaluate((finish) => finish());
     console.info("P12 workspace", JSON.stringify(report));
@@ -388,9 +446,18 @@ test("P12 live workspace acceptance", async () => {
           const other = rows.filter((r) =>
             ["Other points", "Points"].includes(r.querySelector("th")?.textContent ?? ""),
           );
+          const related = rows.filter((r) => r.getAttribute("data-relation") === "related");
           return {
             caption: t.querySelector("caption")?.textContent,
             aligned: rows.length - other.length,
+            equivalent: rows.filter((r) => r.getAttribute("data-relation") === "equivalent").length,
+            related: related.length,
+            relatedCitesBySource: [1, 2].map(
+              (n) =>
+                related.flatMap((r) =>
+                  Array.from(r.querySelectorAll(`.mu-cite[data-source="${n}"]`)),
+                ).length,
+            ),
             missing: t.querySelectorAll("td[data-missing]").length,
             citesBySource: [1, 2].map(
               (n) => t.querySelectorAll(`.mu-cite[data-source="${n}"]`).length,
@@ -418,6 +485,7 @@ test("P12 live workspace acceptance", async () => {
       "P12 workspace checks",
       JSON.stringify({
         comparison,
+        responsiveness,
         evidenceGroups,
         generationClaims: generated - startClaims,
         localClaims: after - generated,
