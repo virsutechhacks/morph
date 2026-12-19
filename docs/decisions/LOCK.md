@@ -118,6 +118,26 @@ The owner authorizes P9 and F04 parser recovery only. Use the installed official
 - Benchmark: the combined cap becomes 18. At most three Phase 10 attempts (one analysis, one generation and one bounded repair only if required) after deterministic verification, preserving P8 claims 1–3, P9 claims 1–11 and one protected reserve. Use `google/gemini-3.6-flash-free` for analysis and the verified promotional free generation model. Two eligible public sources with a shared objective, preferably Electron and Tauri architecture documentation. Stop on authentication, billing, promotion or quota refusal. No paid models, BYOK or implicit retries.
 - Not authorized: Auto Morph, Monid, authenticated capture, write-back, landing pages, submission material, push, merge or remote changes.
 
+## Phase 12 authorization (owner, 2026-12-20)
+
+- AD-47 records the owner's acceptance of Phases 0–10 at `d4971e4`. Phase 11 (Monid) is deferred. It authorizes Phase 12 on `phase-7-context`, with tasks P12-01 to P12-07:
+  - P12-01: packaged Gateway credential entry (AD-09, S05).
+  - P12-02: opt-in Auto Morph (ADR-002).
+  - P12-03: confirmation before a workspace continues with fewer sources.
+  - P12-04 and P12-05: comparison and collection verification.
+  - P12-06: the loading and failure experience.
+  - P12-07: live acceptance of three scenarios.
+- **Credentials.** Users configure, replace and remove their own key. It is stored only with Electron `safeStorage` and handed only to the managed backend. Privileged operations are narrow and return status only. The renderer state, generated interfaces, logs and websites never see the key. Development keeps `apps/api/.env.local`. If secure storage is unavailable, key entry fails safe with an explanation.
+- **Auto Morph** is off by default:
+  - It needs an informed opt-in, origin-level consent and an objective for each origin.
+  - It runs only on eligible public pages, only for the active tab, and only after loading finishes.
+  - It is bounded and cancellable, and never repeats on DOM mutation.
+  - It does not dispatch when a valid Morph result exists, and it respects request limits.
+  - Original stays one click away.
+- **Workspaces.** A workspace never silently continues with fewer sources. It names the unavailable source and requires explicit confirmation.
+- **Budget.** The combined cap is 25. At most seven P12 attempts, counting failures and repairs, follow offline verification. They preserve P8 claims 1–3, P9 claims 1–11, P10 claims 1–3 and one protected reserve. The models are the verified promotional free models, Flash for analysis and Hydrogen for generation. Stop on authentication, billing, promotion or quota refusal. No paid models, BYOK or implicit retries. Auto Morph is not enabled during benchmarks unless a test needs it.
+- **Not authorized:** Monid, landing pages, submission videos, marketing material, sponsor integrations, arbitrary page actions, authenticated capture, push, merge or remote changes.
+
 ## Change control
 
-A proposal requires an ID, problem/evidence, options, selected outcome, owner/orchestrator approval, impacted contracts and migration/test plan. Record the approved decision before implementing. Agents cannot approve their own proposal. Schedules do not amend this document. Implementation is authorized only by recorded decisions (currently AD-46 for Phase 10). Phase 0 decision register: docs/decisions/OPEN_ITEMS.md. Candidate versions and the pending experiments: docs/decisions/COMPATIBILITY.md (candidates, not locked).
+A proposal requires an ID, problem/evidence, options, selected outcome, owner/orchestrator approval, impacted contracts and migration/test plan. Record the approved decision before implementing. Agents cannot approve their own proposal. Schedules do not amend this document. Implementation is authorized only by recorded decisions (currently AD-47 for Phase 12). Phase 0 decision register: docs/decisions/OPEN_ITEMS.md. Candidate versions and the pending experiments: docs/decisions/COMPATIBILITY.md (candidates, not locked).
