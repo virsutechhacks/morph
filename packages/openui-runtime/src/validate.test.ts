@@ -45,3 +45,61 @@ test("reject hidden instructions, invented data, tools, cycles, unsupported nest
   expect(() => validateProgram('root=Stack([Heading("e1")])\nx=Search()', pack.records)).toThrow();
   expect(() => validateProgram("(".repeat(20000), pack.records)).toThrow();
 });
+
+test("reject unmatched fences, inert queries and actions against historical evidence", async () => {
+  const { pack } = await fixture();
+  const article = 'root=Stack([Article(["e1"])])';
+  expect(() => validateProgram(`${article}\n\`\`\``, pack.records)).toThrow();
+  expect(() => validateProgram(`\`\`\`openui\n${article}`, pack.records)).toThrow();
+  expect(validateProgram(`\`\`\`openui\n${article}\n\`\`\``, pack.records)).toContain("Article");
+  const query = 'root=Stack([Search(),Paragraph("e1"),list])';
+  expect(validateProgram(query, pack.records, false)).toBe("");
+  expect(() => validateProgram(`${query}\nlist=Article(["e2"])`, pack.records)).toThrow();
+  expect(validateProgram(`${query}\nlist=RecordList(["e2"])`, pack.records)).toContain("Search");
+  const record = pack.records[0];
+  if (!record) throw new Error("Missing fixture");
+  record.reference.presence = "previously-observed";
+  expect(() =>
+    validateProgram('root=Stack([Paragraph("e1"),OpenSource("e1")])', pack.records),
+  ).toThrow();
+});
+
+test("chart values come from exact compatible fields and preserve source units", async () => {
+  const { pack } = await fixture();
+  for (const [index, record] of pack.records.entries()) {
+    record.confidence = "strong";
+    record.fields = [
+      {
+        label: "Length",
+        labelSource: "markup",
+        text: `${index + 1} m`,
+        url: null,
+        value: {
+          type: "quantity",
+          number: index + 1,
+          numberMax: null,
+          unit: "m",
+          currency: null,
+          date: null,
+          flag: null,
+          qualifier: null,
+        },
+      },
+    ];
+  }
+  const program =
+    'root=Stack([Metric("e1.0"),LineChart(["e1.0","e2.0"]),BarChart(["e1.0","e2.0"])])';
+  expect(validateProgram(program, pack.records)).toContain("BarChart");
+  const field = pack.records[1]?.fields[0];
+  if (!field?.value) throw new Error("Missing fixture");
+  const original = field.value;
+  for (const patch of [
+    { unit: "km" },
+    { number: Number.NaN },
+    { numberMax: 7 },
+    { qualifier: "approximate" },
+  ] as const) {
+    field.value = { ...original, ...patch };
+    expect(() => validateProgram(program, pack.records)).toThrow();
+  }
+});

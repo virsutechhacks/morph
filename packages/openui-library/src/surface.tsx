@@ -4,6 +4,7 @@ import { createContext, type ReactNode, useContext, useState } from "react";
 
 export interface SurfaceState {
   records: Evidence[];
+  canSelect: boolean;
   query: Query;
   update: (patch: Partial<Query>) => void;
   inspect: (alias: string) => void;
@@ -76,7 +77,7 @@ function Chart({ rows, line }: { rows: Item[]; line: boolean }) {
   const values = numeric(rows);
   const scale = Math.max(...values.map(Math.abs)) || 1;
   const points = values.map((n, i) => ({
-    x: 15 + (270 * i) / Math.max(1, rows.length - 1),
+    x: (300 * (i + 0.5)) / rows.length,
     y: 80 - 70 * (n / scale),
   }));
   return (
@@ -201,7 +202,7 @@ export function Collection({ name, ids }: { name: string; ids: string[] }) {
   );
 }
 export function Control({ name }: { name: string }) {
-  const { query, update, load } = useSurface();
+  const { query, update, load, canSelect } = useSurface();
   switch (name) {
     case "Search":
       return (
@@ -223,7 +224,7 @@ export function Control({ name }: { name: string }) {
         >
           <option value="all">All records</option>
           <option value="links">With links</option>
-          <option value="selected">Selected</option>
+          {canSelect && <option value="selected">Selected</option>}
         </select>
       );
     case "RecordSort":

@@ -46,8 +46,10 @@ function serialize(node: ASTNode): string {
 export function validateProgram(raw: string, records: Evidence[], final = true) {
   if (raw.length > maxProgram) reject();
   let text = raw.trim().replace(/^\x60\x60\x60(?:openui(?:-lang)?)?\s*\n/i, "");
-  if (text !== raw.trim() && final && !text.endsWith("```")) reject();
-  text = text.replace(/\n\s*\x60\x60\x60$/, "").trim();
+  if (text !== raw.trim()) {
+    if (final && !text.endsWith("```")) reject();
+    text = text.replace(/\n\s*\x60\x60\x60$/, "").trim();
+  }
   if (!text && !final) return "";
   if (!/^[\w"=(),.[\]\s]+$/.test(text)) reject();
   let depth = 0;
@@ -71,6 +73,8 @@ export function validateProgram(raw: string, records: Evidence[], final = true) 
   const used = new Set<string>();
   let count = 0;
   let facts = 0;
+  let query = false;
+  let queryTarget = false;
   function expand(node: ASTNode, parent: string, level: number): string {
     if (level > 6 || ++count > 128) return reject();
     if (node.k === "Ref") {
@@ -104,6 +108,18 @@ export function validateProgram(raw: string, records: Evidence[], final = true) 
         "])"
       );
     }
+    if (["Search", "RecordSort", "RecordFilter"].includes(name)) query = true;
+    if (
+      [
+        "RecordList",
+        "CardCollection",
+        "DataTable",
+        "ComparisonTable",
+        "Selection",
+        "Accordion",
+      ].includes(name)
+    )
+      queryTarget = true;
     if (args.length) {
       const ids =
         "ids" in properties
@@ -111,6 +127,7 @@ export function validateProgram(raw: string, records: Evidence[], final = true) 
           : [literal(args[0])];
       unique(ids);
       const items = ids.map((id) => resolveItem(records, id));
+      if (name === "OpenSource" && items[0]?.record.reference.presence !== "present") reject();
       if (name === "Metric" || name.endsWith("Chart")) {
         if (name !== "Metric" && items.length < 2) reject();
         numeric(items);
@@ -121,7 +138,7 @@ export function validateProgram(raw: string, records: Evidence[], final = true) 
   }
   const program = `root = ${expand({ k: "Ref", n: "root" }, "", 0)}`;
   if (final && used.size !== nodes.size) reject();
-  if (!facts) return final ? reject() : "";
+  if (!facts || (query && !queryTarget)) return final ? reject() : "";
   if (program.length > maxProgram) reject();
   const { root, meta } = parser.parse(program);
   if (

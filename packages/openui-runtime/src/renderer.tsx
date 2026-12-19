@@ -5,7 +5,7 @@ import { Renderer } from "@openuidev/react-lang";
 import { useMemo, useState } from "react";
 import { validateProgram } from "./validate.js";
 
-type Props = Omit<SurfaceState, "update" | "query"> & {
+type Props = Omit<SurfaceState, "update" | "query" | "canSelect"> & {
   program: string;
   enabled: boolean;
   streaming: boolean;
@@ -17,6 +17,7 @@ export function Generated({ program, enabled, streaming, ...surface }: Props) {
     <Surface.Provider
       value={{
         ...surface,
+        canSelect: safe.includes("Selection("),
         query,
         update: (patch) => setQuery((previous) => ({ ...previous, ...patch })),
       }}
