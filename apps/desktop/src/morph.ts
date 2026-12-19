@@ -62,7 +62,7 @@ class Job {
   send(
     state: MorphEvent["state"],
     message: string,
-    extra: Pick<MorphEvent, "program" | "intent" | "pack" | "metrics"> = {},
+    extra: Pick<MorphEvent, "program" | "intent" | "pack" | "metrics" | "diagnostics"> = {},
   ) {
     if (this.abort.signal.aborted) return;
     this.state = state;
@@ -80,10 +80,14 @@ class Job {
       ...extra,
     });
   }
-  stop(state: "cancelled" | "stale" | "failed", message: string) {
+  stop(
+    state: "cancelled" | "stale" | "failed",
+    message: string,
+    diagnostics?: MorphEvent["diagnostics"],
+  ) {
     if (this.abort.signal.aborted) return;
     const cancel = this.state === "loading" || this.state === "capturing";
-    this.send(state, message);
+    this.send(state, message, { diagnostics });
     this.abort.abort();
     delete this.cache;
     delete this.pack;
@@ -169,6 +173,10 @@ class Job {
           if (!context.valid(key))
             return this.stop("stale", "The captured page changed. Refresh to continue.");
           switch (frame.state) {
+            case "failed":
+            case "cancelled":
+              this.stop(frame.state, frame.error.message, frame.diagnostics);
+              break;
             case "analyzing":
               this.send("analyzing", "Analyzing the page…");
               break;
@@ -200,7 +208,11 @@ class Job {
               )
                 return this.stop("stale", "The model configuration changed. Refresh this page.");
               this.cache = { identity, program: frame.program };
-              this.send("completed", "", { program: frame.program, metrics: frame.metrics });
+              this.send("completed", "", {
+                program: frame.program,
+                metrics: frame.metrics,
+                diagnostics: frame.diagnostics,
+              });
               break;
           }
         },

@@ -60,7 +60,10 @@ export function generationClient(port: number, token: string): Generate {
           sequence > 72
         )
           throw new Error("Unexpected generation");
-        if ("error" in frame) throw new MorphError(frame.error);
+        if ("error" in frame) {
+          await receive(frame);
+          throw new MorphError(frame.error);
+        }
         if (frame.state === "analyzing") {
           if (started) throw new Error("Duplicate analysis");
           started = true;

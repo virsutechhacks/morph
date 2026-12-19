@@ -85,6 +85,7 @@ test("P9 public single-tab generation and source fidelity", async () => {
         await surface.locator(".mv-status").first().textContent(),
         JSON.stringify(await finish()),
       );
+      await capture("failure");
       throw new Error("Live generation did not complete");
     }
     await expect(surface.locator(".mu-stack")).toBeVisible();
@@ -105,7 +106,7 @@ test("P9 public single-tab generation and source fidelity", async () => {
     console.info(name, JSON.stringify({ report, desktopOverflow, narrowOverflow }));
     await capture("source");
     await surface.getByLabel("Close sources").click();
-    const checks = await exerciseQueries(surface);
+    const checks = await exerciseQueries(surface, report.linked);
     console.info("Local controls", checks);
     await mode("Original");
     await expect.poll(async () => (await views(app)).attached[0]?.webContentsId).toBe(nativeId);

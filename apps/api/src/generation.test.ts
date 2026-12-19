@@ -23,7 +23,7 @@ import { loadConfig } from "./config.js";
 import { buildServer } from "./server.js";
 
 afterEach(() => vi.unstubAllGlobals());
-test.each(["complete", "cancel", "reject"] as const)(
+test.each(["complete", "cancel", "reject", "invalid"] as const)(
   "authenticated composite stream, main review and disconnect (%s)",
   async (mode) => {
     const local = globalThis.fetch;
@@ -42,7 +42,9 @@ test.each(["complete", "cancel", "reject"] as const)(
     });
     vi.mocked(streamingGateway).mockReturnValue(async (_model, _messages, _signal, delta) => {
       calls++;
-      delta('root = Stack([Heading("e1")])\n');
+      delta(
+        mode === "invalid" ? 'root = Stack([Heading("e99")])' : 'root = Stack([Heading("e1")])\n',
+      );
       return null;
     });
     const app = buildServer({
@@ -71,6 +73,20 @@ test.each(["complete", "cancel", "reject"] as const)(
           "completed",
         ]);
         expect(calls).toBe(2);
+        expect(frames.at(-1)).toMatchObject({
+          diagnostics: [{ stage: "analysis" }, { stage: "generation" }],
+        });
+      } else if (mode === "invalid") {
+        await expect(pending).rejects.toMatchObject({ code: "generation.invalid" });
+        expect(calls).toBe(3);
+        expect(frames.at(-1)).toMatchObject({
+          state: "failed",
+          diagnostics: [
+            { stage: "analysis" },
+            { parserError: "evidence" },
+            { parserError: "evidence" },
+          ],
+        });
       } else {
         await expect(pending).rejects.toBeDefined();
         expect(calls).toBe(1);

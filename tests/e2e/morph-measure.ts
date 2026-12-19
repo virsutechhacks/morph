@@ -10,6 +10,8 @@ export async function measureMorph(page: Page, tabId: string) {
     let generationId = "";
     let pack: ContextPack | undefined;
     let metrics: MorphEvent["metrics"];
+    let diagnostics: MorphEvent["diagnostics"];
+    let terminalMs: number | null = null;
     let previews = 0;
     let components: string[] = [];
     let state = "idle";
@@ -31,6 +33,9 @@ export async function measureMorph(page: Page, tabId: string) {
       }
       if (generationId !== event.generationId) return;
       state = event.state;
+      if (event.diagnostics) diagnostics = event.diagnostics;
+      if (["completed", "failed", "cancelled", "stale"].includes(state))
+        terminalMs = performance.now() - start;
       if (event.pack) pack = event.pack;
       if (event.state === "streaming") previews++;
       if (event.state !== "completed" || !event.program) return;
@@ -63,6 +68,20 @@ export async function measureMorph(page: Page, tabId: string) {
       const expected =
         alias?.[2] === undefined ? record?.text : record?.fields[Number(alias[2])]?.text;
       const inspected = document.querySelector(".mv:not([hidden]) aside article p")?.textContent;
+      const citations = Array.from(document.querySelectorAll(".mv:not([hidden]) .mu .mu-cite"));
+      const linked: string[] = [];
+      let exactValues = 0;
+      for (const cite of citations) {
+        const label = cite.getAttribute("aria-label");
+        const id = label?.match(/^Inspect source e(\d+)(?:\.(\d+))?$/);
+        const item = pack?.records[Number(id?.[1]) - 1];
+        if (!label || !id || !item) continue;
+        const field = id[2] === undefined ? null : item.fields[Number(id[2])];
+        if (field === null ? item.reference.target : field?.url) linked.push(label);
+        const value = field === null ? item.text : field?.text;
+        const node = cite.closest("tr") ?? cite.parentElement;
+        if (value && node?.textContent?.includes(value)) exactValues++;
+      }
       const source = pack?.sources[0];
       const indexed =
         pack &&
@@ -75,6 +94,9 @@ export async function measureMorph(page: Page, tabId: string) {
       return {
         state,
         components,
+        linked,
+        exactValues,
+        citations: citations.length,
         pinned,
         records: pack?.records.length,
         revision: source?.key.captureRevision,
@@ -86,6 +108,8 @@ export async function measureMorph(page: Page, tabId: string) {
         bindings,
         matched,
         metrics,
+        diagnostics,
+        terminalMs,
         sourceMatches: !!expected && inspected === expected,
       };
     };
@@ -98,7 +122,7 @@ export async function measureMorph(page: Page, tabId: string) {
 }
 
 // Exercise real controls only when present. Compare scoped citation IDs, never log story text.
-export async function exerciseQueries(surface: Locator) {
+export async function exerciseQueries(surface: Locator, linked?: string[]) {
   const controls = surface.locator(".mu");
   const search = controls.getByRole("searchbox").first();
   const sort = controls.getByLabel("Sort records").first();
@@ -136,6 +160,10 @@ export async function exerciseQueries(surface: Locator) {
     await filter.selectOption(selected ? "selected" : "links");
     checks.filteredRows = await rows.locator(".mu-cite").count();
     checks.filterApplied = (await filter.inputValue()) === (selected ? "selected" : "links");
+    if (linked && !selected)
+      checks.filterMatches =
+        JSON.stringify(await order()) ===
+        JSON.stringify(original.filter((id) => id && linked.includes(id)));
     await filter.selectOption("all");
     checks.filterRestored = JSON.stringify(await order()) === JSON.stringify(original);
   }
