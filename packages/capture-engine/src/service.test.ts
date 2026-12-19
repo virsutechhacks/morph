@@ -422,3 +422,27 @@ describe("CaptureService", () => {
     expect(small.latest(tabs[2] as TabId, 22)).not.toBeNull();
   });
 });
+
+test("only accepted graphs reach the retention port, including eviction, crash and denial", async () => {
+  const events: string[] = [];
+  const capture = new CaptureService(host, {
+    allowLoopback: false,
+    retainedGraphs: 1,
+    onRetained: (graph) => events.push(graph.captureId),
+    onForgotten: (id) => events.push(id),
+  });
+  const a = await capture.capture({ tabId: TAB_A, pageInstanceId: 7 });
+  if (a.status !== "captured") throw new Error("capture failed");
+  expect(events).toEqual([a.graph.captureId]);
+  host.open(TAB_B, 8);
+  const b = await capture.capture({ tabId: TAB_B, pageInstanceId: 8 });
+  if (b.status !== "captured") throw new Error("capture failed");
+  expect(events.slice(-2)).toEqual([TAB_A, b.graph.captureId]);
+  capture.prune([{ tabId: TAB_B, pageInstanceId: 8, navigationEpoch: 1, lifecycle: "crashed" }]);
+  expect(events.at(-1)).toBe(TAB_B);
+  await capture.capture({ tabId: TAB_A, pageInstanceId: 7 });
+  host.facts = null;
+  await capture.observe({ tabId: TAB_A, pageInstanceId: 7, enabled: true });
+  expect(events.at(-1)).toBe(TAB_A);
+  expect(capture.latest(TAB_A, 7)).toBeNull();
+});

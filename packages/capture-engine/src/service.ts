@@ -138,6 +138,9 @@ export interface CaptureServiceOptions extends EligibilityOptions {
   observeMaxWaitMs?: number;
   /** Optional listener notified on mutation captures, observer state changes, and load-more results. */
   onUpdate?: (event: CaptureUpdateEvent) => void;
+  /** Application-owned consumers receive only committed graphs and invalidations. */
+  onRetained?: (graph: PageGraph) => void;
+  onForgotten?: (tabId: TabId) => void;
 }
 
 /** Time kept for validation, reconciliation and the response after the graph is built. */
@@ -215,6 +218,8 @@ export class CaptureService {
   readonly #observeMaxWaitMs: number;
   readonly #onUpdate: ((event: CaptureUpdateEvent) => void) | undefined;
 
+  readonly #onRetained: CaptureServiceOptions["onRetained"];
+  readonly #onForgotten: CaptureServiceOptions["onForgotten"];
   readonly #revisions = new Map<TabId, number>();
   readonly #retained = new Map<TabId, RetainedEntry>();
   readonly #inFlight = new Map<TabId, InFlight>();
@@ -229,6 +234,8 @@ export class CaptureService {
     this.#observeDebounceMs = options.observeDebounceMs ?? observationLimits.debounceMs;
     this.#observeMaxWaitMs = options.observeMaxWaitMs ?? observationLimits.maxWaitMs;
     this.#onUpdate = options.onUpdate;
+    this.#onRetained = options.onRetained;
+    this.#onForgotten = options.onForgotten;
   }
 
   /** The latest graph captured for a tab's current page instance, if any. */
@@ -260,7 +267,7 @@ export class CaptureService {
 
   /** Drops what is held for a tab: on close, ineligibility, and when its document changes. */
   forget(tabId: TabId): void {
-    this.#retained.delete(tabId);
+    if (this.#retained.delete(tabId)) this.#onForgotten?.(tabId);
   }
 
   /** Releases a tab entirely when it closes, ending all in-flight capture, loading and observation. */
@@ -268,7 +275,7 @@ export class CaptureService {
     this.#stopObserver(tabId, "tab-closed", false);
     this.#abortLoader(tabId, "tab-closed");
     this.#abortCapture(tabId, fail("capture.cancelled", "The tab closed during capture.", false));
-    this.#retained.delete(tabId);
+    this.forget(tabId);
     this.#revisions.delete(tabId);
   }
 
@@ -370,10 +377,13 @@ export class CaptureService {
       const now = live.get(tabId);
       if (
         !now ||
+        now.lifecycle === "crashed" ||
+        now.lifecycle === "unloaded" ||
+        now.lifecycle === "failed" ||
         now.pageInstanceId !== entry.graph.source.pageInstanceId ||
         now.navigationEpoch !== entry.graph.source.navigationEpoch
       ) {
-        this.#retained.delete(tabId);
+        this.forget(tabId);
       }
     }
   }
@@ -598,6 +608,7 @@ export class CaptureService {
       networkEligibility(network, target.url, this.#eligibilityOptions()),
     );
     if (early.length > 0) {
+      this.forget(request.tabId);
       this.#stopObserver(request.tabId, "ineligible", true);
       return {
         tabId: request.tabId,
@@ -904,6 +915,13 @@ export class CaptureService {
       throw fail("capture.stale", "The page changed while it was being read.");
     }
 
+    if (
+      this.#retained.get(request.tabId) !== previousEntry ||
+      (this.#revisions.get(request.tabId) ?? 0) + 1 !== revision ||
+      this.#inFlight.has(request.tabId) ||
+      !this.#observers.get(request.tabId)?.active
+    )
+      throw fail("capture.stale", "A newer capture superseded this update.");
     const rawTargeted = this.#parseTargeted(result);
     if (!rawTargeted) return { kind: "fallback", reason: "invalid-targeted-payload" };
     if (withoutFragment(rawTargeted.url) !== withoutFragment(target.url)) {
@@ -1116,6 +1134,7 @@ export class CaptureService {
       networkEligibility(network, target.url, this.#eligibilityOptions()),
     );
     if (early.length > 0) {
+      this.forget(request.tabId);
       return makeOutcome("failed", "ineligible", {
         navigationEpoch: target.navigationEpoch,
         scrollTarget: "none",
@@ -1866,7 +1885,8 @@ export class CaptureService {
     while (this.#retained.size > this.#retainedGraphs) {
       const oldest = this.#retained.keys().next().value;
       if (oldest === undefined) break;
-      this.#retained.delete(oldest);
+      this.forget(oldest);
     }
+    if (this.#retained.has(tabId)) this.#onRetained?.(entry.graph);
   }
 }
