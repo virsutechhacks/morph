@@ -313,6 +313,9 @@ test("dynamically injected credential field during observation stops observation
       { timeout: 5_000 },
     )
     .toBe(true);
+  const db = await page.evaluate(() => window.morph?.context.status());
+  if (!db?.ok) throw new Error("Index unavailable");
+  expect(db.value.snapshots.some((s) => s.key.tabId === tab.id)).toBe(false);
 });
 
 test("recycled virtualized DOM nodes retain previously-observed records with zero duplicates on scroll-back", async () => {
