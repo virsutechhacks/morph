@@ -45,7 +45,7 @@ async function setup() {
   };
   const capture = {
     capture: async () => ({ status: "captured", graph: { captureId: key.captureId } }),
-    observe: async () => ({ active: true }),
+    observe: vi.fn(async ({ enabled }: { enabled: boolean }) => ({ active: enabled })),
     cancel: vi.fn(),
     loadMore: vi.fn(async () => ({ newRecords: 4, stopReason: "max-attempts" })),
   };
@@ -174,4 +174,33 @@ test("revoked evidence prevents inference", async () => {
   await coordinator.command(start);
   await vi.waitFor(() => expect(events.at(-1)?.state).toBe("stale"));
   expect(generate).not.toHaveBeenCalled();
+});
+
+test("cancellation during observer installation releases the late observer", async () => {
+  const { coordinator, start, capture, generate } = await setup();
+  const installing = Promise.withResolvers<{ active: boolean }>();
+  capture.observe.mockReturnValueOnce(installing.promise);
+  await coordinator.command(start);
+  await vi.waitFor(() => expect(capture.observe).toHaveBeenCalledOnce());
+  await coordinator.command({ ...start, type: "cancel" });
+  installing.resolve({ active: true });
+  await vi.waitFor(() =>
+    expect(capture.observe).toHaveBeenLastCalledWith({
+      tabId: start.tabId,
+      pageInstanceId: start.pageInstanceId,
+      enabled: false,
+    }),
+  );
+  expect(generate).not.toHaveBeenCalled();
+});
+
+test("a lost observation invalidates the generation before actions can run", async () => {
+  const { coordinator, start, entered, gate, events, capture } = await setup();
+  await coordinator.command(start);
+  const signal = await entered.promise;
+  coordinator.observationEnded(start.tabId);
+  gate.resolve();
+  expect(signal.aborted).toBe(true);
+  expect(events.at(-1)?.state).toBe("stale");
+  expect(capture.observe).toHaveBeenCalledOnce();
 });

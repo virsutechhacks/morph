@@ -245,6 +245,8 @@ function createCaptureService(): CaptureService {
       },
       onForgotten: (tabId) => context.forget(tabId),
       onUpdate: (event) => {
+        if (event.kind === "observation-changed" && !event.state.active)
+          morph?.observationEnded(event.state.tabId);
         if (!app.isPackaged) broadcast("capture:updated", event);
       },
     },

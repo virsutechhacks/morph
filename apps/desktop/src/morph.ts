@@ -54,6 +54,7 @@ class Job {
   }
   sequence = 0;
   state: MorphEvent["state"] = "capturing";
+  observing = false;
   constructor(
     readonly request: Start,
     private ports: Ports,
@@ -88,6 +89,17 @@ class Job {
     delete this.pack;
     this.events.clear();
     if (cancel) this.ports.capture.cancel(this.request.tabId);
+    this.disconnect();
+  }
+  private disconnect() {
+    if (!this.observing) return;
+    this.observing = false;
+    const { tabId, pageInstanceId, navigationEpoch } = this.request;
+    const page = this.ports.browser.capturePage(tabId);
+    if (page?.pageInstanceId !== pageInstanceId || page.navigationEpoch !== navigationEpoch) return;
+    void this.ports.capture
+      .observe({ tabId, pageInstanceId, enabled: false })
+      .catch(() => performance.mark("morph.observer.disconnect.failed"));
   }
   async verify() {
     this.abort.signal.throwIfAborted();
@@ -128,6 +140,8 @@ class Job {
       if (!key) return this.stop("stale", "The captured page is no longer available.");
       this.key = key;
       const observing = await capture.observe({ tabId, pageInstanceId, enabled: true });
+      this.observing = observing.active;
+      if (this.abort.signal.aborted) this.disconnect();
       this.abort.signal.throwIfAborted();
       if (!observing.active)
         return this.stop("failed", "Could not verify page changes. Try Original.");
@@ -208,6 +222,12 @@ class Job {
 export class MorphCoordinator {
   private readonly jobs = new Map<string, Job>();
   constructor(private ports: Ports) {}
+  observationEnded(tabId: string) {
+    const job = this.jobs.get(tabId);
+    if (!job?.observing) return;
+    job.observing = false;
+    job.stop("stale", "Page observation stopped. Refresh to verify the source.");
+  }
   prune() {
     const { browser, context } = this.ports;
     for (const [id, job] of this.jobs) {
