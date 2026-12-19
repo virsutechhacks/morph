@@ -1,5 +1,5 @@
 import type { ContextPack, MorphEvent } from "@morph/contracts";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 // Keep all page text inside the test renderer. Return only counts, timings and model usage.
 export async function measureMorph(page: Page, tabId: string) {
@@ -11,6 +11,8 @@ export async function measureMorph(page: Page, tabId: string) {
     let pack: ContextPack | undefined;
     let metrics: MorphEvent["metrics"];
     let previews = 0;
+    let components: string[] = [];
+    let state = "idle";
     let bindings = 0;
     let matched = 0;
     const observe = () => {
@@ -28,11 +30,13 @@ export async function measureMorph(page: Page, tabId: string) {
         generationId = event.generationId;
       }
       if (generationId !== event.generationId) return;
+      state = event.state;
       if (event.pack) pack = event.pack;
       if (event.state === "streaming") previews++;
       if (event.state !== "completed" || !event.program) return;
       completed = performance.now() - start;
       metrics = event.metrics;
+      components = Array.from(event.program.matchAll(/([A-Z][a-zA-Z]+)\(/g), (m) => m[1] ?? "");
       for (const [, recordId, offset] of event.program.matchAll(/"e(\d+)(?:\.(\d+))?"/g)) {
         const record = pack?.records[Number(recordId) - 1];
         const text = offset === undefined ? record?.text : record?.fields[Number(offset)]?.text;
@@ -47,7 +51,7 @@ export async function measureMorph(page: Page, tabId: string) {
           matched++;
       }
     });
-    return () => {
+    return async () => {
       observe();
       stop?.();
       observer.disconnect();
@@ -59,7 +63,23 @@ export async function measureMorph(page: Page, tabId: string) {
       const expected =
         alias?.[2] === undefined ? record?.text : record?.fields[Number(alias[2])]?.text;
       const inspected = document.querySelector(".mv:not([hidden]) aside article p")?.textContent;
+      const source = pack?.sources[0];
+      const indexed =
+        pack &&
+        source &&
+        (await window.morph?.context.inspect({ objective: pack.objective, sources: [source.key] }));
+      const pinned =
+        !!indexed?.ok &&
+        indexed.value.pack.requestId === pack?.requestId &&
+        JSON.stringify(indexed.value.pack.records) === JSON.stringify(pack?.records);
       return {
+        state,
+        components,
+        pinned,
+        records: pack?.records.length,
+        revision: source?.key.captureRevision,
+        coverage: source?.coverage.status,
+        truncated: pack?.truncated,
         firstComponentMs: first,
         completionMs: completed,
         previews,
@@ -75,4 +95,50 @@ export async function measureMorph(page: Page, tabId: string) {
     await probe.dispose();
     return results;
   };
+}
+
+// Exercise real controls only when present. Compare scoped citation IDs, never log story text.
+export async function exerciseQueries(surface: Locator) {
+  const controls = surface.locator(".mu");
+  const search = controls.getByRole("searchbox").first();
+  const sort = controls.getByLabel("Sort records").first();
+  const filter = controls.getByLabel("Filter records").first();
+  const rows = controls
+    .locator(".mu-RecordList, .mu-CardCollection, .mu-Selection, .mu-table, .mu-Accordion")
+    .first();
+  const order = () =>
+    rows.locator(".mu-cite").evaluateAll((nodes) => nodes.map((n) => n.getAttribute("aria-label")));
+  const original = await order();
+  const checks: Record<string, boolean | number> = { rows: original.length };
+  if (await search.isVisible()) {
+    await search.fill("zz-no-such-story-047294");
+    checks.searchEmpty = await controls.getByText("No matching records").first().isVisible();
+    await search.clear();
+    checks.searchRestored = JSON.stringify(await order()) === JSON.stringify(original);
+  }
+  if (await sort.isVisible()) {
+    await sort.selectOption("ascending");
+    const ascending = await order();
+    await sort.selectOption("descending");
+    const descending = await order();
+    checks.sortReversed =
+      ascending.length > 1 && JSON.stringify(ascending.reverse()) === JSON.stringify(descending);
+    await sort.selectOption("source");
+    checks.orderRestored = JSON.stringify(await order()) === JSON.stringify(original);
+  }
+  const selection = controls.locator(".mu-Selection input").first();
+  if (await selection.isVisible()) {
+    await selection.check();
+    checks.selected = await selection.isChecked();
+  }
+  if (await filter.isVisible()) {
+    const selected = await selection.isVisible();
+    await filter.selectOption(selected ? "selected" : "links");
+    checks.filteredRows = await rows.locator(".mu-cite").count();
+    checks.filterApplied = (await filter.inputValue()) === (selected ? "selected" : "links");
+    await filter.selectOption("all");
+    checks.filterRestored = JSON.stringify(await order()) === JSON.stringify(original);
+  }
+  if (await selection.isVisible()) await selection.uncheck();
+  return checks;
 }

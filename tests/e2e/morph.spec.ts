@@ -2,7 +2,7 @@ import type { MorphEvent } from "@morph/contracts";
 import { expect, test } from "@playwright/test";
 import { startFixtureServer } from "../fixtures/server";
 import { captureWindow, inView, launch, snapshot, views } from "./helpers";
-import { measureMorph } from "./morph-measure";
+import { exerciseQueries, measureMorph } from "./morph-measure";
 
 test("detaching the document preserves identity, scroll, history and load-more capability", async () => {
   const fx = await startFixtureServer();
@@ -113,6 +113,15 @@ test("synthetic model stream on captured fixture evidence renders progressively 
       'root = Stack([Grid([Search(),RecordFilter(),RecordSort()]),Section("Records",[RecordList(["e1","e2"])]),Tabs([Section("Details",[Accordion(["e1","e2"])]),Section("Selection",[Selection(["e1","e2"])])])])';
     await send({ ...base, sequence: 4, state: "completed", program });
     await expect(page.locator(".mu-RecordList article")).toHaveCount(2);
+    expect(await exerciseQueries(page.getByTestId("morph-view"))).toMatchObject({
+      rows: 2,
+      searchEmpty: true,
+      searchRestored: true,
+      sortReversed: true,
+      orderRestored: true,
+      filterApplied: true,
+      filterRestored: true,
+    });
     const search = page.getByRole("searchbox");
     await search.fill("nonmatching");
     await expect(page.locator(".mu-RecordList article")).toHaveCount(0);
@@ -125,7 +134,13 @@ test("synthetic model stream on captured fixture evidence renders progressively 
     await page.locator(".mu-RecordList .mu-cite").first().click();
     await expect(page.getByLabel("Source inspection")).toContainText("Story");
     const report = await finish();
-    expect(report).toMatchObject({ previews: 1, bindings: 6, matched: 6, sourceMatches: true });
+    expect(report).toMatchObject({
+      pinned: true,
+      previews: 1,
+      bindings: 6,
+      matched: 6,
+      sourceMatches: true,
+    });
     expect(report.firstComponentMs).not.toBeNull();
     expect(report.completionMs).not.toBeNull();
     await page.getByLabel("Close sources").click();
