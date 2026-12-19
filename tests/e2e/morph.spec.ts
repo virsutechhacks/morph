@@ -108,9 +108,13 @@ test("synthetic model stream on captured fixture evidence renders progressively 
       program: 'root = Stack([Paragraph("e1")])',
     });
     await expect(page.locator(".mu")).toHaveAttribute("inert", "");
-    await expect(page.locator(".mu")).toContainText("Story");
-    const program =
-      'root = Stack([Grid([Search(),RecordFilter(),RecordSort()]),Section("Records",[RecordList(["e1","e2"])]),Tabs([Section("Details",[Accordion(["e1","e2"])]),Section("Selection",[Selection(["e1","e2"])])])])';
+    // The preview shows the pinned e1 text exactly (the pack now leads with the introduction).
+    await expect(page.locator(".mu")).toContainText((pack.records[0]?.text ?? "").slice(0, 16));
+    // Story records, wherever the introduction places them in the pack.
+    const [a, b] = pack.records.flatMap((r, i) =>
+      r.reference.unit === "record" ? [`"e${i + 1}"`] : [],
+    );
+    const program = `root = Stack([Grid([Search(),RecordFilter(),RecordSort()]),Section("Records",[RecordList([${a},${b}])]),Tabs([Section("Details",[Accordion([${a},${b}])]),Section("Selection",[Selection([${a},${b}])])])])`;
     await send({ ...base, sequence: 4, state: "completed", program });
     await expect(page.locator(".mu-RecordList article")).toHaveCount(2);
     expect(await exerciseQueries(page.getByTestId("morph-view"))).toMatchObject({
@@ -182,7 +186,7 @@ test("synthetic model stream on captured fixture evidence renders progressively 
       .slice(0, 2);
     expect(numeric).toHaveLength(2);
     const ids = JSON.stringify(numeric);
-    const remaining = `root=Stack([Heading("e1"),Article(["e2"]),SourcePreview("e1"),Citation("e1"),CardCollection(["e2"]),DataTable(["e1"]),ComparisonTable(["e1","e2"]),Timeline(["e2"]),Metric("${numeric[0]}"),BarChart(${ids}),LineChart(${ids}),OpenSource("e1"),LoadMore()])`;
+    const remaining = `root=Stack([Heading(${a}),Article([${b}]),SourcePreview(${a}),Citation(${a}),CardCollection([${b}]),DataTable([${a}]),ComparisonTable([${a},${b}]),Timeline([${b}]),Metric("${numeric[0]}"),BarChart(${ids}),LineChart(${ids}),OpenSource(${a}),LoadMore()])`;
     base.generationId = crypto.randomUUID();
     await send({ ...base, sequence: 1, state: "capturing", captureRevision: 0 });
     await send({ ...base, sequence: 2, state: "generating", pack });

@@ -44,7 +44,8 @@ test("renderer is isolated: no Node globals, only the narrow bridge", async () =
   expect(globals).toEqual({
     require: "undefined",
     process: "undefined",
-    generationKeys: ["command", "onProgress"],
+    // Typed commands, registered-image resolution (P14D) and progress events only.
+    generationKeys: ["command", "media", "onProgress"],
     // Typed workspace commands, the session list and progress events only (AD-46).
     workspaceKeys: ["command", "list", "onProgress"],
     analysisKeys: ["start", "cancel", "onProgress"],
