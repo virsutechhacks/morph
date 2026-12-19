@@ -820,27 +820,112 @@ export function extractPage(options: ExtractorOptions): string {
     );
   };
 
+  // Advertising, sponsorship and tracking containers or hosts never yield content images.
+  const AD_TOKEN =
+    /(?:^|[\s_-])(?:ad|ads|adslot|advert|advertisement|advertising|sponsor|sponsored|promo|promoted|doubleclick|adsense|tracking|tracker|pixel|beacon)(?:[\s_-]|$)/i;
+  const AD_HOST =
+    /(?:^|\.)(?:doubleclick\.net|googlesyndication\.com|googleadservices\.com|adservice\.google\.[a-z.]+|amazon-adsystem\.com|adnxs\.com|taboola\.com|outbrain\.com|criteo\.(?:com|net)|scorecardresearch\.com|facebook\.com|quantserve\.com)$/i;
+  const isAdvertising = (img: HTMLImageElement, source: string | null) => {
+    if (source) {
+      try {
+        if (AD_HOST.test(new URL(source).hostname)) return true;
+      } catch {
+        return true;
+      }
+    }
+    let el: Element | null = img;
+    for (let depth = 0; el && depth < 6; depth++, el = el.parentElement) {
+      const label = `${el.id} ${typeof el.className === "string" ? el.className : ""} ${el.getAttribute("aria-label") ?? ""}`;
+      if (AD_TOKEN.test(label)) return true;
+    }
+    return false;
+  };
+  const httpsUrl = (value: string | null | undefined) => {
+    if (!value || value.length > L.maxUrl || /^(?:data|blob|javascript):/i.test(value.trim()))
+      return null;
+    try {
+      const url = new URL(value.trim(), document.baseURI);
+      return url.protocol === "https:" && url.href.length <= L.maxUrl ? url.href : null;
+    } catch {
+      return null;
+    }
+  };
+  /** Largest candidate of a srcset up to 1600 px or 2x, else its first candidate. */
+  const fromSrcset = (value: string | null) => {
+    if (!value) return null;
+    let best: { url: string; score: number } | null = null;
+    for (const part of value.split(/,\s+/).slice(0, 16)) {
+      const [candidate, descriptor = "1x"] = part.trim().split(/\s+/);
+      const url = httpsUrl(candidate);
+      if (!url) continue;
+      const n = Number.parseFloat(descriptor);
+      const score = descriptor.endsWith("w") ? (n <= 1600 ? n : 1 / n) : n <= 2 ? n * 800 : 1 / n;
+      if (!best || score > best.score) best = { url, score };
+    }
+    return best?.url ?? null;
+  };
+  /**
+   * The rendered source, else a loaded or declared candidate: the element source, its srcset,
+   * a picture source, or a declared lazy-loading attribute. Only https URLs are kept.
+   */
+  const imageSource = (img: HTMLImageElement): { src: string | null; lazy: boolean } => {
+    const rendered = httpsUrl(img.currentSrc) ?? httpsUrl(img.getAttribute("src") ? img.src : null);
+    if (rendered) return { src: rendered, lazy: false };
+    const set = fromSrcset(img.getAttribute("srcset"));
+    if (set) return { src: set, lazy: true };
+    const picture = img.parentElement?.localName === "picture" ? img.parentElement : null;
+    if (picture)
+      for (const source of elementChildren(picture)) {
+        if (source.localName !== "source") continue;
+        const type = source.getAttribute("type");
+        if (type && !/^image\/(?:jpeg|png|webp|gif)$/i.test(type)) continue;
+        const url = fromSrcset(source.getAttribute("srcset"));
+        if (url) return { src: url, lazy: true };
+      }
+    for (const name of ["data-src", "data-lazy-src", "data-original"]) {
+      const url = httpsUrl(img.getAttribute(name));
+      if (url) return { src: url, lazy: true };
+    }
+    return { src: null, lazy: false };
+  };
   /** Images large enough to carry content, with a usable source or description. */
   const isMeaningfulImage = (img: HTMLImageElement, quiet: boolean) => {
     const alt = img.getAttribute("alt");
     const rect = img.getBoundingClientRect();
-    const source = img.currentSrc || img.src;
+    const { src } = imageSource(img);
     return !(
       quiet ||
       alt === "" ||
       role(img) === "presentation" ||
       role(img) === "none" ||
+      img.getAttribute("aria-hidden") === "true" ||
       rect.width < 48 ||
       rect.height < 48 ||
-      (!/^https?:/i.test(source ?? "") && !alt?.trim())
+      (!src && !alt?.trim()) ||
+      isAdvertising(img, src)
     );
+  };
+  /** Attribution text shown beside an image inside its figure, never inferred. */
+  const creditOf = (img: HTMLImageElement) => {
+    const figure = img.closest("figure");
+    if (!figure) return null;
+    const node = figure.querySelector(
+      '[class*="credit" i], [class*="attribution" i], [class*="copyright" i], a[rel~="license"]',
+    );
+    if (!node || inspect(node).hidden) return null;
+    const text = squash(inline(node).text);
+    return text ? clip(text, L.maxCellText) : null;
   };
   const emitImage = (img: HTMLImageElement, ctx: Ctx) => {
     const alt = img.getAttribute("alt");
     const rect = img.getBoundingClientRect();
-    const source = img.currentSrc || img.src;
-    const src = source && /^https?:/i.test(source) && source.length <= L.maxUrl ? source : null;
+    const { src, lazy } = imageSource(img);
     const label = alt === null ? null : clip(squash(alt), L.maxCellText) || null;
+    const link = img.closest("a");
+    const declared = (name: string) => {
+      const n = Number.parseInt(img.getAttribute(name) ?? "", 10);
+      return Number.isFinite(n) && n > 0 && n < 100_000 ? n : 0;
+    };
     emit(
       {
         kind: "image",
@@ -852,6 +937,11 @@ export function extractPage(options: ExtractorOptions): string {
         caption: ctx.caption ? clip(ctx.caption, L.maxCellText) : null,
         width: Math.round(rect.width),
         height: Math.round(rect.height),
+        naturalWidth: img.naturalWidth || declared("width"),
+        naturalHeight: img.naturalHeight || declared("height"),
+        href: link ? httpsUrl(hrefOf(link)) : null,
+        credit: creditOf(img),
+        lazy,
       },
       (label ?? "").length,
       img,

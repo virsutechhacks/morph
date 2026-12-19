@@ -532,9 +532,25 @@ export function buildPageGraphWithMeta(raw: RawCapture, options: BuildOptions): 
           if (!src) excluded.unsafeLinks += 1;
         }
         if (!src && !alt && !caption) break;
+        const href = rawBlock.href ? (verifyLink(rawBlock.href, "", page)?.url ?? null) : null;
+        const credit =
+          rawBlock.credit != null
+            ? clean(rawBlock.credit, "flow", captureLimits.maxCellText) || null
+            : null;
         emit(
           rawBlock,
-          { kind: "image", src, alt, caption, width: rawBlock.width, height: rawBlock.height },
+          {
+            kind: "image",
+            src,
+            alt,
+            caption,
+            width: rawBlock.width,
+            height: rawBlock.height,
+            naturalWidth: rawBlock.naturalWidth ?? 0,
+            naturalHeight: rawBlock.naturalHeight ?? 0,
+            href,
+            credit,
+          },
           [src, alt, caption],
           caption ?? alt ?? "",
           `${alt ?? ""} ${caption ?? ""}`,

@@ -196,6 +196,15 @@ export const rawImageSchema = z.object({
   caption: z.string().max(captureLimits.maxCellText).nullable(),
   width: count,
   height: count,
+  /** Intrinsic pixel size when decoded, else the declared size attributes, else 0 (P14D). */
+  naturalWidth: count.optional(),
+  naturalHeight: count.optional(),
+  /** The page an enclosing link points to, such as a media file description page. */
+  href: z.string().max(captureLimits.maxUrl).nullable().optional(),
+  /** Attribution or licence text the page shows beside the image, when present. */
+  credit: z.string().max(captureLimits.maxCellText).nullable().optional(),
+  /** The source came from a declared lazy-loading attribute or an unloaded candidate. */
+  lazy: z.boolean().optional(),
 });
 
 export const rawRecordFieldSchema = z.object({

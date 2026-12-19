@@ -258,6 +258,10 @@ export const imageBlockSchema = z.object({
   caption: cellText.nullable(),
   width: count,
   height: count,
+  naturalWidth: count.optional(),
+  naturalHeight: count.optional(),
+  href: webUrl.nullable().optional(),
+  credit: cellText.nullable().optional(),
 });
 
 export const recordValueSchema = z.object({
