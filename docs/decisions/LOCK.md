@@ -89,6 +89,7 @@ These are approved decisions. Compatibility claims behind them stay **unverified
 - AD-44 accepts P7 at `73f3ef4` and authorizes P8 semantic analysis only. Extend contracts, ai-orchestrator, managed API, desktop and development inspector with a versioned grounded plan, compact projection, explicit consent, request lifecycle, usage accounting, in-memory reuse and verification. Preserve P7 pins and budgets. No graph migration.
 - Use openai 7.77.0 only for ordinary Gateway Chat Completions. AD-14 candidates only, Flash first and Hydrogen optional for comparison. Keep Hydrogen as generation candidate. Strict JSON and local validation unless structured support is verified. One validation repair maximum, no implicit retries or model fallback.
 - AD-17 allocation is now at most six P8 attempts including failures and repairs, reserving at least six for P9. Require explicit benchmark authorization, local key, confirmed free account access and eligible public context. Stop on quota, promotion or billing refusal. Deterministic verification proceeds independently.
+- Owner-approved budget storage for P8 only. Claim an empty marker before each attempt in a Git-ignored backend directory. Permit six attempt markers and a stop marker across restarts. No content, keys or responses stored. Verify restart and exhaustion.
 - No generation, production UI, Auto Morph, workspace synthesis, Monid or page actions. P9 requires separate approval.
 
 ## Change control

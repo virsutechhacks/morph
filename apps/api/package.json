@@ -15,6 +15,7 @@
     "dev": "tsc -b --watch --preserveWatchOutput"
   },
   "dependencies": {
+    "@morph/ai-orchestrator": "workspace:*",
     "@morph/contracts": "workspace:*",
     "fastify": "5.12.10",
     "zod": "4.6.7"
