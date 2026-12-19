@@ -13,6 +13,7 @@ import {
   sameSnapshot,
 } from "@morph/contracts";
 import { createContext, type ReactNode, useContext, useState } from "react";
+import { alignComparison, collectionCount } from "./comparison.js";
 
 /** Trusted source metadata from the pinned pack. Never model text. */
 export interface SurfaceSource {
@@ -185,29 +186,12 @@ function Chart({ rows, line }: { rows: Item[]; line: boolean }) {
     </figure>
   );
 }
-const normalize = (label: string) => label.normalize("NFKC").trim().toLowerCase();
-/**
- * Rows align only when sources use the same label. A different label is not treated as the
- * same attribute, and an absent value is shown as missing, never filled in.
- */
 // Rows align only on labels two or more sources share. Sources often name the same topic
 // differently, so other cited points are listed per source instead of being marked absent.
 function Comparison({ rows }: { rows: Item[] }) {
   const { sources } = useSurface();
   const columns = sources.map((_, i) => i + 1);
-  const grid = new Map<string, { label: string; cells: Map<number, Item[]> }>();
-  for (const item of rows) {
-    const key = normalize(item.label);
-    const row = grid.get(key) ?? { label: item.label, cells: new Map() };
-    const source = sourceIndex(sources, item.record);
-    row.cells.set(source, [...(row.cells.get(source) ?? []), item]);
-    grid.set(key, row);
-  }
-  const aligned = [...grid.values()].filter((row) => row.cells.size > 1);
-  const separate = new Map<number, Item[]>();
-  for (const row of grid.values())
-    if (row.cells.size === 1)
-      for (const [n, items] of row.cells) separate.set(n, [...(separate.get(n) ?? []), ...items]);
+  const { aligned, separate } = alignComparison(rows, (item) => sourceIndex(sources, item.record));
   const cite = (item: Item, label: boolean) => (
     <p key={item.alias}>
       {label && <b className="mu-lead">{item.label}</b>}
@@ -259,15 +243,55 @@ function Comparison({ rows }: { rows: Item[] }) {
   );
 }
 export function Collection({ name, ids }: { name: string; ids: string[] }) {
-  const { records, collections, sources, query, update } = useSurface();
-  const items =
-    ids.length === 1 && ids[0]?.startsWith("c")
-      ? expandCollection(collections, ids[0])
-      : ids.map((id) => resolveItem(records, id, collections));
+  const { records, collections, query } = useSurface();
+  const alias = ids.length === 1 && ids[0]?.startsWith("c") ? ids[0] : null;
+  const items = alias
+    ? expandCollection(collections, alias)
+    : ids.map((id) => resolveItem(records, id, collections));
   const rows = ["Article", "BarChart", "LineChart", "Timeline"].includes(name)
     ? items
     : queryItems(items, query);
-  if (!rows.length) return <p role="status">No matching records</p>;
+  const collection = alias ? collections.find((c) => c.alias === alias) : undefined;
+  const sent = new Set(records.map((r) => JSON.stringify(r.reference)));
+  // Every expanded collection states what is shown, held locally and sent to the model.
+  const count = collection && (
+    <p className="mu-count" role="status">
+      {collectionCount({
+        shown: rows.length,
+        held: items.length,
+        sent: collection.records.filter((r) => sent.has(JSON.stringify(r.reference))).length,
+        limited: collection.limited,
+      })}
+    </p>
+  );
+  if (!rows.length)
+    return (
+      <>
+        {count}
+        <p role="status">No matching records</p>
+      </>
+    );
+  if (count) return <CountedCollection count={count} name={name} rows={rows} />;
+  return <Rows name={name} rows={rows} />;
+}
+function CountedCollection({
+  count,
+  name,
+  rows,
+}: {
+  count: ReactNode;
+  name: string;
+  rows: Item[];
+}) {
+  return (
+    <>
+      {count}
+      <Rows name={name} rows={rows} />
+    </>
+  );
+}
+function Rows({ name, rows }: { name: string; rows: Item[] }) {
+  const { sources, query, update } = useSurface();
   if (name.endsWith("Chart")) return <Chart rows={rows} line={name === "LineChart"} />;
   if (name === "ComparisonTable" && sources.length > 1) return <Comparison rows={rows} />;
   if (name.endsWith("Table"))

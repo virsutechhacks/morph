@@ -688,3 +688,8 @@
 .mv[data-state="confirming"] .mv-status {
   color: var(--morph-warning);
 }
+.mu-count {
+  margin: 0 0 8px;
+  font: 400 12px / 16px var(--morph-font-sans);
+  color: var(--morph-text-secondary);
+}
