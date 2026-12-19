@@ -1,33 +1,52 @@
-# Phase 10 workspace handoff, 2026-12-19
+# Phase 12 handoff, 2026-12-20
 
-**P10 and F05 passed live verification under AD-46 and await architect review.** [Report and commands](../engineering/P10_WORKSPACE.md) · [Decision](../decisions/LOCK.md) · [Open items](../decisions/OPEN_ITEMS.md) · [Registry](../tasks/REGISTRY.md)
+**P12-01 to P12-06 are implemented and verified under AD-47. P12-07 is partial: Wikipedia and Hacker News passed live, but the Electron and Tauri workspace could not finish within the budget.** The work awaits architect review. [Report and commands](../engineering/P12_ACCEPTANCE.md) · [Decision](../decisions/LOCK.md) · [Open items](../decisions/OPEN_ITEMS.md) · [Registry](../tasks/REGISTRY.md)
 
-## Result
+## What changed
 
-The production app opened the Electron and Tauri process-model documentation in two tabs. It also opened an unrelated `example.com` tab, which was never read. The user selected the two documentation tabs in the composer, entered an objective and accepted the disclosure.
+- **Credentials.** Settings › API connection saves, replaces and removes the user's Gateway key with safeStorage. It fails safe when secure storage is unavailable. Main hands the key to the managed API, which swaps it in without restarting. The renderer sees only status.
+- **Auto Morph.** It is opt-in and off by default. It needs an informed acknowledgement and per-origin consent with an objective. It runs once per document and only for the active tab, with a 1.5 s settle, three runs per session and one per origin per minute. Original cancels it, and an unchanged page reuses the existing result with no request.
+- **Workspaces.** When a source is lost, the workspace waits for the user to continue with fewer sources or stop.
+- **Comparison.** Alignment lives in `comparison.ts`, pinned by regression tests.
+- **Collections.** Each collection states how many records were captured, shown and sent.
+- **Loading.** The real stages and elapsed time are shown, with Stop and Try again.
+- **Prompt.** The single-source prompt library is 9.5 % smaller.
 
-Flash's first plan failed local grounding. Its single repair produced a verified plan, and Hydrogen generated the workspace first time. The first component appeared after 20.338 s and completion took 20.789 s.
+## Live result
 
-The program compared both sources and gave each its own section. All 13 records sent were cited: 6 from Electron and 7 from Tauri. Evidence inspection grouped records by source. View source opened the approved source address in a new tab. Neither theme nor the 820 × 700 layout overflowed.
+- **Wikipedia, Photosynthesis.** A cited, grounded reading interface. First component at 19.193 s, after one analysis repair.
+- **Hacker News.** All 30 stories rendered locally from one collection, 3 of them sent to the model. Search, sort and filter worked, and so did result reuse. First component at 13.198 s.
+- **Electron and Tauri workspace.** Flash's first plan failed grounding and the repair passed. The ledger then refused generation before dispatch. The corrected comparison table is verified offline only.
 
-[Light](../design/screenshots/p10-live/workspace-light.png) · [Dark](../design/screenshots/p10-live/workspace-dark.png) · [Narrow](../design/screenshots/p10-live/workspace-narrow.png) · [Evidence](../design/screenshots/p10-live/workspace-evidence.png)
-
-Two caveats. First, the live captures were recovered from the session record after Playwright cleared its output. The spec now writes them to the docs folder directly. Second, the captures show the comparison renderer before commit `54c5dff`. That commit stops marking differently labelled topics as missing and is verified offline only. Live collection expansion was not exercised because neither page had a record container.
+Screenshots are in `docs/design/screenshots/p12-live/`.
 
 ## Ledger and execution boundary
 
-Preserve the ignored empty markers in `apps/api/.p8-budget/` (1–3), `apps/api/.p9-budget/` (1–11) and `apps/api/.p10-budget/` (1–3). Combined use is **17/18**, and the protected reserve is unused. `MORPH_P10_AUTHORIZED` was enabled only for the authorized run and has been removed. `MORPH_P9_AUTHORIZED` is absent. There were no implicit retries, no BYOK, no paid fallback and no credential exposure. No additional dispatch is authorized.
+Preserve the ignored empty markers:
+
+- `apps/api/.p8-budget/` (1–3);
+- `.p9-budget/` (1–11);
+- `.p10-budget/` (1–3);
+- `.p12-budget/` (1–7).
+
+Combined use is **24/25**, and the protected reserve is unused. `MORPH_P12_AUTHORIZED` was present only during the live runs and has been removed. There were no implicit retries, no BYOK, no paid model and no credential exposure. Auto Morph was never enabled in benchmarks. No additional dispatch is authorized.
 
 ## Repository and checks
 
-All work is local on `phase-7-context`, from `837a28c` (AD-46 record) through this documentation commit. Every commit is a small Conventional Commit with no attribution trailer. There was no push, merge, amend, remote change or dependency change.
+All work is local on `phase-7-context`, from `dde7585` (AD-47 record) through this documentation commit. Every commit is a small Conventional Commit with no attribution trailer. There was no push, merge, amend, remote change or dependency change.
 
 After the last code change, the following passed:
 
 - the build and the unsigned macOS arm64 package;
 - typecheck and lint;
-- 391 unit and integration tests in 35 files;
-- 64 offline Electron checks, with 17 opt-in tests skipped;
-- the zero-Gateway probe and the single live run.
+- 442 unit and integration tests in 39 files;
+- 68 Electron checks, including the packaged credential test, with 19 opt-in tests skipped;
+- `pnpm audit --prod`, with no known vulnerabilities;
+- three zero-Gateway probes.
 
-**Next authorized action is none.** Stop at the Phase 10 boundary.
+## Open for review
+
+- Whether to authorize a live workspace run to verify the corrected comparison. It needs at least two attempts, or three if a repair is needed.
+- Flash's first plan failed semantic grounding in 2 of 3 runs. Diagnosing it would require retaining rejected output, which needs a decision.
+
+**Next authorized action is none.** Stop at the Phase 12 boundary.
