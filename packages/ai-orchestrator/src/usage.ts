@@ -24,7 +24,7 @@ export class Budget {
     private readonly phase: "p8" | "p9" = "p8",
   ) {}
   get limit() {
-    return this.phase === "p9" ? 8 : 6;
+    return this.phase === "p9" ? 12 : 6;
   }
   #files() {
     if (this.phase === "p8") mkdirSync(this.directory, { recursive: true, mode: 0o700 });
@@ -39,12 +39,14 @@ export class Budget {
         throw failure("gateway.budget_exhausted", "Cannot verify previous claims.");
     }
     const names = readdirSync(this.directory);
-    if (names.some((n) => n !== "stop" && (!/^[1-8]$/.test(n) || Number(n) > this.limit)))
+    if (
+      names.some((n) => n !== "stop" && (!/^(?:[1-9]|1[0-2])$/.test(n) || Number(n) > this.limit))
+    )
       throw failure("gateway.budget_exhausted", "Cannot verify the benchmark budget.");
     if (this.phase === "p9") {
-      const attempts = names.filter((n) => n !== "stop").sort();
+      const attempts = names.filter((n) => n !== "stop").sort((a, b) => Number(a) - Number(b));
       if (
-        attempts.length < 5 ||
+        attempts.length < 8 ||
         attempts.some((n, i) => n !== String(i + 1)) ||
         names.some((n) => {
           const info = lstatSync(join(this.directory, n));

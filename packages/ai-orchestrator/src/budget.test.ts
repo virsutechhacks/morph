@@ -14,13 +14,13 @@ function setup(cleanup: (fn: () => void) => void) {
     p9 = join(dir, ".p9-budget");
   for (const path of [p8, p9]) {
     mkdirSync(path);
-    for (const claim of path === p9 ? ["1", "2", "3", "4", "5"] : ["1", "2", "3"])
+    for (const claim of path === p9 ? ["1", "2", "3", "4", "5", "6", "7", "8"] : ["1", "2", "3"])
       writeFileSync(join(path, claim), "", { flag: "wx" });
   }
   return { p8, p9, restart: () => new Budget(p9, "p9") };
 }
 
-test("independent processes racing for three P9 slots cannot spend the reserve", async ({
+test("independent processes racing for four P9 slots cannot spend the reserve", async ({
   onTestFinished,
 }) => {
   const { p8, p9, restart } = setup(onTestFinished);
@@ -42,12 +42,13 @@ test("independent processes racing for three P9 slots cannot spend the reserve",
     );
   const results = await Promise.all(Array.from({ length: 8 }, run));
   expect(results.map((r) => r.stdout.trim()).sort()).toEqual([
-    "6",
-    "7",
-    "8",
-    ...Array(5).fill("blocked"),
+    "10",
+    "11",
+    "12",
+    "9",
+    ...Array(4).fill("blocked"),
   ]);
-  expect(restart().consumed).toBe(8);
+  expect(restart().consumed).toBe(12);
   expect(() => restart().claim()).toThrow();
   expect(readdirSync(p8).sort()).toEqual(["1", "2", "3"]);
   for (const file of readdirSync(p9)) expect(statSync(join(p9, file)).size).toBe(0);
@@ -62,7 +63,7 @@ test("reserve before dispatch, keep failed attempts and refusals across restarts
     budget: restart(),
     model: "google/gemini-3.6-flash-free",
     transport: async () => {
-      reserved = statSync(join(p9, "6")).size === 0;
+      reserved = statSync(join(p9, "9")).size === 0;
       throw new Error("Offline fixture");
     },
   });
@@ -74,18 +75,18 @@ test("reserve before dispatch, keep failed attempts and refusals across restarts
   );
   expect(result.state).toBe("failed");
   expect(reserved).toBe(true);
-  expect(restart().consumed).toBe(6);
+  expect(restart().consumed).toBe(9);
   restart().stop();
   expect(() => restart().claim()).toThrow();
-  expect(restart().consumed).toBe(6);
+  expect(restart().consumed).toBe(9);
 });
 
 test("reject missing, inconsistent or changed prior claims", ({ onTestFinished }) => {
   const { p8, p9, restart } = setup(onTestFinished);
   expect(() => new Budget(join(p9, "missing"), "p9").claim()).toThrow();
-  writeFileSync(join(p9, "7"), "");
+  writeFileSync(join(p9, "10"), "");
   expect(() => restart().claim()).toThrow();
-  writeFileSync(join(p9, "6"), "");
+  writeFileSync(join(p9, "9"), "");
   writeFileSync(join(p8, "4"), "");
   expect(() => restart().claim()).toThrow();
 });
