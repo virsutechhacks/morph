@@ -42,7 +42,8 @@ export function buildServer({ sessionToken, config, devEnvFile }: ServerOptions)
     }
   });
 
-  registerGeneration(app, config);
+  const generationPaused = !!devEnvFile && config.MORPH_P9_AUTHORIZED !== "yes";
+  if (!generationPaused) registerGeneration(app, config, !!devEnvFile);
   if (devEnvFile) registerAnalysis(app, config, devEnvFile);
 
   app.get(
@@ -51,6 +52,7 @@ export function buildServer({ sessionToken, config, devEnvFile }: ServerOptions)
       apiHealthSchema.parse({
         status: "ok",
         version: API_VERSION,
+        generationPaused,
         gatewayCredential: config.THESYS_API_KEY ? "configured" : "missing",
         models: {
           analysis: config.MORPH_ANALYSIS_MODEL,

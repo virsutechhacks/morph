@@ -115,6 +115,8 @@ class Job {
         return this.stop("failed", "The local API is unavailable. Browsing still works.");
       if (api.state.health.gatewayCredential !== "configured")
         return this.stop("failed", "Gateway credential unavailable. Continue in Original.");
+      if (api.state.health.generationPaused)
+        return this.stop("failed", "Gateway benchmarking is paused.");
       const outcome = await capture.capture({ tabId, pageInstanceId });
       this.abort.signal.throwIfAborted();
       if (outcome.status === "ineligible")

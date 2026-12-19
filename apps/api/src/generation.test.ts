@@ -78,3 +78,21 @@ test.each(["complete", "cancel", "reject"] as const)(
     }
   },
 );
+
+test("a development credential alone cannot resume a stopped benchmark", async () => {
+  const sessionToken = crypto.randomUUID();
+  const config = loadConfig({ env: {}, gatewayKey: "fixture" });
+  const app = buildServer({ sessionToken, config, devEnvFile: "unused" });
+  try {
+    const headers = { authorization: `Bearer ${sessionToken}` };
+    expect(
+      (await app.inject({ method: "GET", url: "/v1/health", headers })).json().generationPaused,
+    ).toBe(true);
+    expect(
+      (await app.inject({ method: "POST", url: "/v1/morph", headers, payload: await fixture() }))
+        .statusCode,
+    ).toBe(404);
+  } finally {
+    await app.close();
+  }
+});
