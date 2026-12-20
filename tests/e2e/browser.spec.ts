@@ -34,6 +34,10 @@ test("fresh launch shows the new-tab page with honest empty states and no websit
   await expect(page.getByTestId("new-tab-page")).toBeVisible();
   await expect(page.getByRole("heading", { name: "MORPH" })).toBeVisible();
   await expect(page.getByTestId("recent-empty")).toBeVisible();
+  await expect(page.getByTestId("new-tab-intro")).toHaveText(
+    "The web gives you pages. MORPH turns them into tools.",
+  );
+  await expect(page.getByTestId("new-tab-modes")).toContainText("Original shows the page");
   expect((await views(app)).attached).toHaveLength(0);
 });
 

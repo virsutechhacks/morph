@@ -9,7 +9,7 @@ import { runCommand, useShell } from "../../lib/store";
 import { hostOf } from "../../lib/url";
 import { Favicon } from "./favicon";
 
-/** New-tab page: wordmark, search/URL entry, real favorites and real recent sites only. */
+/** New-tab page: wordmark, positioning line, search/URL entry, real favorites and recent sites. */
 export function NewTabPage({ tab }: { tab: TabSnapshot | null }) {
   const snapshot = useShell((s) => s.snapshot);
   const engine = useShell(
@@ -52,6 +52,19 @@ export function NewTabPage({ tab }: { tab: TabSnapshot | null }) {
         </svg>
         MORPH
       </h1>
+      <p className="mt-3 text-center text-ui text-text-secondary" data-testid="new-tab-intro">
+        The web gives you pages. MORPH turns them into tools.
+      </p>
+      {recent.length === 0 ? (
+        // First run: what the two modes are, once, before any site is visited (P14G).
+        <p
+          className="mt-1.5 max-w-[460px] text-center text-meta text-text-secondary"
+          data-testid="new-tab-modes"
+        >
+          Original shows the page as its site made it. Morph builds an interface for what you want
+          to learn, compare or decide, citing the page for every claim.
+        </p>
+      ) : null}
       <form
         className="mt-7 w-full max-w-[560px]"
         onSubmit={(event) => {
