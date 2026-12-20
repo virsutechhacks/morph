@@ -105,21 +105,47 @@ function readAll(): Record<string, LayoutProfile> {
   }
 }
 /**
- * The page's own remembered structure, else the latest structure from the same site, so
- * compatible pages (two articles, two listings) open with a familiar layout. Structure only:
- * no content, evidence or media is ever reused.
+ * What the user asked of the page (P14G). Different objectives on one page get different
+ * layouts; the same objective, or the same task on a compatible page of the site, stays visually
+ * consistent. Only hashes are stored, never the objective.
  */
-export function rememberedProfile(url: string | null | undefined): LayoutProfile | null {
+export interface LayoutFocus {
+  objective?: string | null | undefined;
+  task?: string | null | undefined;
+}
+function focusKeys(url: string | null | undefined, focus: LayoutFocus | undefined) {
+  if (!focus) return [pageKey(url), siteKey(url)];
+  const page = pageKey(url);
+  const site = siteKey(url);
+  const objective = focus.objective?.replace(/\s+/g, " ").trim().toLowerCase();
+  return [
+    page && objective ? `${page}:${hashOf(objective)}` : null,
+    site && focus.task ? `${site}:${focus.task}` : null,
+  ];
+}
+/**
+ * The page's own remembered structure for this objective, else the latest structure the site
+ * used for the same task, so compatible pages (two articles, two listings) open with a familiar
+ * layout. Structure only: no content, evidence or media is ever reused.
+ */
+export function rememberedProfile(
+  url: string | null | undefined,
+  focus?: LayoutFocus,
+): LayoutProfile | null {
   const all = readAll();
-  for (const key of [pageKey(url), siteKey(url)])
+  for (const key of focusKeys(url, focus))
     if (key) {
       const found = memory.get(key) ?? all[key];
       if (found) return found;
     }
   return null;
 }
-export function rememberProfile(url: string | null | undefined, profile: LayoutProfile) {
-  const keys = [pageKey(url), siteKey(url)].filter((k): k is string => !!k);
+export function rememberProfile(
+  url: string | null | undefined,
+  profile: LayoutProfile,
+  focus?: LayoutFocus,
+) {
+  const keys = focusKeys(url, focus).filter((k): k is string => !!k);
   if (!keys.length || !valid(profile)) return;
   for (const key of keys) memory.set(key, profile);
   try {
@@ -151,7 +177,7 @@ export function measureProfile(stack: Element | null): LayoutProfile | null {
         ? "process"
         : has(".mu-explorer")
           ? "explorer"
-          : has(".mu-cards")
+          : has(".mu-cards, .mu-planner")
             ? "cards"
             : el.matches("details.mu-disclosure")
               ? "disclosure"
@@ -170,7 +196,7 @@ export function measureProfile(stack: Element | null): LayoutProfile | null {
         : kind === "explorer"
           ? count(".mu-explorer-list [role='tab']")
           : kind === "cards"
-            ? count(".mu-topic-card")
+            ? count(".mu-topic-card, .mu-plan-item")
             : undefined;
     blocks.push({ kind, height, ...(items ? { count: items } : {}) });
   }
@@ -194,7 +220,9 @@ export function semanticProfile(
   if (stages >= 2 || pattern === "process")
     blocks.push({ kind: "process", count: clamp(stages || 3, 2, 6) });
   if ((intent.media?.length ?? 0) > 1 || (images ?? 0) > 1) blocks.push({ kind: "media" });
-  if (pattern === "collection" || pattern === "comparison" || pattern === "news")
+  // A planning task leads with its board, shaped like cards (P14G).
+  if (intent.task === "plan") blocks.push({ kind: "cards", count: 3 });
+  else if (pattern === "collection" || pattern === "comparison" || pattern === "news")
     blocks.push({ kind: "cards", count: 3 });
   else if (pattern === "reference" || pattern === "profile") blocks.push({ kind: "facts" });
   else blocks.push({ kind: "explorer", count: 4 });

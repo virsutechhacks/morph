@@ -136,6 +136,8 @@ function MorphView({ tab, visible }: { tab: TabSnapshot; visible: boolean }) {
   const autoStart = useRef<() => void>(() => {});
   // The refinement composer rests as one compact row once a result exists (P14E).
   const [composing, setComposing] = useState(false);
+  /** The objective of the request in flight, until its pack names the one main used. */
+  const [requestedObjective, setRequestedObjective] = useState<string | null>(null);
   const objectiveField = useRef<HTMLTextAreaElement>(null);
   const refineNonce = useShell((s) => s.refineNonce);
   const setMorphActivity = useShell((s) => s.setMorphActivity);
@@ -277,20 +279,27 @@ function MorphView({ tab, visible }: { tab: TabSnapshot; visible: boolean }) {
   // Remember the validated structure of this page for the next skeleton (no content kept).
   const url = tab.url;
   const completedProgram = state === "completed" ? event?.program : undefined;
+  // P14G: layouts are remembered per objective and per task, so a different objective on the same
+  // page never inherits another objective's skeleton.
+  const focusObjective = event?.pack?.objective ?? requestedObjective;
+  const focusTask = event?.intent?.task;
   useEffect(() => {
     if (!completedProgram || !visible) return;
     const timer = setTimeout(() => {
-      const stack = content.current?.querySelector(".mu-stack");
+      const stack = content.current?.querySelector(".mv-result .mu-stack");
       if (stack && stack.getBoundingClientRect().height > 0) {
         const profile = measureProfile(stack);
-        if (profile) rememberProfile(url, profile);
+        if (profile) rememberProfile(url, profile, { objective: focusObjective, task: focusTask });
       }
     }, 1500);
     return () => clearTimeout(timer);
-  }, [completedProgram, visible, url]);
+  }, [completedProgram, visible, url, focusObjective, focusTask]);
   // Read once per generation, so a profile remembered by the previous result applies to a refresh.
   // biome-ignore lint/correctness/useExhaustiveDependencies: generationId deliberately re-reads storage
-  const remembered = useMemo(() => rememberedProfile(url), [url, generationId]);
+  const remembered = useMemo(
+    () => rememberedProfile(url, { objective: focusObjective, task: focusTask }),
+    [url, generationId, focusObjective, focusTask],
+  );
   const intentNow = event?.intent;
   const packNow = event?.pack;
   const profile = useMemo(
@@ -383,6 +392,7 @@ function MorphView({ tab, visible }: { tab: TabSnapshot; visible: boolean }) {
     setComposing(false);
     setChoosing(false);
     if (!auto) setObjective(chosen);
+    setRequestedObjective(chosen);
     void command({
       ...identity(tab),
       generationId: crypto.randomUUID(),

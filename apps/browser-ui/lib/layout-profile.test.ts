@@ -92,3 +92,29 @@ test("a compatible page of the same site reuses the latest structure, never anot
   });
   expect(rememberedProfile("https://other.example.net/wiki/Pluto")).toBeNull();
 });
+
+test("layouts are remembered per objective and per task on a site (P14G)", () => {
+  const url = "https://example.org/kyoto";
+  const learn = { objective: "Understand the districts", task: "understand" };
+  const plan = { objective: "Organize a two-day visit", task: "plan" };
+  rememberProfile(url, { version: 1, blocks: [{ kind: "explorer", count: 5 }] }, learn);
+  // The same objective (in any spacing or case) gets the same layout; another objective does not.
+  expect(
+    rememberedProfile(url, { objective: "  understand THE districts " })?.blocks[0]?.kind,
+  ).toBe("explorer");
+  expect(rememberedProfile(url, { objective: plan.objective })).toBeNull();
+  rememberProfile(url, { version: 1, blocks: [{ kind: "cards", count: 4 }] }, plan);
+  expect(rememberedProfile(url, plan)?.blocks[0]?.kind).toBe("cards");
+  expect(rememberedProfile(url, learn)?.blocks[0]?.kind).toBe("explorer");
+  // A compatible page of the same site reuses the structure of the same task only.
+  const other = "https://example.org/osaka";
+  expect(
+    rememberedProfile(other, { objective: "Plan a weekend", task: "plan" })?.blocks[0]?.kind,
+  ).toBe("cards");
+  expect(rememberedProfile(other, { objective: "Plan a weekend" })).toBeNull();
+  expect(
+    semanticProfile(undefined, intent({ task: "plan", pattern: "explainer" })).blocks.map(
+      (b) => b.kind,
+    ),
+  ).toEqual(["hero-media", "cards"]);
+});
