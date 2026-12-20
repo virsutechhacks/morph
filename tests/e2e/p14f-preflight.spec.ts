@@ -17,6 +17,8 @@ import { launch, snapshot } from "./helpers";
  * media policy, and the local latencies. Nothing here can call analysis or generation. Only
  * counts, timings, hosts and short labels are written (test-results/p14f/preflight.json).
  * Opt-in: MORPH_PUBLIC_COMPAT=1. Candidates: MORPH_P14F_URLS (comma-separated) or the defaults.
+ * MORPH_P14F_PACK_DIR writes each full pack to a local directory (outside the repository) for
+ * offline diagnosis.
  */
 test.skip(!process.env.MORPH_PUBLIC_COMPAT, "set MORPH_PUBLIC_COMPAT=1 to open real public sites");
 test.describe.configure({ mode: "serial" });
@@ -126,6 +128,10 @@ for (const url of urls)
     entry.kinds = kinds;
     entry.pageType = graph.pageType;
     entry.coverage = graph.coverage.status;
+    // Pages with password, payment or one-time-code inputs are never analyzed (projection policy),
+    // so they are ineligible for the benchmark even when they load and capture (P14F, TMDB).
+    entry.sensitiveFields = graph.coverage.excluded.sensitiveFields;
+    if (graph.coverage.excluded.sensitiveFields) entry.ineligible = ["sensitive-fields"];
     entry.recordImageFields = graph.blocks.reduce(
       (n, b) =>
         n +
@@ -154,6 +160,12 @@ for (const url of urls)
     entry.contextMs = Date.now() - x0;
     if (!pack) return;
     const registry = mediaRegistry(pack.records);
+    // Local diagnosis only: the full pack goes to a directory outside the repository.
+    if (process.env.MORPH_P14F_PACK_DIR)
+      writeFileSync(
+        resolve(process.env.MORPH_P14F_PACK_DIR, `${new URL(url).hostname}.json`),
+        JSON.stringify(pack),
+      );
     if (process.env.MORPH_P14F_DEBUG === "1") {
       entry.debugRecords = pack.records.map((r) => ({
         kind: r.kind,
