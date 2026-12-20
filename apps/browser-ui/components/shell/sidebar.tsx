@@ -1,9 +1,18 @@
 "use client";
 
 import type { BrowserSnapshot, SpaceSnapshot, TabSnapshot } from "@morph/contracts";
-import { cn, Icon, IconButton, Kbd, Tooltip } from "@morph/design-system";
-import { Layers, PanelLeftClose, Plus, Settings } from "lucide-react";
-import { type DragEvent, type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
+import { cn, Icon, spaceChrome, Tooltip } from "@morph/design-system";
+import { Layers, Palette, PanelLeftClose, Plus, Settings } from "lucide-react";
+import {
+  type DragEvent,
+  type KeyboardEvent,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { appearanceOf } from "../../lib/appearance";
 import { getBridge } from "../../lib/bridge";
 import { runCommand, tabsById, useShell } from "../../lib/store";
 import { toggleSidebar } from "../../lib/use-shell-sync";
@@ -25,33 +34,39 @@ export function Sidebar({ snapshot, width }: { snapshot: BrowserSnapshot; width:
       aria-label="Sidebar"
       data-testid="sidebar"
       style={{ width }}
-      className="relative flex h-full shrink-0 flex-col overflow-hidden bg-sidebar"
+      className="sb relative shrink-0 overflow-hidden"
       onDragStart={() => setDragging(true)}
       onDragEnd={() => setDragging(false)}
       onDrop={() => setDragging(false)}
     >
+      {/* Clearance for the native macOS window controls, which macOS draws at 16, 16. */}
       <div className="morph-drag flex h-11 shrink-0 items-center justify-end px-2">
-        <IconButton
-          icon={PanelLeftClose}
-          label="Hide sidebar (⇧⌘L)"
-          className="morph-no-drag text-text-secondary-chrome"
+        <button
+          type="button"
+          aria-label="Hide sidebar (⇧⌘L)"
+          title="Hide sidebar (⇧⌘L)"
+          className="chrome-button morph-no-drag"
           onClick={toggleSidebar}
-        />
+        >
+          <Icon icon={PanelLeftClose} size={18} />
+        </button>
       </div>
-      <SpaceHeader space={space} />
-      <Favorites snapshot={snapshot} dragging={dragging} />
-      <TabList space={space} tabs={tabs} dragging={dragging} />
+      <div key={space.id} className="sb-space-swap flex min-h-0 flex-1 flex-col">
+        <SpaceHeader space={space} />
+        <Favorites snapshot={snapshot} dragging={dragging} />
+        <TabList space={space} tabs={tabs} dragging={dragging} />
+      </div>
       <Workspaces />
-      <div className="px-2 pb-1">
+      <div className="px-2.5 pb-1">
         <button
           type="button"
           data-testid="new-tab-button"
           onClick={() => void runCommand({ type: "tab.create" })}
-          className="morph-focusable group flex h-9 w-full items-center gap-2 rounded-control px-2.5 text-ui text-text-secondary-chrome transition-colors duration-(--morph-duration-press) ease-standard hover:bg-hover hover:text-text-primary"
+          className="sb-new"
         >
           <Icon icon={Plus} size={16} />
-          <span className="flex-1 text-left">New Tab</span>
-          <Kbd className="opacity-75 group-hover:opacity-100">⌘T</Kbd>
+          <span>New Tab</span>
+          <kbd>⌘T</kbd>
         </button>
       </div>
       <SpacesFooter snapshot={snapshot} />
@@ -77,14 +92,8 @@ function Workspaces() {
   const show = useWorkspaces((s) => s.show);
   if (!order.length) return null;
   return (
-    <section
-      aria-label="Workspaces"
-      className="mx-2 max-h-[32%] shrink-0 overflow-y-auto border-border border-t py-2"
-      data-testid="workspace-list"
-    >
-      <h2 className="flex h-7 items-center px-2.5 text-meta-strong text-text-secondary-chrome">
-        Workspaces
-      </h2>
+    <section aria-label="Workspaces" className="sb-workspaces" data-testid="workspace-list">
+      <h2>Workspaces</h2>
       {order.map((id) => {
         const item = items[id];
         if (!item) return null;
@@ -95,14 +104,11 @@ function Workspaces() {
             type="button"
             aria-current={current ? "page" : undefined}
             onClick={() => show({ kind: "workspace", workspaceId: id })}
-            className={cn(
-              "morph-focusable flex h-9 w-full items-center gap-2 rounded-control px-2.5 text-left text-ui text-text-primary transition-colors duration-(--morph-duration-press) ease-standard hover:bg-hover",
-              current && "bg-canvas font-medium shadow-sm",
-            )}
+            className="sb-row w-full border-0 bg-transparent text-left"
           >
-            <Icon icon={Layers} size={16} className="shrink-0 text-text-secondary-chrome" />
-            <span className="min-w-0 flex-1 truncate">{item.title}</span>
-            <span className="shrink-0 text-meta text-text-secondary-chrome">
+            <Icon icon={Layers} size={16} className="shrink-0 opacity-70" />
+            <span className="sb-title">{item.title}</span>
+            <span className="shrink-0 pr-1.5 text-[11px] text-(--shell-label-secondary)">
               {workspaceState[item.state]}
             </span>
           </button>
@@ -115,6 +121,8 @@ function Workspaces() {
 function SpaceHeader({ space }: { space: SpaceSnapshot }) {
   const renaming = useShell((s) => s.renamingSpaceId === space.id);
   const setRenaming = useShell((s) => s.setRenamingSpace);
+  const editing = useShell((s) => s.overlay?.kind === "appearance");
+  const openOverlay = useShell((s) => s.openOverlay);
   const inputRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (renaming) inputRef.current?.select();
@@ -126,7 +134,7 @@ function SpaceHeader({ space }: { space: SpaceSnapshot }) {
       void runCommand({ type: "space.rename", spaceId: space.id, name });
   };
   return (
-    <div className="flex h-8 shrink-0 items-center px-2">
+    <div className="sb-space shrink-0">
       {renaming ? (
         <input
           ref={inputRef}
@@ -138,17 +146,31 @@ function SpaceHeader({ space }: { space: SpaceSnapshot }) {
             if (event.key === "Enter") commit(event.currentTarget.value);
             if (event.key === "Escape") setRenaming(null);
           }}
-          className="morph-focusable h-7 w-full rounded-control border border-border bg-canvas px-2 text-ui-strong text-text-primary outline-none"
+          className="h-7 w-full rounded-control border-0 bg-(--shell-selected) px-2 text-[14px] font-semibold text-(--shell-label)"
         />
       ) : (
-        <h2
-          className="truncate px-2.5 text-ui-lg font-semibold tracking-[-0.015em] text-text-primary"
-          title="Double-click to rename this space"
-          onDoubleClick={() => setRenaming(space.id)}
-          data-testid="space-name"
-        >
-          {space.name}
-        </h2>
+        <>
+          <span className="sb-space-dot" aria-hidden />
+          <h2
+            title="Double-click to rename this space"
+            onDoubleClick={() => setRenaming(space.id)}
+            data-testid="space-name"
+          >
+            {space.name}
+          </h2>
+          <button
+            type="button"
+            className="chrome-button"
+            data-testid="appearance-button"
+            aria-label={`Appearance of ${space.name}`}
+            title="Space appearance"
+            aria-haspopup="dialog"
+            aria-expanded={editing}
+            onClick={() => openOverlay({ kind: "appearance", spaceId: space.id })}
+          >
+            <Icon icon={Palette} size={16} />
+          </button>
+        </>
       )}
     </div>
   );
@@ -156,14 +178,16 @@ function SpaceHeader({ space }: { space: SpaceSnapshot }) {
 
 function Favorites({ snapshot, dragging }: { snapshot: BrowserSnapshot; dragging: boolean }) {
   const [over, setOver] = useState(false);
+  const current = activeTabUrl(snapshot);
   if (snapshot.favorites.length === 0 && !dragging) return null;
   return (
     <section
       aria-label="Favorites"
       className={cn(
-        "mx-2 mt-1 mb-3 grid grid-cols-4 gap-2 rounded-menu",
-        snapshot.favorites.length === 0 && "min-h-11 border border-dashed border-border",
-        over && "bg-hover",
+        "sb-favorites",
+        snapshot.favorites.length === 0 &&
+          "mx-2.5 min-h-10 rounded-[10px] border border-dashed border-(--shell-separator) px-0",
+        over && "bg-(--shell-hover)",
       )}
       onDragOver={(event) => {
         if (!isTabDrag(event)) return;
@@ -178,7 +202,7 @@ function Favorites({ snapshot, dragging }: { snapshot: BrowserSnapshot; dragging
       }}
     >
       {snapshot.favorites.length === 0 ? (
-        <p className="col-span-4 self-center text-center text-meta text-text-secondary-chrome">
+        <p className="col-span-full self-center text-center text-[12px] text-(--shell-label-secondary)">
           Drop a tab to add a favorite
         </p>
       ) : (
@@ -193,7 +217,8 @@ function Favorites({ snapshot, dragging }: { snapshot: BrowserSnapshot; dragging
                 event.preventDefault();
                 void getBridge()?.menu.showFavorite({ favoriteId: favorite.id });
               }}
-              className="morph-focusable flex h-11 items-center justify-center rounded-menu bg-canvas shadow-xs transition-colors duration-(--morph-duration-press) ease-standard hover:bg-selected"
+              data-active={sameSite(current, favorite.url) || undefined}
+              className="sb-favorite"
             >
               <Favicon src={favorite.favicon} size={20} />
             </button>
@@ -217,6 +242,7 @@ function TabList({
   const [pinZone, setPinZone] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
   const order = [...space.pinnedTabIds, ...space.tabIds];
+  useReorderMotion(listRef, order.join(","));
   const focusTarget = space.activeTabId ?? order[0] ?? null;
 
   const focusRow = (tabId: string | undefined) => {
@@ -314,13 +340,13 @@ function TabList({
       aria-orientation="vertical"
       aria-label={`Tabs in ${space.name}`}
       data-testid="tab-list"
-      className="min-h-0 flex-1 overflow-y-auto px-2 pb-1"
+      className="sb-tabs"
       onDragLeave={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDrop(null);
       }}
     >
       {space.pinnedTabIds.length > 0 ? (
-        <div className="flex flex-col gap-1" data-testid="pinned-tabs">
+        <div className="sb-group" data-testid="pinned-tabs">
           {space.pinnedTabIds.map(row)}
         </div>
       ) : dragging ? (
@@ -337,18 +363,14 @@ function TabList({
             const tabId = event.dataTransfer.getData(TAB_DRAG_TYPE);
             if (tabId) void runCommand({ type: "tab.set-pinned", tabId, pinned: true });
           }}
-          className={cn(
-            "flex h-9 items-center justify-center rounded-control border border-dashed border-border text-meta text-text-secondary-chrome",
-            pinZone && "bg-hover",
-          )}
+          className="sb-zone"
+          data-over={pinZone || undefined}
         >
           Drop here to pin
         </div>
       ) : null}
-      {space.pinnedTabIds.length > 0 || dragging ? (
-        <hr className="mx-2.5 my-2 h-px border-0 bg-border" />
-      ) : null}
-      <div className="flex flex-col gap-1" data-testid="ordinary-tabs">
+      {space.pinnedTabIds.length > 0 || dragging ? <hr className="sb-divider" /> : null}
+      <div className="sb-group" data-testid="ordinary-tabs">
         {space.tabIds.map(row)}
       </div>
     </div>
@@ -357,21 +379,24 @@ function TabList({
 
 function SpacesFooter({ snapshot }: { snapshot: BrowserSnapshot }) {
   const openOverlay = useShell((s) => s.openOverlay);
+  const chosen = useShell((s) => s.preferences?.appearance.spaces);
+  const scheme = useShell((s) => s.theme?.resolved ?? "light");
   const [over, setOver] = useState<string | null>(null);
   return (
-    <footer className="flex h-11 shrink-0 items-center gap-1 border-border border-t px-2">
-      <IconButton
-        icon={Settings}
-        label="Settings (⌘,)"
-        className="text-text-secondary-chrome"
+    <footer className="sb-foot">
+      <button
+        type="button"
+        aria-label="Settings (⌘,)"
+        title="Settings (⌘,)"
+        className="chrome-button"
         onClick={() => openOverlay({ kind: "settings", section: "general" })}
-      />
-      <nav
-        aria-label="Spaces"
-        className="flex min-w-0 flex-1 items-center justify-center gap-1 overflow-x-auto"
       >
+        <Icon icon={Settings} size={16} />
+      </button>
+      <nav aria-label="Spaces" className="sb-spaces">
         {snapshot.spaces.map((space) => {
           const active = space.id === snapshot.activeSpaceId;
+          const dot = spaceChrome(appearanceOf(snapshot, space.id, chosen), scheme).accent;
           return (
             <Tooltip key={space.id} content={space.name}>
               <button
@@ -397,27 +422,68 @@ function SpacesFooter({ snapshot }: { snapshot: BrowserSnapshot }) {
                   if (tabId)
                     void runCommand({ type: "tab.move-to-space", tabId, spaceId: space.id });
                 }}
-                className={cn(
-                  "morph-focusable flex size-7 shrink-0 items-center justify-center rounded-control text-meta-strong uppercase transition-colors duration-(--morph-duration-press) ease-standard",
-                  active
-                    ? "bg-accent text-accent-foreground"
-                    : "text-text-secondary-chrome hover:bg-hover hover:text-text-primary",
-                  over === space.id && "ring-2 ring-focus-ring",
-                )}
+                className="sb-space-button"
+                data-over={over === space.id || undefined}
+                style={{ ["--dot" as string]: dot }}
               >
-                {[...space.name][0] ?? "?"}
+                <span aria-hidden />
               </button>
             </Tooltip>
           );
         })}
       </nav>
-      <IconButton
-        icon={Plus}
-        label="New space"
+      <button
+        type="button"
+        aria-label="New space"
+        title="New space"
         data-testid="new-space-button"
-        className="text-text-secondary-chrome"
+        className="chrome-button"
         onClick={() => void runCommand({ type: "space.create" })}
-      />
+      >
+        <Icon icon={Plus} size={16} />
+      </button>
     </footer>
   );
+}
+
+function activeTabUrl(snapshot: BrowserSnapshot): string | null {
+  const space = snapshot.spaces.find((s) => s.id === snapshot.activeSpaceId);
+  return snapshot.tabs.find((t) => t.id === space?.activeTabId)?.url ?? null;
+}
+function sameSite(a: string | null, b: string) {
+  try {
+    return !!a && new URL(a).origin === new URL(b).origin;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Reorder feedback (P14E): rows that moved glide from their previous position. Pure presentation
+ * over main's authoritative order (FLIP with transforms only); skipped under reduced motion.
+ */
+function useReorderMotion(list: { current: HTMLElement | null }, key: string) {
+  const positions = useRef(new Map<string, number>());
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `key` (the tab order) is the trigger.
+  useLayoutEffect(() => {
+    const root = list.current;
+    if (!root) return;
+    const rows = Array.from(root.querySelectorAll<HTMLElement>("[data-tab-id]"));
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const next = new Map<string, number>();
+    for (const row of rows) {
+      const id = row.dataset.tabId ?? "";
+      const top = row.offsetTop;
+      next.set(id, top);
+      const before = positions.current.get(id);
+      if (reduce || before === undefined || before === top) continue;
+      row.style.transition = "none";
+      row.style.transform = `translateY(${before - top}px)`;
+      requestAnimationFrame(() => {
+        row.style.transition = "transform var(--morph-duration-tab-select) var(--morph-ease-out)";
+        row.style.transform = "";
+      });
+    }
+    positions.current = next;
+  }, [list, key]);
 }

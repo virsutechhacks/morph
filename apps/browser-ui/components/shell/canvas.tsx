@@ -62,7 +62,7 @@ export function Canvas({ tab }: { tab: TabSnapshot | null }) {
       ref={ref}
       aria-label="Website"
       data-testid="canvas"
-      className="relative mr-2 mb-2 min-h-0 min-w-0 flex-1 overflow-hidden rounded-canvas border border-border bg-canvas"
+      className="canvas-frame relative mr-(--morph-canvas-inset) mb-(--morph-canvas-inset) min-h-0 min-w-0 flex-1 overflow-hidden"
     >
       {tab?.viewMode !== "morph" && !workspace && (
         <CanvasContent tab={tab} covered={overlay !== null} backdrop={backdrop} />

@@ -1,5 +1,6 @@
 "use client";
 
+import type { ShellOverlay } from "@morph/contracts";
 import { applyResolvedTheme } from "@morph/design-system";
 import { useEffect } from "react";
 import { getBridge } from "./bridge";
@@ -81,6 +82,28 @@ export function useShellSync(): void {
           case "toggle-graph-inspector":
             s.toggleInspector();
             break;
+          case "toggle-morph": {
+            // Switching views never reloads the page; main validates the document identity.
+            const tab = activeTab(s.snapshot);
+            const mode = tab?.viewMode === "morph" ? "original" : "morph";
+            if (tab && (mode === "original" || tab.lifecycle === "ready"))
+              void bridge.generation.command({
+                type: "view",
+                mode,
+                tabId: tab.id,
+                pageInstanceId: tab.pageInstanceId,
+                navigationEpoch: tab.navigationEpoch,
+              });
+            break;
+          }
+          case "space-appearance":
+            if (s.snapshot)
+              s.openOverlay({ kind: "appearance", spaceId: s.snapshot.activeSpaceId });
+            break;
+          case "new-workspace":
+            s.closeOverlay();
+            useWorkspaces.getState().show({ kind: "compose" });
+            break;
         }
       }),
     ];
@@ -98,14 +121,19 @@ export function useShellSync(): void {
     let sequence = 0;
     let previous: { kind: string | null; workspace: boolean } = { kind: null, workspace: false };
     const sync = () => {
-      const kind = useShell.getState().overlay?.kind ?? null;
+      const overlay = useShell.getState().overlay?.kind ?? null;
+      // The appearance popover is a transient menu-class surface over the canvas.
+      const kind: ShellOverlay | null = overlay === "appearance" ? "menu" : overlay;
       const workspace = useWorkspaces.getState().view !== null;
       const before = previous;
       previous = { kind, workspace };
       const bridge = getBridge();
       if ((kind === before.kind && workspace === before.workspace) || !bridge) return;
       const run = ++sequence;
-      const overlays = [...(kind ? [kind] : []), ...(workspace ? (["workspace"] as const) : [])];
+      const overlays: ShellOverlay[] = [
+        ...(kind ? [kind] : []),
+        ...(workspace ? (["workspace"] as const) : []),
+      ];
       if (workspace) {
         void bridge.view.setOverlays(overlays);
       } else if (kind && !before.kind && !before.workspace) {

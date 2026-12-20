@@ -1,14 +1,16 @@
 "use client";
 
-import { SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH } from "@morph/contracts";
+import { SIDEBAR_DEFAULT_WIDTH, SIDEBAR_RESIZE_MAX, SIDEBAR_RESIZE_MIN } from "@morph/contracts";
 import { cn, Icon } from "@morph/design-system";
 import { X } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useChromeStyle } from "../../lib/appearance";
 import { activeTab, updatePreferences, useShell } from "../../lib/store";
 import { NARROW_WINDOW, useShellSync } from "../../lib/use-shell-sync";
 import { GraphInspector } from "../dev/graph-inspector";
 import { CommandPalette } from "../palette/command-palette";
 import { SettingsDialog } from "../settings/settings-dialog";
+import { AppearancePopover } from "./appearance-popover";
 import { Canvas } from "./canvas";
 import { Sidebar } from "./sidebar";
 import { Toolbar } from "./toolbar";
@@ -23,18 +25,22 @@ export function BrowserShell() {
   const inspector = useShell((s) => s.inspectorOpen && s.appInfo?.packaged === false);
   const narrow = useNarrowWindow();
   const [dragWidth, setDragWidth] = useState<number | null>(null);
+  const chrome = useChromeStyle(snapshot?.activeSpaceId);
 
   if (connected === false) return <Disconnected />;
   if (!snapshot || !preferences) return <div className="h-screen bg-window" />;
 
   const hidden = narrow ? !peek : preferences.sidebar.collapsed;
-  const width = dragWidth ?? preferences.sidebar.width;
+  // Stored widths outside the offered range (from earlier versions) display clamped.
+  const width = clampWidth(dragWidth ?? preferences.sidebar.width);
   const tab = activeTab(snapshot);
 
   return (
     <div
-      className="flex h-screen w-screen overflow-hidden bg-window text-text-primary"
+      className="shell flex h-screen w-screen overflow-hidden"
       data-sidebar={hidden ? "hidden" : "visible"}
+      data-gradient={chrome.gradient || undefined}
+      style={chrome.vars}
     >
       <div
         className={cn(
@@ -57,7 +63,7 @@ export function BrowserShell() {
           />
         ) : null}
       </div>
-      <div className={cn("flex min-w-0 flex-1 flex-col", hidden && "pl-2")}>
+      <div className={cn("flex min-w-0 flex-1 flex-col", hidden && "pl-(--morph-canvas-inset)")}>
         <Toolbar tab={tab} sidebarHidden={hidden} />
         <div className="flex min-h-0 flex-1">
           <Canvas tab={tab} />
@@ -66,6 +72,7 @@ export function BrowserShell() {
       </div>
       <CommandPalette />
       <SettingsDialog />
+      <AppearancePopover />
       <Message />
     </div>
   );
@@ -80,25 +87,24 @@ function ResizeHandle({
   onDrag: (width: number) => void;
   onCommit: (width: number) => void;
 }) {
-  const clamp = (value: number) =>
-    Math.round(Math.min(SIDEBAR_MAX_WIDTH, Math.max(SIDEBAR_MIN_WIDTH, value)));
+  const clamp = clampWidth;
   return (
     // biome-ignore lint/a11y/useSemanticElements: a focusable separator is the ARIA pattern for a resizer.
     <div
       role="separator"
       aria-orientation="vertical"
       aria-label="Resize sidebar"
-      aria-valuemin={SIDEBAR_MIN_WIDTH}
-      aria-valuemax={SIDEBAR_MAX_WIDTH}
+      aria-valuemin={SIDEBAR_RESIZE_MIN}
+      aria-valuemax={SIDEBAR_RESIZE_MAX}
       aria-valuenow={width}
       tabIndex={0}
       data-testid="sidebar-resizer"
-      className="morph-focusable absolute top-0 right-0 z-10 h-full w-1.5 cursor-col-resize hover:bg-border/60"
-      onDoubleClick={() => onCommit(248)}
+      className="sb-resizer"
+      onDoubleClick={() => onCommit(SIDEBAR_DEFAULT_WIDTH)}
       onKeyDown={(event) => {
         if (event.key === "Home" || event.key === "End") {
           event.preventDefault();
-          onCommit(event.key === "Home" ? SIDEBAR_MIN_WIDTH : SIDEBAR_MAX_WIDTH);
+          onCommit(event.key === "Home" ? SIDEBAR_RESIZE_MIN : SIDEBAR_RESIZE_MAX);
         }
         if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
           event.preventDefault();
@@ -129,6 +135,10 @@ function ResizeHandle({
   );
 }
 
+function clampWidth(value: number) {
+  return Math.round(Math.min(SIDEBAR_RESIZE_MAX, Math.max(SIDEBAR_RESIZE_MIN, value)));
+}
+
 function useNarrowWindow(): boolean {
   const [narrow, setNarrow] = useState(false);
   useEffect(() => {
@@ -154,14 +164,14 @@ function Message() {
     <div
       role="alert"
       data-testid="shell-message"
-      className="morph-popover fixed top-1.5 left-1/2 z-50 flex max-w-[min(520px,60vw)] -translate-x-1/2 items-center gap-2 rounded-control border border-border bg-elevated py-1 pr-1 pl-3 text-meta text-text-primary shadow-[0_4px_16px_rgb(0_0_0/0.12)]"
+      className="overlay-surface popover-in fixed top-1.5 left-1/2 z-50 flex max-w-[min(520px,60vw)] -translate-x-1/2 items-center gap-2 py-1 pr-1 pl-3 text-meta"
     >
       <span className="truncate">{message}</span>
       <button
         type="button"
         aria-label="Dismiss"
         onClick={() => clear(null)}
-        className="morph-focusable inline-flex size-6 items-center justify-center rounded-[5px] text-text-secondary-chrome hover:bg-hover"
+        className="chrome-button size-6 min-w-6 p-0"
       >
         <Icon icon={X} size={16} />
       </button>

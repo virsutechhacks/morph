@@ -1,17 +1,20 @@
 "use client";
 
 import type { TabSnapshot } from "@morph/contracts";
-import { cn, Icon, IconButton } from "@morph/design-system";
+import { cn, Icon } from "@morph/design-system";
 import {
   ArrowLeft,
   ArrowRight,
   Layers,
+  type LucideIcon,
   PanelLeftOpen,
   RotateCw,
   ShieldAlert,
+  Square,
   X,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { getBridge } from "../../lib/bridge";
 import { runCommand, useShell } from "../../lib/store";
 import { splitUrl } from "../../lib/url";
 import { toggleSidebar } from "../../lib/use-shell-sync";
@@ -28,94 +31,145 @@ export function Toolbar({
 }) {
   const live = tab !== null && tab.lifecycle !== "new";
   const loading = tab?.loading === true && tab.lifecycle === "loading";
+  const nav = (
+    icon: LucideIcon,
+    label: string,
+    testId: string,
+    disabled: boolean,
+    run: () => void,
+  ) => (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      data-testid={testId}
+      disabled={disabled}
+      className="chrome-button"
+      onClick={run}
+    >
+      <Icon icon={icon} size={18} />
+    </button>
+  );
   return (
     <header
       data-testid="toolbar"
-      className={cn(
-        "morph-drag relative flex h-11 shrink-0 items-center gap-1 pr-2",
-        sidebarHidden ? "pl-[78px]" : "pl-1",
-      )}
+      className={cn("tb morph-drag @container", sidebarHidden ? "pl-[78px]" : "pl-1")}
     >
       {sidebarHidden ? (
-        <IconButton
-          icon={PanelLeftOpen}
-          label="Show sidebar (⇧⌘L)"
-          className="morph-no-drag text-text-secondary-chrome"
+        <button
+          type="button"
+          aria-label="Show sidebar (⇧⌘L)"
+          title="Show sidebar (⇧⌘L)"
+          className="chrome-button morph-no-drag"
           onClick={toggleSidebar}
-        />
+        >
+          <Icon icon={PanelLeftOpen} size={18} />
+        </button>
       ) : null}
-      <div className="morph-no-drag flex items-center gap-0.5">
-        <IconButton
-          icon={ArrowLeft}
-          label="Back (⌘[)"
-          data-testid="back-button"
-          disabled={!tab?.canGoBack}
-          onClick={() => tab && void runCommand({ type: "tab.back", tabId: tab.id })}
-        />
-        <IconButton
-          icon={ArrowRight}
-          label="Forward (⌘])"
-          data-testid="forward-button"
-          disabled={!tab?.canGoForward}
-          onClick={() => tab && void runCommand({ type: "tab.forward", tabId: tab.id })}
-        />
-        {loading ? (
-          <IconButton
-            icon={X}
-            label="Stop loading (⌘.)"
-            data-testid="stop-button"
-            onClick={() => tab && void runCommand({ type: "tab.stop", tabId: tab.id })}
-          />
-        ) : (
-          <IconButton
-            icon={RotateCw}
-            label="Reload (⌘R)"
-            data-testid="reload-button"
-            disabled={!live}
-            onClick={() => tab && void runCommand({ type: "tab.reload", tabId: tab.id })}
-          />
-        )}
+      <div className="tb-nav morph-no-drag">
+        {nav(ArrowLeft, "Back (⌘[)", "back-button", !tab?.canGoBack, () => {
+          if (tab) void runCommand({ type: "tab.back", tabId: tab.id });
+        })}
+        {nav(ArrowRight, "Forward (⌘])", "forward-button", !tab?.canGoForward, () => {
+          if (tab) void runCommand({ type: "tab.forward", tabId: tab.id });
+        })}
+        {loading
+          ? nav(X, "Stop loading (⌘.)", "stop-button", false, () => {
+              if (tab) void runCommand({ type: "tab.stop", tabId: tab.id });
+            })
+          : nav(RotateCw, "Reload (⌘R)", "reload-button", !live, () => {
+              if (tab) void runCommand({ type: "tab.reload", tabId: tab.id });
+            })}
       </div>
       <AddressField tab={tab} />
-      {tab && (
-        <div className="morph-no-drag mv-switch">
-          {(["original", "morph"] as const).map((mode) => (
-            <button
-              key={mode}
-              title={
-                mode === "original"
-                  ? "Return to the live page"
-                  : "Explore captured content in Morph"
-              }
-              type="button"
-              disabled={mode === "morph" && tab.lifecycle !== "ready"}
-              aria-pressed={(tab.viewMode ?? "original") === mode}
-              onClick={() => void switchView(tab, mode)}
-            >
-              {mode === "morph" ? "Morph" : "Original"}
-            </button>
-          ))}
-        </div>
-      )}
-      <IconButton
-        icon={Layers}
-        label="New workspace from tabs"
+      {tab && <ModeSwitch tab={tab} />}
+      <button
+        type="button"
+        aria-label="New workspace from tabs"
+        title="New workspace from tabs"
         data-testid="workspace-button"
-        className="morph-no-drag text-text-secondary-chrome"
+        className="chrome-button morph-no-drag tb-wide"
         onClick={() => useWorkspaces.getState().show({ kind: "compose" })}
-      />
+      >
+        <Icon icon={Layers} size={18} />
+      </button>
       <Notice tab={tab} />
       {loading ? (
         <div
           role="progressbar"
           aria-label="Loading page"
           data-testid="loading-indicator"
-          className="pointer-events-none absolute right-2 bottom-0 left-1 h-0.5 overflow-hidden rounded-full"
+          className="tb-progress"
         >
-          <div className="morph-progress h-full w-2/5 rounded-full bg-text-secondary-chrome/60" />
+          <div className="morph-progress" />
         </div>
       ) : null}
     </header>
+  );
+}
+
+/**
+ * The signature Original / Morph control. Switching never reloads the page or starts a
+ * generation; while one runs for this document, a compact Stop sits beside the switch.
+ */
+function ModeSwitch({ tab }: { tab: TabSnapshot }) {
+  const mode = tab.viewMode ?? "original";
+  const activity = useShell((s) => s.morphActivity[tab.id]);
+  const busy =
+    !!activity &&
+    activity.pageInstanceId === tab.pageInstanceId &&
+    activity.navigationEpoch === tab.navigationEpoch;
+  const morphable = tab.lifecycle === "ready";
+  return (
+    <div className="morph-no-drag flex items-center">
+      {/* biome-ignore lint/a11y/useSemanticElements: a two-state view switch, each a pressed button. */}
+      <div className="mode" data-mode={mode} role="group" aria-label="View">
+        <span className="mode-thumb" aria-hidden />
+        <button
+          type="button"
+          title="Original: the live page, exactly as the site serves it"
+          aria-pressed={mode === "original"}
+          onClick={() => void switchView(tab, "original")}
+        >
+          Original
+        </button>
+        <button
+          type="button"
+          title={
+            morphable
+              ? "Morph: an interface built from this page for your objective"
+              : "Morph is available once the page has loaded"
+          }
+          aria-pressed={mode === "morph"}
+          disabled={!morphable}
+          onClick={() => void switchView(tab, "morph")}
+        >
+          <span className={cn("mode-mark", busy && "mode-busy")} aria-hidden />
+          Morph
+        </button>
+      </div>
+      {busy && activity ? (
+        <button
+          type="button"
+          className="chrome-button mode-stop"
+          aria-keyshortcuts="Escape"
+          title="Stop generating (Esc in Morph)"
+          data-testid="morph-stop"
+          onClick={() =>
+            void getBridge()?.generation.command({
+              type: "cancel",
+              tabId: tab.id,
+              pageInstanceId: tab.pageInstanceId,
+              navigationEpoch: tab.navigationEpoch,
+              generationId: activity.generationId,
+            })
+          }
+        >
+          <Icon icon={Square} size={16} className="scale-75 fill-current" />
+          Stop
+        </button>
+      ) : null}
+    </div>
   );
 }
 
@@ -140,7 +194,7 @@ function AddressField({ tab }: { tab: TabSnapshot | null }) {
   const parts = url ? splitUrl(url) : null;
   return (
     <form
-      className="morph-no-drag mx-1.5 flex h-8 min-w-0 flex-1 items-center gap-2 rounded-menu border border-transparent bg-elevated px-3 transition-colors duration-(--morph-duration-press) focus-within:border-focus-ring focus-within:bg-canvas hover:border-border"
+      className="tb-address morph-no-drag"
       onSubmit={(event) => {
         event.preventDefault();
         const input = draft.trim();
@@ -151,10 +205,7 @@ function AddressField({ tab }: { tab: TabSnapshot | null }) {
       }}
     >
       {parts?.insecure ? (
-        <span
-          className="flex shrink-0 items-center gap-1 text-meta-strong text-warning"
-          data-testid="insecure-indicator"
-        >
+        <span className="tb-insecure" data-testid="insecure-indicator">
           <Icon icon={ShieldAlert} size={16} />
           Not secure
         </span>
@@ -182,20 +233,13 @@ function AddressField({ tab }: { tab: TabSnapshot | null }) {
               event.currentTarget.blur();
             }
           }}
-          className={cn(
-            "h-full w-full min-w-0 bg-transparent font-mono text-ui text-text-primary outline-none placeholder:font-sans placeholder:text-text-secondary-chrome",
-            !editing && parts && "text-transparent",
-          )}
+          data-masked={(!editing && parts) || undefined}
         />
         {!editing && parts ? (
-          <span
-            aria-hidden
-            className="pointer-events-none absolute inset-0 flex min-w-0 items-center overflow-hidden font-mono text-ui"
-          >
-            <span className="max-w-full shrink-0 truncate font-medium text-text-primary">
-              {parts.host}
-            </span>
-            <span className="truncate text-text-secondary-chrome">{parts.rest}</span>
+          // The true origin, shown first and in full weight; only the path is de-emphasized.
+          <span aria-hidden className="tb-origin">
+            <b>{parts.host}</b>
+            <span>{parts.rest}</span>
           </span>
         ) : null}
       </div>
@@ -209,14 +253,14 @@ function Notice({ tab }: { tab: TabSnapshot | null }) {
     <div
       role="status"
       data-testid="tab-notice"
-      className="morph-no-drag morph-popover flex max-w-[40%] shrink items-center gap-1.5 rounded-control border border-border bg-elevated py-1 pr-1 pl-2.5 text-meta text-text-primary"
+      className="overlay-surface popover-in morph-no-drag flex max-w-[40%] shrink items-center gap-1.5 py-1 pr-1 pl-2.5 text-meta"
     >
       <span className="truncate">{tab.notice.message}</span>
       <button
         type="button"
         aria-label="Dismiss"
         onClick={() => void runCommand({ type: "tab.dismiss-notice", tabId: tab.id })}
-        className="morph-focusable inline-flex size-6 shrink-0 items-center justify-center rounded-[5px] text-text-secondary-chrome hover:bg-hover"
+        className="chrome-button size-6 min-w-6 p-0"
       >
         <Icon icon={X} size={16} />
       </button>

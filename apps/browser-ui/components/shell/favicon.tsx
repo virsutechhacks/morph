@@ -31,7 +31,7 @@ export function Favicon({
         width={size}
         height={size}
         draggable={false}
-        className={cn("shrink-0 rounded-[3px]", className)}
+        className={cn("favicon shrink-0 rounded-[3px]", className)}
       />
     );
   return (

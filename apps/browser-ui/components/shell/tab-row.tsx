@@ -1,8 +1,8 @@
 "use client";
 
 import type { TabSnapshot } from "@morph/contracts";
-import { cn, Icon } from "@morph/design-system";
-import { PanelsTopLeft, X } from "lucide-react";
+import { Icon } from "@morph/design-system";
+import { Pin, X } from "lucide-react";
 import type { DragEvent, KeyboardEvent } from "react";
 import { getBridge } from "../../lib/bridge";
 import { runCommand } from "../../lib/store";
@@ -22,7 +22,10 @@ export interface TabRowProps {
   onDropRow: (event: DragEvent<HTMLDivElement>) => void;
 }
 
-/** One sidebar tab (36 px). Selection, close and menus go to main as explicit commands. */
+/**
+ * One sidebar tab (34 px). Selection, close and menus go to main as explicit commands. The
+ * trailing area is always reserved, so the title never shifts when Close appears.
+ */
 export function TabRow({
   tab,
   active,
@@ -62,49 +65,43 @@ export function TabRow({
       }}
       onDragOver={onDragOverRow}
       onDrop={onDropRow}
-      className={cn(
-        "morph-focusable group relative flex h-9 cursor-default select-none items-center gap-2.5 rounded-menu pr-1 pl-2.5 text-ui outline-none transition-colors duration-(--morph-duration-tab-select) ease-standard",
-        active
-          ? "bg-canvas font-medium text-text-primary shadow-[0_1px_2px_rgb(0_0_0/0.06),0_0_0_1px_var(--morph-border)]"
-          : "text-text-primary hover:bg-hover",
-      )}
+      data-unloaded={tab.lifecycle === "unloaded" || undefined}
+      data-pinned={tab.pinned || undefined}
+      className="sb-row"
     >
       {dropIndicator ? (
         <span
           aria-hidden
-          className={cn(
-            "pointer-events-none absolute inset-x-1 h-0.5 rounded-full bg-focus-ring",
-            dropIndicator === "before" ? "-top-px" : "-bottom-px",
-          )}
+          className="sb-drop"
+          style={dropIndicator === "before" ? { top: -1 } : { bottom: -1 }}
         />
       ) : null}
       <Favicon src={tab.favicon} loading={loading} failed={failed} />
-      <span
-        className={cn(
-          "min-w-0 flex-1 truncate",
-          tab.lifecycle === "unloaded" && "text-text-secondary-chrome",
+      <span className="sb-title">{label}</span>
+      {tab.viewMode === "morph" && (
+        <span className="sb-morph-dot" title="Showing Morph">
+          <span className="sr-only">Showing Morph</span>
+        </span>
+      )}
+      <span className="sb-trail">
+        {tab.pinned && (
+          <span className="sb-mark" title="Pinned">
+            <Icon icon={Pin} size={16} label="Pinned" />
+          </span>
         )}
-      >
-        {label}
+        <button
+          type="button"
+          tabIndex={-1}
+          aria-label={`Close ${label}`}
+          onClick={(event) => {
+            event.stopPropagation();
+            void runCommand({ type: "tab.close", tabId: tab.id });
+          }}
+          className="sb-close"
+        >
+          <Icon icon={X} size={16} />
+        </button>
       </span>
-      {tab.viewMode === "morph" && <Icon icon={PanelsTopLeft} size={16} />}
-      <button
-        type="button"
-        tabIndex={-1}
-        aria-label={`Close ${label}`}
-        onClick={(event) => {
-          event.stopPropagation();
-          void runCommand({ type: "tab.close", tabId: tab.id });
-        }}
-        className={cn(
-          "inline-flex size-6 shrink-0 items-center justify-center rounded-[5px] text-text-secondary-chrome hover:bg-selected hover:text-text-primary",
-          active
-            ? "opacity-100"
-            : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100",
-        )}
-      >
-        <Icon icon={X} size={16} />
-      </button>
     </div>
   );
 }

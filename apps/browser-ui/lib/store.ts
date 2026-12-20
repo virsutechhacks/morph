@@ -10,6 +10,7 @@ import type {
   BrowserPreferences,
   BrowserPreferencesPatch,
   BrowserSnapshot,
+  SpaceAppearance,
   SpaceSnapshot,
   TabSnapshot,
   ThemePreference,
@@ -24,12 +25,21 @@ export type SettingsSection =
   | "appearance"
   | "search"
   | "sidebar"
+  | "morph"
   | "connection"
   | "privacy"
   | "shortcuts"
   | "about";
 export type Overlay =
-  { kind: "palette"; mode: PaletteMode } | { kind: "settings"; section: SettingsSection };
+  | { kind: "palette"; mode: PaletteMode }
+  | { kind: "settings"; section: SettingsSection }
+  | { kind: "appearance"; spaceId: string };
+/** A Morph generation in progress for a tab: the toolbar offers compact cancellation. */
+export interface MorphActivity {
+  generationId: string;
+  pageInstanceId: number;
+  navigationEpoch: number;
+}
 
 /**
  * Presentation store. Browser state is a read-only mirror of Electron main's snapshots
@@ -54,6 +64,12 @@ interface ShellState {
   message: string | null;
   /** Development builds only: the page graph inspector is docked beside the canvas. */
   inspectorOpen: boolean;
+  /** Unsaved appearance shown while the appearance popover is open (P14E). Memory only. */
+  appearancePreview: { spaceId: string; appearance: SpaceAppearance } | null;
+  /** Busy Morph generations by tab id, reported by each Morph view. */
+  morphActivity: Record<string, MorphActivity>;
+  /** Incremented to ask the active Morph view to open its refinement composer. */
+  refineNonce: number;
 
   receiveSnapshot(snapshot: BrowserSnapshot): void;
   setPreferences(preferences: BrowserPreferences): void;
@@ -68,6 +84,9 @@ interface ShellState {
   setSidebarPeek(peek: boolean): void;
   showMessage(message: string | null): void;
   toggleInspector(): void;
+  setAppearancePreview(preview: ShellState["appearancePreview"]): void;
+  setMorphActivity(tabId: string, activity: MorphActivity | null): void;
+  requestRefine(): void;
 }
 
 export const useShell = create<ShellState>()((set, get) => ({
@@ -85,6 +104,9 @@ export const useShell = create<ShellState>()((set, get) => ({
   sidebarPeek: false,
   message: null,
   inspectorOpen: false,
+  appearancePreview: null,
+  morphActivity: {},
+  refineNonce: 0,
 
   receiveSnapshot(snapshot) {
     const current = get().snapshot;
@@ -107,6 +129,16 @@ export const useShell = create<ShellState>()((set, get) => ({
   setRenamingSpace: (renamingSpaceId) => set({ renamingSpaceId }),
   setSidebarPeek: (sidebarPeek) => set({ sidebarPeek }),
   showMessage: (message) => set({ message }),
+  setAppearancePreview: (appearancePreview) => set({ appearancePreview }),
+  setMorphActivity(tabId, activity) {
+    const current = get().morphActivity;
+    if (!activity && !(tabId in current)) return;
+    const next = { ...current };
+    if (activity) next[tabId] = activity;
+    else delete next[tabId];
+    set({ morphActivity: next });
+  },
+  requestRefine: () => set((s) => ({ refineNonce: s.refineNonce + 1 })),
 }));
 
 /** Sends a command to main and reports a rejection to the user; main remains the authority. */
