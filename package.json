@@ -21,7 +21,7 @@
     "build:desktop": "pnpm --filter @morph/desktop run build",
     "build:packages": "pnpm --filter @morph/contracts run build && pnpm --filter @morph/browser-core run build && pnpm --filter @morph/design-system run build && pnpm --filter @morph/page-graph run build && pnpm --filter @morph/capture-engine run build && pnpm --filter @morph/persistence run build && pnpm --filter @morph/context-engine run build && pnpm --filter @morph/ai-orchestrator run build",
     "build:ui": "pnpm --filter @morph/browser-ui run build",
-    "dev": "pnpm run build:packages && pnpm run build:api && pnpm run --parallel \"/^dev:(ui|desktop)$/\"",
+    "dev": "pnpm run build:packages && pnpm run build:api && pnpm -w run --parallel \"/^dev:(ui|desktop)$/\"",
     "dev:desktop": "pnpm --filter @morph/desktop run dev",
     "dev:ui": "pnpm --filter @morph/browser-ui run dev",
     "format": "biome format --write .",
