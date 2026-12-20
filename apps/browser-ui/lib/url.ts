@@ -1,3 +1,4 @@
+import { automaticObjective as objectiveFor } from "@morph/contracts";
 /** Display helpers. They describe a URL; they never claim a site is trustworthy. */
 export function splitUrl(raw: string): { host: string; rest: string; insecure: boolean } {
   try {
@@ -24,16 +25,7 @@ export function isCertificateError(code: number): boolean {
   return code <= -200 && code >= -299;
 }
 
-/**
- * The objective Morph uses when it starts without asking (P14E): the page's own subject, from
- * its title (site suffixes removed) or host. Public page metadata only; editable through Refine.
- */
+/** The placeholder objective shown before capture; main refines it by page type (P14F). */
 export function automaticObjective(title: string | null | undefined, url: string | null): string {
-  const subject =
-    (title ?? "")
-      .split(/\s+[-–—|·:]\s+/)[0]
-      ?.replace(/\s+/g, " ")
-      .trim()
-      .slice(0, 120) || hostOf(url);
-  return `Understand ${subject || "this page"}: the main ideas, how it works, and why it matters.`;
+  return objectiveFor(title, url);
 }

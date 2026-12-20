@@ -103,6 +103,11 @@ export const morphCommandSchema = z.discriminatedUnion("type", [
     generationId,
     objective: contextRequestSchema.shape.objective,
     consent: z.literal(true),
+    /**
+     * P14F: the renderer started Morph without an objective of the person's own; main replaces the
+     * placeholder with one suited to the captured page's type (`automaticObjective`).
+     */
+    automatic: z.boolean().optional(),
   }),
   z.strictObject({ ...document, type: z.literal("cancel"), generationId }),
   z.strictObject({ ...action, type: z.literal("load") }),

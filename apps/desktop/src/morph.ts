@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { destination, resolveItem } from "@morph/action-engine";
 import { type CaptureService, urlEligibility } from "@morph/capture-engine";
 import {
+  automaticObjective,
   type ContextPack,
   type LocalCollection,
   libraryVersion,
@@ -217,7 +218,8 @@ class Job {
     this.abort.signal.throwIfAborted();
   }
   async run() {
-    const { tabId, pageInstanceId, objective, generationId } = this.request;
+    const { tabId, pageInstanceId, generationId } = this.request;
+    let objective = this.request.objective;
     const { api, capture, context } = this.ports;
     const timer = setTimeout(
       () => this.stop("failed", "Morph timed out. Try again from Original."),
@@ -247,6 +249,13 @@ class Job {
       this.abort.signal.throwIfAborted();
       if (!observing.active)
         return this.stop("failed", "Could not verify page changes. Try Original.");
+      // P14F: an automatic start asks for what suits the captured page's structure.
+      if (this.request.automatic)
+        objective = automaticObjective(
+          outcome.graph.source.title,
+          outcome.graph.source.url,
+          outcome.graph.pageType,
+        );
       const { pack } = await context.inspect({ sources: [key], objective });
       this.abort.signal.throwIfAborted();
       if (!pack.records.length)
@@ -254,13 +263,20 @@ class Job {
       this.pack = pack;
       // Auto Morph shows its progress only once the page proved eligible and relevant.
       if (this.automatic) this.ports.onEligible?.(this.request.tabId);
+      // P14F: registered source images start downloading now, while analysis and generation run,
+      // through the same bounded, policy-checked resolver the renderer later reads from.
+      for (const asset of mediaRegistry(pack.records).slice(0, 8))
+        void this.ports.media?.resolve(key.snapshotId, asset);
       const { summaries, local } = await gatherCollections(context, pack, this.abort.signal);
       this.collections = local;
-      for (const record of [...pack.records, ...local.flatMap((c) => c.records)]) {
-        this.abort.signal.throwIfAborted();
-        if (!(await context.resolves(record.reference)))
-          return this.stop("stale", "A source is no longer available.");
-      }
+      // Every record must still resolve; the checks are independent, so they run together.
+      const resolved = await Promise.all(
+        [...pack.records, ...local.flatMap((c) => c.records)].map((record) =>
+          context.resolves(record.reference),
+        ),
+      );
+      this.abort.signal.throwIfAborted();
+      if (resolved.includes(false)) return this.stop("stale", "A source is no longer available.");
       await this.verify();
       if (api.state.state !== "ready")
         return this.stop("failed", "The local API is unavailable. Browsing still works.");

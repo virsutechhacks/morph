@@ -317,6 +317,9 @@ test("source media resolves only registered assets of the live generation and do
   };
   gate.resolve();
   await vi.waitFor(() => expect(events.at(-1)?.state).toBe("completed"));
+  // P14F: registered images were already requested once while generation ran (prefetch).
+  const prefetched = media.resolve.mock.calls.length;
+  expect(prefetched).toBeGreaterThan(0);
   expect(await coordinator.media(request)).toMatchObject({ status: "ready", asset: "m1" });
   const snapshot = events.find((e) => e.pack)?.pack?.sources[0]?.key.snapshotId;
   expect(media.resolve).toHaveBeenCalledWith(
@@ -326,6 +329,7 @@ test("source media resolves only registered assets of the live generation and do
       media: expect.objectContaining({ src: "https://upload.example.org/figure-0.png" }),
     }),
   );
+  const served = media.resolve.mock.calls.length;
   // Unregistered ids, other generations, other tabs and other documents never resolve.
   expect(await coordinator.media({ ...request, asset: "m9" })).toMatchObject({
     status: "unavailable",
@@ -345,7 +349,9 @@ test("source media resolves only registered assets of the live generation and do
   expect(await coordinator.media(request)).toMatchObject({ reason: "stale" });
   context.valid.mockReturnValue(false);
   expect(await coordinator.media(request)).toMatchObject({ reason: "stale" });
-  expect(media.resolve).toHaveBeenCalledTimes(1);
+  // None of the refused requests reached the resolver.
+  expect(media.resolve).toHaveBeenCalledTimes(served);
+  expect(served).toBe(prefetched + 1);
   // Ending the job releases the snapshot's cached images.
   coordinator.prune();
   expect(media.forget).toHaveBeenCalledWith(snapshot);

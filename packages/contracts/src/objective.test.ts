@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { contentTerms, objectiveRequirements } from "./objective.js";
+import { automaticObjective, contentTerms, objectiveRequirements } from "./objective.js";
 
 test("decomposes an objective into its meaningful requirements", () => {
   expect(
@@ -33,4 +33,22 @@ test("single-part, common-word and oversized objectives", () => {
     "boxe",
     "box",
   ]);
+});
+
+test("the automatic objective suits the captured page's structure (P14F)", () => {
+  expect(
+    automaticObjective("Pluto - Wikipedia", "https://en.wikipedia.org/wiki/Pluto", "article"),
+  ).toBe("Understand Pluto: the main ideas, how it works, and why it matters.");
+  expect(automaticObjective("Hacker News", "https://news.ycombinator.com/", "listing")).toBe(
+    "Browse Hacker News: the notable items, their key details, and how they compare.",
+  );
+  expect(
+    automaticObjective("Array.prototype.map() - JavaScript | MDN", "https://x.org", "code"),
+  ).toContain("Learn Array.prototype.map(): what it does");
+  expect(automaticObjective("", "https://www.example.org/a", "data")).toContain(
+    "Explore example.org:",
+  );
+  expect(
+    objectiveRequirements(automaticObjective("Hacker News", null, "listing")).length,
+  ).toBeGreaterThan(1);
 });

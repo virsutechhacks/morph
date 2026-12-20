@@ -68,3 +68,35 @@ export function objectiveRequirements(objective: string): Requirement[] {
   }
   return out;
 }
+
+/**
+ * The objective Morph uses when it starts without asking (P14E, refined in P14F). It names the
+ * page's own subject (its title without site suffixes, else its host) and asks for what suits the
+ * page's structure, so a listing is browsed and documentation is learned rather than every page
+ * being "explained". Public page metadata only; people can change it through Refine.
+ */
+export function automaticObjective(
+  title: string | null | undefined,
+  url: string | null | undefined,
+  pageType?: "article" | "listing" | "data" | "code" | "mixed" | "empty",
+): string {
+  const host = (url ?? "").replace(/^https?:\/\/(?:www\.)?/i, "").split(/[/?#:]/)[0] ?? "";
+  const subject =
+    (title ?? "")
+      .split(/\s+[-–—|·:]\s+/)[0]
+      ?.replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 120) ||
+    host ||
+    "this page";
+  switch (pageType) {
+    case "listing":
+      return `Browse ${subject}: the notable items, their key details, and how they compare.`;
+    case "code":
+      return `Learn ${subject}: what it does, its syntax and parameters, and examples.`;
+    case "data":
+      return `Explore ${subject}: the key figures, what they show, and how they compare.`;
+    default:
+      return `Understand ${subject}: the main ideas, how it works, and why it matters.`;
+  }
+}

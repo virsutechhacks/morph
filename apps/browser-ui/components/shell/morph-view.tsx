@@ -337,7 +337,7 @@ function MorphView({ tab, visible }: { tab: TabSnapshot; visible: boolean }) {
    * Sends one request. Every caller is an explicit user action shown beside the disclosure, or
    * the automatic start after the user acknowledged it; acknowledging is remembered once.
    */
-  const start = (chosen = goal) => {
+  const start = (chosen = goal, auto = false) => {
     if (err || busy || !chosen) return;
     // This document has its request: the automatic start must never add a second one.
     requested.current = true;
@@ -345,13 +345,15 @@ function MorphView({ tab, visible }: { tab: TabSnapshot; visible: boolean }) {
     setInspect(null);
     setComposing(false);
     setChoosing(false);
-    setObjective(chosen);
+    if (!auto) setObjective(chosen);
     void command({
       ...identity(tab),
       generationId: crypto.randomUUID(),
       type: "start",
       objective: chosen,
       consent: true,
+      // Main replaces the placeholder with an objective suited to the captured page (P14F).
+      ...(auto ? { automatic: true } : {}),
     });
   };
   autoStart.current = () => {
@@ -359,9 +361,9 @@ function MorphView({ tab, visible }: { tab: TabSnapshot; visible: boolean }) {
       requested.current = false;
       return;
     }
-    start(automatic);
+    start(automatic, true);
   };
-  const retry = () => start();
+  const retry = () => (objective.trim() ? start(objective.trim()) : start(automatic, true));
   const terminal = stalled || (event && ["failed", "cancelled", "stale"].includes(event.state));
   let origin: string | null = null;
   try {
@@ -533,7 +535,7 @@ function MorphView({ tab, visible }: { tab: TabSnapshot; visible: boolean }) {
                 type="button"
                 className="mv-primary"
                 data-testid="morph-continue"
-                onClick={() => start(automatic)}
+                onClick={() => start(automatic, true)}
               >
                 Continue
               </button>
