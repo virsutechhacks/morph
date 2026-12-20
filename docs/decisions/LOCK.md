@@ -265,6 +265,13 @@ The owner accepts the Phase 14F engineering and authorizes one correction batch 
 - **Appearance.** Original websites stay unmodified. No dark-mode CSS is injected. Light originals are never presented as dark website captures. Further website appearance preferences are deferred until after the submission.
 - **Not authorized:** push, merge, amendment, history rewrite, remote changes, weakening of the TMDB sensitive-field refusal, or Phase 15.
 
+## AD-55 — Phase 14F correction rerun (owner authorization, 2026-12-20)
+
+Under AD-54, the nine correction claims were all spent: GitHub (3) completed, and Wikipedia Pluto (3) and Reddit (3) failed. The two failures came from a defect in the batch itself. The frame contract did not accept the new `sample-scope` and `negation` rejection labels, so a completed frame carrying a repaired attempt's diagnostics was refused in main. The defect is fixed and covered by tests. Hacker News received no claim.
+
+- **Budget.** Before the request, the ledger on disk held exactly 72 claims, with the AD-54 reserve (73) untouched. The owner authorizes a rerun ledger of 7 claims (`.p14fr-budget`, combined claims 73–79) under a combined ceiling of 80. The 80th attempt is the protected reserve. Rerun claims require every earlier ledger exactly as recorded, including correction claims 9 of 9. The same rules as AD-54 apply: every attempt counts; stop on authentication, billing, quota or promotional-eligibility refusal; no paid model, BYOK, fallback or implicit retry.
+- **Allocation.** Wikipedia Pluto, Hacker News and Reddit, two claims each, plus one repair.
+
 ## Change control
 
-A proposal requires an ID, problem/evidence, options, selected outcome, owner/orchestrator approval, impacted contracts and migration/test plan. Record the approved decision before implementing. Agents cannot approve their own proposal. Schedules do not amend this document. Implementation is authorized only by recorded decisions (currently AD-54 for the Phase 14F corrections). Phase 0 decision register: docs/decisions/OPEN_ITEMS.md. Candidate versions and the pending experiments: docs/decisions/COMPATIBILITY.md (candidates, not locked).
+A proposal requires an ID, problem/evidence, options, selected outcome, owner/orchestrator approval, impacted contracts and migration/test plan. Record the approved decision before implementing. Agents cannot approve their own proposal. Schedules do not amend this document. Implementation is authorized only by recorded decisions (currently AD-55 for the Phase 14F correction rerun). Phase 0 decision register: docs/decisions/OPEN_ITEMS.md. Candidate versions and the pending experiments: docs/decisions/COMPATIBILITY.md (candidates, not locked).
