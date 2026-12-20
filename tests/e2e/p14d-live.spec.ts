@@ -56,10 +56,10 @@ async function open(page: Page, url: string) {
 const theme = (page: Page, value: "light" | "dark") =>
   page.evaluate((v) => window.morph?.theme.set(v), value);
 const size = (app: ElectronApplication, w: number, h: number) =>
-  app.evaluate(
-    ({ BrowserWindow }, d) => BrowserWindow.getAllWindows()[0]?.setSize(d.w, d.h),
-    { w, h },
-  );
+  app.evaluate(({ BrowserWindow }, d) => BrowserWindow.getAllWindows()[0]?.setSize(d.w, d.h), {
+    w,
+    h,
+  });
 
 /** Screens of the generated surface from the top, for review of the whole composition. */
 async function screens(app: ElectronApplication, surface: Locator, name: string, count = 4) {
@@ -128,6 +128,23 @@ test("P14D live Morph acceptance", async () => {
         },
         { ref: { tabId: tab.id, pageInstanceId: tab.pageInstanceId }, objective: chosen.objective },
       );
+      // Optional local evidence dump for factual review (ignored directory, public page only).
+      if (process.env.MORPH_P14D_DUMP === "1" && pack)
+        writeFileSync(
+          resolve(records, `${target}-pack.json`),
+          JSON.stringify(
+            pack.records.map((r, i) => ({
+              alias: `e${i + 1}`,
+              kind: r.kind,
+              section: r.headings.at(-1),
+              text: r.text,
+              fields: r.fields.map((f) => f.text),
+              media: r.media && { src: r.media.src, w: r.media.naturalWidth || r.media.width },
+            })),
+            null,
+            2,
+          ),
+        );
       console.info(
         `P14D probe ${target}`,
         JSON.stringify({
