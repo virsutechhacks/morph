@@ -5,6 +5,7 @@ import type {
   ObservationState,
   PageGraph,
 } from "@morph/contracts";
+import { modelCost } from "@morph/contracts";
 import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
 import { inView, launch, snapshot, views } from "./helpers";
 
@@ -329,7 +330,9 @@ test("packs four explicitly captured public sources and measures main-thread res
     if (!result?.ok) throw new Error(result?.error.code ?? "Missing context result");
     const { pack, search, searchMs, assemblyMs } = result.value;
     expect(pack.records.length).toBeGreaterThan(0);
-    expect(pack.estimatedTokens).toBe(Buffer.byteLength(JSON.stringify(pack)));
+    // Pack v2 (P14D): the estimate counts model-visible bytes; the local pack is bounded apart.
+    expect(pack.estimatedTokens).toBe(modelCost(pack));
+    expect(pack.localBytes).toBe(Buffer.byteLength(JSON.stringify(pack)));
     expect(pack.estimatedTokens).toBeLessThanOrEqual(sources.length === 1 ? 12000 : 24000);
     expect(new Set(pack.records.map((r) => r.reference.snapshotId))).toEqual(
       new Set(sources.map((s) => s.snapshotId)),
