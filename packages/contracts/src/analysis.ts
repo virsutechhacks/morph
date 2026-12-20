@@ -88,7 +88,9 @@ export const intentDraftSchema = z.strictObject({
       z.strictObject({
         requirement: requirementId,
         status: z.enum(["supported", "partial", "unsupported"]),
-        evidence: z.array(alias).max(8),
+        // The same bound as group evidence: on record-dense pages a requirement is answered by
+        // many field aliases, and every cited id is still grounded (P14F).
+        evidence: z.array(alias).max(32),
       }),
     )
     .max(5)

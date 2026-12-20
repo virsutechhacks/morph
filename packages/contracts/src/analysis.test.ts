@@ -22,6 +22,19 @@ test("plans admit only constrained interpretation and reference syntax", () => {
     expect(intentDraftSchema.safeParse({ ...draft, ...patch }).success).toBe(false);
   }
 });
+test("coverage may cite as many field aliases as a group, and no more (P14F)", () => {
+  const fields = (n: number) =>
+    Array.from({ length: n }, (_, i) => `e${Math.floor(i / 8) + 1}.${i % 8}`);
+  const covered = (n: number) => ({
+    ...draft,
+    coverage: [{ requirement: "r1", status: "supported", evidence: fields(n) }],
+  });
+  // A listing answered by 22 record fields, as Hacker News and GitHub plans cite them.
+  expect(intentDraftSchema.safeParse(covered(22)).success).toBe(true);
+  expect(intentDraftSchema.safeParse(covered(32)).success).toBe(true);
+  expect(intentDraftSchema.safeParse(covered(33)).success).toBe(false);
+});
+
 test("only explicit consent and pinned retrieval requests cross IPC", () => {
   const request = {
     generationId: crypto.randomUUID(),
