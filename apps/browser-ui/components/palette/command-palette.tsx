@@ -19,6 +19,7 @@ import {
   type LucideIcon,
   Monitor,
   Moon,
+  Palette,
   PanelLeft,
   Pencil,
   Pin,
@@ -30,6 +31,7 @@ import {
   Sparkles,
   Star,
   Sun,
+  Undo2,
   X,
 } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
@@ -42,6 +44,7 @@ import {
 } from "../../lib/store";
 import { hostOf, tabLabel } from "../../lib/url";
 import { toggleSidebar } from "../../lib/use-shell-sync";
+import { useWorkspaces } from "../../lib/workspaces";
 import { Favicon } from "../shell/favicon";
 import { switchView } from "../shell/morph-view";
 
@@ -73,7 +76,7 @@ export function CommandPalette() {
       }}
       title={mode === "new-tab" ? "Open in a new tab" : "Command palette"}
       hideTitle
-      className="top-[14vh] w-[min(640px,calc(100vw-48px))] overflow-hidden"
+      className="overlay-surface top-[14vh] w-[min(640px,calc(100vw-48px))] overflow-hidden"
     >
       {open ? <PaletteBody mode={mode} onDone={close} /> : null}
     </Dialog>
@@ -109,7 +112,7 @@ function PaletteBody({ mode, onDone }: { mode: PaletteMode; onDone: () => void }
   let lastGroup = "";
   return (
     <div className="flex flex-col">
-      <label className="flex h-14 items-center gap-3 border-border border-b bg-canvas px-5">
+      <label className="flex h-14 items-center gap-3 border-border border-b px-5">
         <Icon icon={Search} size={18} className="shrink-0 text-text-secondary-chrome" />
         <input
           // biome-ignore lint/a11y/noAutofocus: a command palette exists to be typed into.
@@ -423,6 +426,14 @@ function buildItems(
       run: () => shell.openOverlay({ kind: "settings", section: "general" }),
     },
     {
+      id: "space-appearance",
+      group: "Commands",
+      label: "Customize Space Appearance…",
+      icon: Palette,
+      keywords: "theme colour color palette tint",
+      run: () => shell.openOverlay({ kind: "appearance", spaceId: snapshot.activeSpaceId }),
+    },
+    {
       id: "theme-light",
       group: "Commands",
       label: "Appearance: Light",
@@ -459,24 +470,44 @@ function buildItems(
     items.push(item);
   }
 
-  // 6. Manual Morph is available on loaded pages.
-  if (!query || matches(query, "morph", "workspace", "ai")) {
+  // 6. Morph: switching never reloads the page or starts a generation by itself.
+  if (!query || matches(query, "morph", "original", "refine", "workspace", "ai")) {
+    const morphing = current?.viewMode === "morph";
     items.push(
-      {
-        id: "morph",
-        group: "Commands",
-        label: "Morph This Page",
-        icon: Sparkles,
-        ...(current?.lifecycle === "ready"
-          ? { run: () => switchView(current, "morph") }
-          : { hint: "Open a page first" }),
-      },
+      morphing && current
+        ? {
+            id: "original",
+            group: "Morph",
+            label: "Show Original",
+            icon: Undo2,
+            run: () => switchView(current, "original"),
+          }
+        : {
+            id: "morph",
+            group: "Morph",
+            label: "Morph This Page",
+            icon: Sparkles,
+            ...(current?.lifecycle === "ready"
+              ? { run: () => current && switchView(current, "morph") }
+              : { hint: "Open a page first" }),
+          },
+      ...(morphing
+        ? [
+            {
+              id: "refine",
+              group: "Morph",
+              label: "Refine This Experience",
+              icon: Pencil,
+              run: () => shell.requestRefine(),
+            },
+          ]
+        : []),
       {
         id: "workspace",
-        group: "Not Available Yet",
+        group: "Morph",
         label: "Create Workspace from Tabs",
-        icon: Sparkles,
-        hint: "Future release",
+        icon: Layers,
+        run: () => useWorkspaces.getState().show({ kind: "compose" }),
       },
     );
   }

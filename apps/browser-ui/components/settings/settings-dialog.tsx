@@ -7,16 +7,16 @@ import {
   SIDEBAR_DEFAULT_WIDTH,
   type ThemePreference,
 } from "@morph/contracts";
-import { Button, cn, Dialog, Kbd, SegmentedControl, Switch } from "@morph/design-system";
+import { Button, Dialog, Kbd, SegmentedControl, Switch } from "@morph/design-system";
 import {
   Info,
   Keyboard,
   KeyRound,
   Monitor,
   PanelLeft,
-  Search,
   Settings2,
   ShieldCheck,
+  Sparkles,
 } from "lucide-react";
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { getBridge } from "../../lib/bridge";
@@ -32,21 +32,23 @@ import {
 const sectionIcons = {
   general: Settings2,
   appearance: Monitor,
-  search: Search,
+  search: Settings2,
   sidebar: PanelLeft,
+  morph: Sparkles,
   connection: KeyRound,
   privacy: ShieldCheck,
   shortcuts: Keyboard,
   about: Info,
-};
+} satisfies Record<SettingsSection, unknown>;
+/** Search settings live under General; the "search" id still opens there. */
 const SECTIONS: { id: SettingsSection; label: string }[] = [
   { id: "general", label: "General" },
   { id: "appearance", label: "Appearance" },
-  { id: "search", label: "Search" },
-  { id: "sidebar", label: "Sidebar" },
+  { id: "sidebar", label: "Tabs and Spaces" },
+  { id: "morph", label: "Morph" },
+  { id: "privacy", label: "Privacy and Security" },
   { id: "connection", label: "API connection" },
-  { id: "privacy", label: "Privacy" },
-  { id: "shortcuts", label: "Shortcuts" },
+  { id: "shortcuts", label: "Keyboard Shortcuts" },
   { id: "about", label: "About" },
 ];
 
@@ -54,7 +56,8 @@ const SECTIONS: { id: SettingsSection; label: string }[] = [
 export function SettingsDialog() {
   const overlay = useShell((s) => s.overlay);
   const open = overlay?.kind === "settings";
-  const section = overlay?.kind === "settings" ? overlay.section : "general";
+  const requested = overlay?.kind === "settings" ? overlay.section : "general";
+  const section = requested === "search" ? "general" : requested;
   const openOverlay = useShell((s) => s.openOverlay);
   const close = useShell((s) => s.closeOverlay);
   return (
@@ -65,13 +68,17 @@ export function SettingsDialog() {
       }}
       title="Settings"
       hideTitle
-      className="top-1/2 flex h-[min(520px,calc(100vh-48px))] w-[min(760px,calc(100vw-48px))] -translate-y-1/2 overflow-hidden"
+      onOpenAutoFocus={(event) => {
+        // Open on the current section without a focus ring flashing on it; Tab still starts there.
+        event.preventDefault();
+        (event.currentTarget as HTMLElement | null)
+          ?.querySelector<HTMLElement>("[aria-current='page']")
+          ?.focus({ focusVisible: false } as FocusOptions);
+      }}
+      className="settings top-1/2 flex h-[min(540px,calc(100vh-48px))] w-[min(780px,calc(100vw-48px))] -translate-y-1/2 overflow-hidden"
     >
-      <nav
-        aria-label="Settings sections"
-        className="flex w-48 shrink-0 flex-col gap-1 border-border border-r bg-window p-3"
-      >
-        <p className="px-2.5 pt-1 pb-2 text-ui-strong text-text-primary">Settings</p>
+      <nav aria-label="Settings sections" className="settings-nav">
+        <p className="settings-nav-title">Settings</p>
         {SECTIONS.map((s) => {
           const Glyph = sectionIcons[s.id];
           return (
@@ -80,12 +87,7 @@ export function SettingsDialog() {
               type="button"
               aria-current={s.id === section ? "page" : undefined}
               onClick={() => openOverlay({ kind: "settings", section: s.id })}
-              className={cn(
-                "morph-focusable flex h-9 items-center gap-2.5 rounded-control px-2.5 text-left text-ui transition-colors duration-(--morph-duration-press) ease-standard",
-                s.id === section
-                  ? "bg-canvas font-medium text-text-primary shadow-xs"
-                  : "text-text-secondary-chrome hover:bg-hover hover:text-text-primary",
-              )}
+              className="settings-nav-item"
             >
               <Glyph size={16} strokeWidth={1.5} aria-hidden />
               {s.label}
@@ -93,13 +95,8 @@ export function SettingsDialog() {
           );
         })}
       </nav>
-      <div
-        className="min-w-0 flex-1 overflow-y-auto bg-canvas px-8 py-7"
-        data-testid="settings-content"
-      >
-        <h2 className="mb-6 text-heading-md text-text-primary">
-          {SECTIONS.find((s) => s.id === section)?.label}
-        </h2>
+      <div className="settings-content" data-testid="settings-content">
+        <h2 className="settings-heading">{SECTIONS.find((s) => s.id === section)?.label}</h2>
         <Section section={section} />
       </div>
     </Dialog>
@@ -135,34 +132,9 @@ function Section({ section }: { section: SettingsSection }) {
               onChange={(restore) => void updatePreferences({ startup: { restore } })}
             />
           </Row>
-          <AutoMorphSettings />
-        </Rows>
-      );
-    case "connection":
-      return <ApiConnection />;
-    case "appearance":
-      return (
-        <Rows>
-          <Row title="Theme" description="System follows the macOS appearance setting.">
-            <SegmentedControl<ThemePreference>
-              label="Theme"
-              value={theme?.preference ?? "system"}
-              options={[
-                { value: "system", label: "System" },
-                { value: "light", label: "Light" },
-                { value: "dark", label: "Dark" },
-              ]}
-              onChange={(value) => void setThemePreference(value)}
-            />
-          </Row>
-        </Rows>
-      );
-    case "search":
-      return (
-        <Rows>
           <Row
             title="Search engine"
-            description="Used for searches from the address field, new tab page and command palette."
+            description="Used by the address field, the new tab page and the command palette."
           >
             <SegmentedControl<SearchEngine>
               label="Search engine"
@@ -176,11 +148,73 @@ function Section({ section }: { section: SettingsSection }) {
           </Row>
         </Rows>
       );
+    case "morph":
+      return (
+        <Rows>
+          <Row
+            title="Show the Gateway notice again"
+            description={
+              preferences.morph.disclosureAcknowledged
+                ? "Morph starts as soon as you open it, using the page’s own subject. Turn this on to see the notice before the next request."
+                : "Morph shows its Gateway notice before sending a page, then starts without asking."
+            }
+          >
+            <Switch
+              checked={!preferences.morph.disclosureAcknowledged}
+              onCheckedChange={(ask) =>
+                void updatePreferences({ morph: { disclosureAcknowledged: !ask } })
+              }
+            />
+          </Row>
+          <AutoMorphSettings />
+          <Note>
+            Morph sends a page only when you open Morph on it. It uses eligible public content and
+            your objective; free models may use requests for training. Original is always one click
+            away, and switching never reloads the page.
+          </Note>
+        </Rows>
+      );
+    case "connection":
+      return <ApiConnection />;
+    case "appearance":
+      return (
+        <Rows>
+          <Row title="Mode" description="System follows the macOS appearance setting.">
+            <SegmentedControl<ThemePreference>
+              label="Theme"
+              value={theme?.preference ?? "system"}
+              options={[
+                { value: "system", label: "System" },
+                { value: "light", label: "Light" },
+                { value: "dark", label: "Dark" },
+              ]}
+              onChange={(value) => void setThemePreference(value)}
+            />
+          </Row>
+          <Row
+            title="Space colours"
+            description="Each space can tint the browser frame with its own palette. Websites and Morph results keep their own appearance."
+          >
+            <Button
+              size="sm"
+              disabled={!snapshot}
+              onClick={() =>
+                snapshot &&
+                useShell
+                  .getState()
+                  .openOverlay({ kind: "appearance", spaceId: snapshot.activeSpaceId })
+              }
+            >
+              Customize Space…
+            </Button>
+          </Row>
+        </Rows>
+      );
     case "sidebar":
       return (
         <Rows>
           <Row
-            title="Hide sidebar"
+            title="Hide Sidebar"
             description="Also toggled with ⇧⌘L. The sidebar hides automatically in narrow windows."
           >
             <Switch
@@ -188,7 +222,10 @@ function Section({ section }: { section: SettingsSection }) {
               onCheckedChange={(collapsed) => void updatePreferences({ sidebar: { collapsed } })}
             />
           </Row>
-          <Row title="Width" description="Drag the sidebar edge to resize between 200 and 340 px.">
+          <Row
+            title="Sidebar width"
+            description="Drag the sidebar edge, or use the arrow keys on it, to resize between 210 and 320 px."
+          >
             <div className="flex items-center gap-3">
               <span className="font-mono text-meta text-text-secondary-chrome">
                 {preferences.sidebar.width} px
@@ -204,6 +241,11 @@ function Section({ section }: { section: SettingsSection }) {
               </Button>
             </div>
           </Row>
+          <Note>
+            Spaces organize tabs, favorites and pinned tabs. They share cookies and sign-ins: a
+            space is not a separate browser profile. Right-click a tab to pin, duplicate or move it
+            to another space; drag tabs to reorder them.
+          </Note>
         </Rows>
       );
     case "privacy":
@@ -238,7 +280,7 @@ function Section({ section }: { section: SettingsSection }) {
       );
     case "shortcuts":
       return (
-        <dl className="grid grid-cols-[1fr_auto] gap-x-6 gap-y-2.5 text-ui">
+        <dl className="settings-shortcuts">
           {SHORTCUTS.map(([label, keys]) => (
             <div key={label} className="contents">
               <dt className="text-text-primary">{label}</dt>
@@ -294,7 +336,7 @@ const SHORTCUTS: [string, string][] = [
 ];
 
 function Rows({ children }: { children: ReactNode }) {
-  return <div className="flex flex-col divide-y divide-border">{children}</div>;
+  return <div className="settings-rows">{children}</div>;
 }
 
 function Row({
@@ -307,10 +349,10 @@ function Row({
   children: ReactNode;
 }) {
   return (
-    <div className="flex items-start justify-between gap-6 py-4 first:pt-0">
+    <div className="settings-row">
       <div className="min-w-0">
-        <h3 className="text-ui-strong text-text-primary">{title}</h3>
-        <p className="mt-1 text-ui text-text-secondary-chrome">{description}</p>
+        <h3>{title}</h3>
+        <p>{description}</p>
       </div>
       <div className="shrink-0">{children}</div>
     </div>
@@ -318,7 +360,7 @@ function Row({
 }
 
 function Note({ children }: { children: ReactNode }) {
-  return <p className="py-4 text-ui text-text-secondary-chrome">{children}</p>;
+  return <p className="settings-note">{children}</p>;
 }
 
 /**
