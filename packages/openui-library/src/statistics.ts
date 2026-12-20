@@ -28,21 +28,21 @@ export interface ScopeInput {
 export function collectionScope(input: ScopeInput): { kind: ScopeKind; text: string } {
   const { shown, held, limited, partialPage, filtered = false, noun = "records" } = input;
   const more = limited || partialPage;
-  const tail = more ? " The page has more than were captured." : "";
+  const tail = more ? " The page has more than Morph read." : "";
   if (filtered)
     return {
       kind: "filtered",
-      text: `${shown} of ${held} captured ${noun} match the current search or filter.${tail}`,
+      text: `${shown} of the ${held} ${noun} Morph read match your search or filter.${tail}`,
     };
   if (shown < held)
     return {
       kind: "sample",
-      text: `A sample of ${shown} of ${held} captured ${noun}.${tail}`,
+      text: `A sample of ${shown} of the ${held} ${noun} Morph read.${tail}`,
     };
   return more
     ? {
         kind: "partial",
-        text: `All ${held} captured ${noun}. The page has more than were captured.`,
+        text: `All ${held} ${noun} Morph read. The page has more than Morph read.`,
       }
     : { kind: "complete", text: `All ${held} ${noun} on the page.` };
 }

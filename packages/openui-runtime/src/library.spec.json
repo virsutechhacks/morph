@@ -75,7 +75,7 @@
     },
     "Stat": {
       "signature": "Stat(label: string, collection: string, measure: \"count\" | \"min\" | \"max\" | \"total\" | \"average\", field?: string)",
-      "description": "A collection-wide statistic computed locally: a label without numbers, a collection id, a measure and (except count) a numeric field alias of a sampled member, e.g. e1.6."
+      "description": "A collection-wide figure the user needs (e.g. lowest price), computed locally; not a bare item count. A label without numbers, a collection id, a measure and (except count) a numeric field alias of a sampled member, e.g. e1.6."
     },
     "Ranking": {
       "signature": "Ranking(title: string, collection: string, field: string, order: \"highest\" | \"lowest\", limit: number)",
@@ -964,7 +964,7 @@
           "measure"
         ],
         "additionalProperties": false,
-        "description": "A collection-wide statistic computed locally: a label without numbers, a collection id, a measure and (except count) a numeric field alias of a sampled member, e.g. e1.6."
+        "description": "A collection-wide figure the user needs (e.g. lowest price), computed locally; not a bare item count. A label without numbers, a collection id, a measure and (except count) a numeric field alias of a sampled member, e.g. e1.6."
       },
       "Ranking": {
         "type": "object",

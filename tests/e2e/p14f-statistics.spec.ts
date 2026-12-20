@@ -89,12 +89,12 @@ test("statistics and rankings are computed locally over the whole captured colle
     await expect(stats).toHaveCount(2);
     await expect(stats.first().locator(".mu-stat-value")).toHaveText(new RegExp(`^${max}\\b`));
     await expect(stats.nth(1).locator(".mu-stat-value")).toHaveText(String(members.length));
-    await expect(stats.first()).toContainText(`over ${valid.length} captured records`);
+    await expect(stats.first()).toContainText(`of the ${valid.length} items Morph read`);
     const ranked = surface.locator(".mu-ranking li .mu-ranking-value");
     await expect(ranked).toHaveText(top.map((n) => new RegExp(`^${n}\\b`)));
     // The featured cards say they are a sample of the collection.
     await expect(surface.locator(".mu-cards .mu-scope")).toHaveText(
-      `A sample of 2 of ${members.length} captured records.`,
+      `A sample of 2 of the ${members.length} records Morph read.`,
     );
   } finally {
     await app.close();

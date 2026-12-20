@@ -140,7 +140,7 @@ test("experience components: hero, process, navigator, cards, facts, relations, 
     await expect(view.locator(".mu-explorer-panel h4")).toContainText("Third record");
     await expect(view.locator(".mu-coverage li")).toHaveCount(pack.requirements?.length ?? 0);
     await expect(view.locator(".mu-coverage [data-status='unsupported']").first()).toContainText(
-      "Not in the captured page",
+      "Not in what Morph read",
     );
     const shoot = async (name: string, width = 1440) => {
       await app.evaluate(

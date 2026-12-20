@@ -174,7 +174,7 @@ const Coverage = defineComponent({
 const Stat = defineComponent({
   name: "Stat",
   description:
-    "A collection-wide statistic computed locally: a label without numbers, a collection id, a measure and (except count) a numeric field alias of a sampled member, e.g. e1.6.",
+    "A collection-wide figure the user needs (e.g. lowest price), computed locally; not a bare item count. A label without numbers, a collection id, a measure and (except count) a numeric field alias of a sampled member, e.g. e1.6.",
   props: z.object({
     label: text(2, 40),
     collection: collectionAlias,

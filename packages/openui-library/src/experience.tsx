@@ -722,11 +722,11 @@ function useColumn(collection: string, field: string | undefined) {
   }, [collection, field, records, collections]);
 }
 const measureLabel: Record<Measure, string> = {
-  count: "Count",
-  min: "Lowest",
-  max: "Highest",
-  total: "Total",
-  average: "Average",
+  count: "Counted across",
+  min: "Lowest of",
+  max: "Highest of",
+  total: "Total of",
+  average: "Average of",
 };
 /** A statistic computed locally over the whole captured collection. The model names it only. */
 export function StatView({
@@ -747,7 +747,7 @@ export function StatView({
     return (
       <div className="mu-stat">
         <span className="mu-stat-label">{label}</span>
-        <small>Not computable from the captured values.</small>
+        <small>Can't be computed from the values on this page.</small>
       </div>
     );
   const holder = stat.holder;
@@ -760,10 +760,9 @@ export function StatView({
       <span className="mu-stat-value">{formatValue(stat.value, stat)}</span>
       <span className="mu-stat-label">{label}</span>
       <small>
-        {measureLabel[measure]} over {stat.counted} captured{" "}
-        {stat.counted === 1 ? "record" : "records"}
-        {stat.skipped ? ` (${stat.skipped} without a comparable value)` : ""}
-        {scope && scope.kind !== "complete" ? ". The page has more than were captured." : "."}
+        {measureLabel[measure]} the {stat.counted} {stat.counted === 1 ? "item" : "items"} Morph
+        read{stat.skipped ? ` (${stat.skipped} without a comparable value)` : ""}
+        {scope && scope.kind !== "complete" ? ". The page has more than Morph read." : "."}
         {holder && name ? (
           <>
             {" "}
@@ -814,12 +813,12 @@ export function RankingView({
           ))}
         </ol>
       ) : (
-        <p role="status">Not computable from the captured values.</p>
+        <p role="status">Can't be computed from the values on this page.</p>
       )}
       <p className="mu-scope" role="note">
         {order === "highest" ? "Highest" : "Lowest"} {ranked.length} of {data?.items.length ?? 0}{" "}
         items Morph read, computed on this device.
-        {scope && scope.kind !== "complete" ? " The page has more than were captured." : ""}
+        {scope && scope.kind !== "complete" ? " The page has more than Morph read." : ""}
       </p>
     </section>
   );
@@ -855,7 +854,7 @@ export function RelationsView({ title, relations }: { title: string; relations: 
 const statusLabel = {
   supported: "Covered",
   partial: "Partly covered",
-  unsupported: "Not in the captured page",
+  unsupported: "Not in what Morph read",
 } as const;
 /** The user's own requirements with the plan's validated coverage. No model text. */
 export function CoverageView() {

@@ -83,13 +83,13 @@ describe("collection scope", () => {
     });
     expect(collectionScope({ shown: 4, held: 30, limited: false, partialPage: false })).toEqual({
       kind: "sample",
-      text: "A sample of 4 of 30 captured records.",
+      text: "A sample of 4 of the 30 records Morph read.",
     });
     expect(collectionScope({ shown: 100, held: 100, limited: true, partialPage: false }).kind).toBe(
       "partial",
     );
     expect(collectionScope({ shown: 4, held: 30, limited: false, partialPage: true }).text).toBe(
-      "A sample of 4 of 30 captured records. The page has more than were captured.",
+      "A sample of 4 of the 30 records Morph read. The page has more than Morph read.",
     );
     expect(
       collectionScope({ shown: 7, held: 30, limited: false, partialPage: false, filtered: true })
