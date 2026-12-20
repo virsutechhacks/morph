@@ -366,6 +366,39 @@ test("source-language text is legitimate: Scots and accented prose validate like
     ),
   ).toContain("Photosynthèse");
 });
+test("a record's own image may only illustrate a component that cites that record (P14F)", async () => {
+  const { pack } = await fixture("Sofa", 1, "sofas", 1, 3);
+  // Turn the last two captured records into collection records with their own product photos.
+  const a = pack.records.length - 2;
+  const b = pack.records.length - 1;
+  if (a < 1) throw new Error("fixture records");
+  for (const [n, i] of [a, b].entries()) {
+    const record = pack.records[i];
+    if (!record) continue;
+    record.kind = "dataset";
+    record.reference = { ...record.reference, unit: "record" };
+    record.media = {
+      src: `https://images.example.org/product-${n}.jpg`,
+      width: 0,
+      height: 0,
+      naturalWidth: 0,
+      naturalHeight: 0,
+      alt: `Product ${n}`,
+      caption: `Product ${n}`,
+      href: null,
+      credit: null,
+    };
+  }
+  const ok = (program: string) => validateProgram(program, pack.records);
+  const own = `e${a + 1}`;
+  const other = `e${b + 1}`;
+  const cards = (ids: string, media: string) =>
+    `root = Stack([Cards("Sofas to compare", [Topic("First sofa", "A sofa from the captured collection.", ["${ids}"], "${media}"), Topic("Second sofa", "Another sofa from the collection.", ["${other}"], "m2")])])`;
+  expect(ok(cards(own, "m1"))).toContain('"m1"');
+  expect(() => ok(cards(other, "m1"))).toThrow(expect.objectContaining({ issue: "media" }));
+  // A captioned figure names its own record, so it may show the image on its own.
+  expect(ok('root = Stack([Figure("m1"), Paragraph("e1")])')).toContain("Figure");
+});
 test("an image whose caption reads as instructions never enters the media registry", async () => {
   const { pack } = await fixture("Orchids grow 30 cm tall", 1, "flowers", 3, 0, 2);
   const first = pack.records.findIndex((r) => r.kind === "image");

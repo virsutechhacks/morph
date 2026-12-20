@@ -339,6 +339,8 @@ export function validateProgram(
     const args: string[] = [];
     const texts: [string, Schema][] = [];
     let collectionCall = false;
+    const explicit: string[] = [];
+    const recordImages: string[] = [];
     const order = Object.keys(properties);
     const last = order.reduce((n, key, i) => (props[key] !== undefined ? i : n), -1);
     for (const [i, key] of order.entries()) {
@@ -400,6 +402,7 @@ export function validateProgram(
           }
           if (name !== "OpenSource" && name !== "Citation") facts += items.length;
           cited.push(...items);
+          explicit.push(...(list as string[]));
         }
         args.push(JSON.stringify(key === "ids" ? list : list[0]));
       } else if (key === "media") {
@@ -410,6 +413,7 @@ export function validateProgram(
           const found = asset(id, source);
           const record = records[found.index];
           if (record) cited.push(resolve(found.alias));
+          if (found.ofRecord) recordImages.push(found.alias);
         }
         facts += list.length;
         args.push(JSON.stringify(v));
@@ -429,6 +433,15 @@ export function validateProgram(
       args[index] = JSON.stringify(checkText(props[key], schema, cited));
     }
     if (collectionCall && args.length !== 1) reject("evidence");
+    // A record's own image (a product photo, a poster) may only illustrate that record: a
+    // component that cites evidence must cite the record its image belongs to (P14F).
+    if (
+      "ids" in properties &&
+      recordImages.some(
+        (alias) => !explicit.some((id) => id === alias || id.startsWith(`${alias}.`)),
+      )
+    )
+      reject("media");
     return { program: `${name}(${args.join(",")})`, cited };
   }
   const out = emit(root, "", 0);

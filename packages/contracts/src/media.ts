@@ -15,8 +15,13 @@ export const maxMediaAssets = 12;
 export interface MediaAsset {
   /** Registry id, m1..m12. */
   id: string;
-  /** The image's evidence alias in the same pack (e1..e99), used for citation and inspection. */
+  /**
+   * The image's evidence alias in the same pack (e1..e99), used for citation and inspection. For a
+   * record's own image (a product photo, a poster) it is that record: the image belongs to it.
+   */
   alias: string;
+  /** True when the image is a record's own image rather than a standalone figure. */
+  ofRecord: boolean;
   /** Zero-based pack record index. */
   index: number;
   media: EvidenceMedia;
@@ -25,6 +30,21 @@ export interface MediaAsset {
 
 // An https address with a host and no user information. Main applies the full network policy.
 const plausible = (src: string) => /^https:\/\/[^/?#@\s]+(?:[/?#][^\s]*)?$/i.test(src);
+
+/**
+ * Whether an image can actually be shown (P14F). Main re-encodes PNG and JPEG only: animated GIF
+ * and SVG originals can never display, and icon-sized images carry no content. Excluding them
+ * keeps registry slots for images that render. Sizes of 0 mean unknown and are not held against
+ * an image.
+ */
+export function displayableMedia(media: EvidenceMedia): boolean {
+  if (!plausible(media.src)) return false;
+  const path = (media.src.replace(/^https:\/\/[^/?#]+/i, "").split(/[?#]/)[0] ?? "").toLowerCase();
+  if (/\.(?:gif|svg|svgz|ico)$/.test(path)) return false;
+  const width = media.naturalWidth || media.width;
+  const height = media.naturalHeight || media.height;
+  return !(width && height && (width < 96 || height < 64));
+}
 
 /**
  * Main-region, currently present image evidence with an https source and text that does not read
@@ -37,8 +57,9 @@ export function mediaRegistry(records: readonly Evidence[]): MediaAsset[] {
     if (
       assets.length >= maxMediaAssets ||
       index >= 99 ||
-      record.kind !== "image" ||
+      (record.kind !== "image" && record.reference.unit !== "record") ||
       !media ||
+      !displayableMedia(media) ||
       record.region !== "main" ||
       record.instructionLike ||
       record.reference.presence !== "present" ||
@@ -49,6 +70,7 @@ export function mediaRegistry(records: readonly Evidence[]): MediaAsset[] {
       id: `m${assets.length + 1}`,
       alias: `e${index + 1}`,
       index,
+      ofRecord: record.reference.unit === "record",
       media,
       headings: record.headings,
     });
@@ -58,7 +80,12 @@ export function mediaRegistry(records: readonly Evidence[]): MediaAsset[] {
 
 /** The descriptive metadata a model may receive for one asset. Never the address. */
 export function mediaDescription(asset: MediaAsset) {
-  return { id: asset.id, evidence: asset.alias, ...mediaView(asset.media, asset.headings) };
+  return {
+    id: asset.id,
+    evidence: asset.alias,
+    ...(asset.ofRecord ? { of: "record" as const } : {}),
+    ...mediaView(asset.media, asset.headings),
+  };
 }
 
 const count = z.int().nonnegative();

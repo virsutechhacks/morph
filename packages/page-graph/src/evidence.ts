@@ -118,12 +118,30 @@ export function* projectEvidence(graph: PageGraphBody, key: SnapshotKey): Genera
             url: v?.url ?? null,
           };
         });
-        yield project(
+        const evidence = project(
           { ...block, records: [record] },
           record,
           fields.map((f) => f.text).join(" | "),
           fields,
         );
+        // A record's own image (product photo, poster) stays bound to that record (P14F).
+        const image = block.fields.findIndex(
+          (f, i) => f.role === "image" && record.values[i]?.url?.startsWith("https://"),
+        );
+        const value = image >= 0 ? record.values[image] : null;
+        if (value?.url)
+          evidence.media = {
+            src: value.url,
+            width: 0,
+            height: 0,
+            naturalWidth: 0,
+            naturalHeight: 0,
+            alt: value.text || null,
+            caption: record.title ?? null,
+            href: record.url ?? null,
+            credit: null,
+          };
+        yield evidence;
       }
     }
   }

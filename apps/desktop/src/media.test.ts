@@ -176,6 +176,7 @@ describe("media resolver", () => {
     id,
     alias: "e3",
     index: 2,
+    ofRecord: false,
     headings: [],
     media: {
       src,
