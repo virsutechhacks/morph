@@ -22,7 +22,7 @@ const busyStates = new Set(["capturing", "confirming", "analyzing", "generating"
 const statusText: Record<WorkspaceSource["status"], string> = {
   pending: "Waiting",
   capturing: "Reading…",
-  captured: "Captured",
+  captured: "Ready",
   excluded: "Not used",
   navigated: "Navigated away",
   closed: "Closed",
@@ -118,7 +118,7 @@ export function WorkspaceView({ workspaceId }: { workspaceId: string }) {
             onClick={() => setInspect(inspect === null ? "" : null)}
           >
             <BookOpen size={16} />
-            Evidence
+            Sources
           </button>
         )}
         {busy ? (
@@ -157,7 +157,7 @@ export function WorkspaceView({ workspaceId }: { workspaceId: string }) {
                 <small>
                   {statusText[source.status]}
                   {source.status === "captured" && pack
-                    ? ` · ${source.evidence} sent to model · ${source.local} shown`
+                    ? ` · ${source.evidence} ${source.evidence === 1 ? "passage" : "passages"} sent`
                     : ""}
                   {source.reason ? ` · ${source.reason}` : ""}
                 </small>
@@ -228,14 +228,14 @@ export function WorkspaceView({ workspaceId }: { workspaceId: string }) {
         {ready && pack && inspect !== null && (
           <aside aria-label="Evidence by source">
             <div className="mv-status">
-              <b>Evidence · {pack.records.length} sent</b>
+              <b>Sources · {pack.records.length} passages sent</b>
               <button type="button" aria-label="Close evidence" onClick={() => setInspect(null)}>
                 <X size={16} />
               </button>
             </div>
             {inspect && (
               <button type="button" onClick={() => setInspect("")}>
-                All evidence
+                All sources
               </button>
             )}
             {pack.sources.map((info, i) => {
@@ -260,10 +260,10 @@ export function WorkspaceView({ workspaceId }: { workspaceId: string }) {
                     {info.title || hostOf(info.url)}
                   </h3>
                   <small>
-                    Captured {new Date(info.capturedAt).toLocaleTimeString()} ·{" "}
-                    {info.coverage.status}
+                    Read at {new Date(info.capturedAt).toLocaleTimeString()} ·{" "}
+                    {info.coverage.status === "complete" ? "whole page" : "part of the page"}
                     {held.length
-                      ? ` · ${held.reduce((n, c) => n + c.records.length, 0)} collection records shown locally`
+                      ? ` · ${held.reduce((n, c) => n + c.records.length, 0)} items shown from this device`
                       : ""}
                   </small>
                   {aliases.map((alias) => {

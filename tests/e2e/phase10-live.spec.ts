@@ -239,7 +239,7 @@ test("P10 two-source workspace", async () => {
     await view.locator(".mu-cite").first().click();
     const aside = view.getByLabel("Evidence by source");
     await expect(aside).toBeVisible();
-    await aside.getByRole("button", { name: "All evidence" }).click();
+    await aside.getByRole("button", { name: "All sources" }).click();
     interactions.evidenceGroups = await aside.getByRole("region").count();
     await capture("evidence");
     console.info(

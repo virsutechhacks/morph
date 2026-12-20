@@ -544,11 +544,11 @@ test("P14 live workspace acceptance", async () => {
     console.info("Local workspace interactions", JSON.stringify(checks));
     const comparison = await view.locator(".mu-table table").evaluateAll((tables) =>
       tables
-        .filter((t) => t.querySelector("caption")?.textContent?.startsWith("Source comparison"))
+        .filter((t) => t.querySelector("caption")?.textContent?.startsWith("Side by side"))
         .map((t) => {
           const rows = Array.from(t.querySelectorAll("tbody tr"));
           const other = rows.filter((r) =>
-            ["Other points", "Points"].includes(r.querySelector("th")?.textContent ?? ""),
+            ["Only in", "Points"].includes(r.querySelector("th")?.textContent ?? ""),
           );
           const related = rows.filter((r) => r.getAttribute("data-relation") === "related");
           return {
@@ -584,7 +584,7 @@ test("P14 live workspace acceptance", async () => {
     await view.locator(".mu-cite").first().click();
     const aside = view.getByLabel("Evidence by source");
     await expect(aside).toBeVisible();
-    await aside.getByRole("button", { name: "All evidence" }).click();
+    await aside.getByRole("button", { name: "All sources" }).click();
     const evidenceGroups = await aside.getByRole("region").count();
     await capture("evidence-light");
     await theme(page, "dark");

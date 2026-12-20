@@ -184,7 +184,7 @@ test("listing tabs reads nothing; a synthetic two-source workspace renders, insp
     await expect.poll(async () => (await views(app)).attached.length).toBe(0);
     const strip = view.getByRole("list", { name: "Sources" });
     await expect(strip.getByRole("listitem")).toHaveCount(2);
-    await expect(strip).toContainText("sent to model");
+    await expect(strip).toContainText("passages sent");
     await expect(strip).not.toContainText("Fixture B");
     await expect(view.locator(".mu .mu-source")).toHaveCount(2);
     await expect(view.locator(".mu-RecordList").first().locator("article")).toHaveCount(
@@ -199,7 +199,7 @@ test("listing tabs reads nothing; a synthetic two-source workspace renders, insp
     await expect(table.locator(".mu-cite", { hasText: "S1" })).toHaveCount(1);
     await expect(table.locator(".mu-cite", { hasText: "S2" })).toHaveCount(1);
     if (labels[0]?.toLowerCase() !== labels[1]?.toLowerCase())
-      await expect(table).not.toContainText("Not in captured evidence");
+      await expect(table).not.toContainText("Not stated in this source");
 
     // Local interactions: search and sort change only the rendered records.
     const search = view.getByRole("searchbox");
@@ -214,7 +214,7 @@ test("listing tabs reads nothing; a synthetic two-source workspace renders, insp
     await view.locator(".mu-cite").first().click();
     const aside = view.getByLabel("Evidence by source");
     await expect(aside).toBeVisible();
-    await aside.getByRole("button", { name: "All evidence" }).click();
+    await aside.getByRole("button", { name: "All sources" }).click();
     await expect(aside.getByRole("region")).toHaveCount(2);
 
     mkdirSync(shots, { recursive: true });
@@ -374,9 +374,11 @@ test("validated plan pairings align related points without claiming equivalence 
     await expect(related.locator(".mu-cite", { hasText: "S1" })).toHaveCount(1);
     await expect(related.locator(".mu-cite", { hasText: "S2" })).toHaveCount(1);
     await expect(table.locator('tr[data-relation="equivalent"]')).toHaveCount(0);
-    await expect(table.locator("caption")).toContainText("1 related pair, not proven equivalent");
-    await expect(table.locator("caption")).toContainText("2 proposed pairings kept separate");
-    await expect(table).not.toContainText("Not in captured evidence");
+    await expect(table.locator("caption")).toContainText("1 similar point, not proven the same");
+    await expect(table.locator("caption")).toContainText(
+      "2 suggested matches not supported, so kept apart",
+    );
+    await expect(table).not.toContainText("Not stated in this source");
     // Every cited point is shown exactly once, with evidence navigation.
     await expect(table.locator(".mu-cite")).toHaveCount(aliases.length);
 

@@ -339,6 +339,9 @@ function Chart({ rows, line }: { rows: Item[]; line: boolean }) {
     </figure>
   );
 }
+// Generic structural names ("heading", "paragraph") say nothing a reader needs.
+const GENERIC_LABEL =
+  /^(?:heading|paragraph|text|list|records?|link|image|quote|table|code|item)$/i;
 // Rows align only on labels two or more sources share (equivalent), or on plan pairings the
 // evidence corroborates (related, each point keeping its own label). Sources often name the same
 // topic differently, so every other cited point is listed per source instead of marked absent.
@@ -352,27 +355,30 @@ function Comparison({ rows }: { rows: Item[] }) {
   );
   const cite = (item: Item, label: boolean) => (
     <p key={item.alias}>
-      {label && <b className="mu-lead">{item.label}</b>}
+      {label && !GENERIC_LABEL.test(item.label) && <b className="mu-lead">{item.label}</b>}
       <Fields item={item} /> <Cite item={item} />
     </p>
   );
   const kept = unmatched + ambiguous;
+  // P14G: the same honesty in plain words. Similar points are not proven the same, and a
+  // suggested match the evidence does not support is never shown side by side.
   const summary = [
-    aligned.length > 0 && `${aligned.length} shared ${aligned.length === 1 ? "label" : "labels"}`,
+    aligned.length > 0 &&
+      `${aligned.length} ${aligned.length === 1 ? "topic" : "topics"} in common`,
     related.length > 0 &&
-      `${related.length} related ${related.length === 1 ? "pair" : "pairs"}, not proven equivalent`,
-    kept > 0 && `${kept} proposed ${kept === 1 ? "pairing" : "pairings"} kept separate`,
+      `${related.length} similar ${related.length === 1 ? "point" : "points"}, not proven the same`,
+    kept > 0 &&
+      `${kept} suggested ${kept === 1 ? "match" : "matches"} not supported, so kept apart`,
   ].filter(Boolean);
   return (
     <div className="mu-table">
       <table>
         <caption>
-          Source comparison ·{" "}
-          {summary.length ? summary.join(" · ") : "each source in its own column"}
+          Side by side · {summary.length ? summary.join(" · ") : "each source in its own column"}
         </caption>
         <thead>
           <tr>
-            {aligned.length > 0 && <th scope="col">Shared label</th>}
+            {aligned.length > 0 && <th scope="col">Topic</th>}
             {columns.map((n) => (
               <th key={n} scope="col">
                 S{n} · {sources[n - 1]?.host}
@@ -388,7 +394,7 @@ function Comparison({ rows }: { rows: Item[] }) {
                 const cell = row.cells.get(n);
                 return (
                   <td key={n} data-missing={cell ? undefined : ""}>
-                    {cell ? cell.map((item) => cite(item, false)) : "Not in captured evidence"}
+                    {cell ? cell.map((item) => cite(item, false)) : "Not stated in this source"}
                   </td>
                 );
               })}
@@ -398,15 +404,15 @@ function Comparison({ rows }: { rows: Item[] }) {
             <tr key={[...row.cells.values()].map((i) => i.alias).join("|")} data-relation="related">
               {aligned.length > 0 && (
                 <th scope="row">
-                  Related<small>{row.terms.join(", ")}</small>
+                  Similar<small>{row.terms.join(", ")}</small>
                 </th>
               )}
               {columns.map((n) => {
                 const item = row.cells.get(n);
                 return (
                   <td key={n} data-unpaired={item ? undefined : ""}>
-                    {!aligned.length && <small>Related · {row.terms.join(", ")}</small>}
-                    {item ? cite(item, true) : "No paired point"}
+                    {!aligned.length && <small>Similar · {row.terms.join(", ")}</small>}
+                    {item ? cite(item, true) : "No matching point"}
                   </td>
                 );
               })}
@@ -419,7 +425,7 @@ function Comparison({ rows }: { rows: Item[] }) {
                   {Array.from(separate, ([n, items]) => (
                     <section key={n}>
                       <h4>
-                        Other points · S{n} · {sources[n - 1]?.host}
+                        Only in S{n} · {sources[n - 1]?.host}
                       </h4>
                       {items.map((item) => cite(item, true))}
                     </section>
