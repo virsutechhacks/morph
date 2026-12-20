@@ -1,7 +1,7 @@
 import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { MorphEvent, WorkspaceEvent } from "@morph/contracts";
-import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
+import { type ElectronApplication, expect, type Locator, type Page, test } from "@playwright/test";
 import { captureNative, chooseFocus, launch, snapshot, submitMorph } from "./helpers";
 
 /**
@@ -30,9 +30,13 @@ const NEON = "google/gemini-4-neon-free";
 const FLASH = "google/gemini-3.6-flash-free";
 const ALLOWANCE = 8;
 const ledger = resolve(import.meta.dirname, "../../apps/api/.p14h-budget");
-const out = resolve(import.meta.dirname, "../../docs/design/showcase/p14h");
+const out =
+  process.env.MORPH_P14H_DRY_OUT ?? resolve(import.meta.dirname, "../../docs/design/showcase/p14h");
 // Evidence dumps for factual review stay outside the repository.
 const review = process.env.MORPH_P14H_REVIEW_DIR;
+// A dry run replays a local script through the same harness code, with dispatch paused and no
+// claim possible, so the harness is proven on the real pages before any claim is spent.
+const dry = process.env.MORPH_P14H_DRY;
 const only = process.env.MORPH_P14H_WORKFLOWS?.split(",").filter(Boolean);
 const claims = () => readdirSync(ledger).filter((n) => n !== "stop").length;
 const stopped = () => readdirSync(ledger).includes("stop");
@@ -49,12 +53,15 @@ test.beforeAll(async () => {
   mkdirSync(out, { recursive: true });
   ({ app, page } = await launch(
     undefined,
-    { MORPH_P14H_AUTHORIZED: "yes", MORPH_P14F_GENERATION_MODEL: NEON },
+    dry
+      ? { MORPH_REPLAY_FILE: dry }
+      : { MORPH_P14H_AUTHORIZED: "yes", MORPH_P14F_GENERATION_MODEL: NEON },
     "public",
   ));
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(1440, 900));
   await page.evaluate(() => window.morph?.theme.set("light"));
   // Preflight, before any claim: dispatch open, a configured key, ledger accounting, the models.
+  if (dry) return;
   await expect
     .poll(
       () =>
@@ -99,31 +106,42 @@ const open = async (url: string) => {
   return tab;
 };
 /**
- * Follows the next generation started on a tab. The wait reads that generation's own events,
- * never the view's state, which still shows the previous result while a new objective runs.
+ * Follows the generations started on a tab and waits for the last one to start, never an earlier
+ * one: an automatic start that the typed objective supersedes ends as cancelled, and must not end
+ * the wait (the P14H IKEA run lost its result that way). Each generation's events are kept apart.
  */
 const listen = async (tabId: string) => {
   const handle = await page.evaluateHandle((id) => {
-    let last: MorphEvent | undefined;
-    let stop: (() => void) | undefined;
-    stop = window.morph?.generation.onProgress((event) => {
+    const runs = new Map<string, MorphEvent>();
+    const order: string[] = [];
+    const stop = window.morph?.generation.onProgress((event) => {
       if (event.tabId !== id) return;
-      if (last && last.generationId !== event.generationId) last = undefined;
-      last = last ? { ...last, ...event } : event;
+      const prior = runs.get(event.generationId);
+      if (!prior) order.push(event.generationId);
+      runs.set(event.generationId, prior ? { ...prior, ...event } : event);
     });
+    const latest = () => runs.get(order.at(-1) ?? "");
     return {
-      peek: () => last?.state ?? "none",
+      peek: () => `${order.length}:${latest()?.state ?? "none"}`,
+      started: () => order.length,
       read: () => {
         stop?.();
-        return last;
+        return latest();
       },
     };
   }, tabId);
   return {
-    finished: () =>
-      expect
-        .poll(() => handle.evaluate((h) => h.peek()), { timeout: 240_000 })
-        .toMatch(/^(completed|cancelled|stale|failed)$/),
+    /** Call right after submitting: waits for a generation that started after the submit. */
+    finished: async (before: number) => {
+      await expect
+        .poll(() => handle.evaluate((h) => h.started()), { timeout: 30_000 })
+        .toBeGreaterThan(before);
+      // The latest generation must stay the latest and reach a terminal state.
+      await expect
+        .poll(() => handle.evaluate((h) => h.peek()), { timeout: 300_000 })
+        .toMatch(/^\d+:(completed|cancelled|stale|failed)$/);
+    },
+    started: () => handle.evaluate((h) => h.started()),
     read: () => handle.evaluate((h) => h.read()),
   };
 };
@@ -132,12 +150,13 @@ async function record(
   slug: string,
   before: number,
   event: (MorphEvent | WorkspaceEvent) | undefined,
-  scope = view(),
+  workspace?: Locator,
 ) {
   const dir = resolve(out, slug);
   mkdirSync(dir, { recursive: true });
   const state = event?.state ?? "none";
-  const result = scope.locator(".mu-stack").first();
+  // A Morph result's root component varies (a Stack, a Collection...): read the result region.
+  const result = workspace ? workspace.locator(".mu-stack").first() : view().locator(".mv-result");
   const text = state === "completed" ? await result.innerText() : "";
   const entry = {
     workflow: slug,
@@ -206,9 +225,17 @@ async function morph(slug: string, url: string, objective: string) {
   const done = await listen(tab.id);
   await page.getByRole("button", { name: "Morph", exact: true }).click();
   await chooseFocus(view(), objective);
+  // Anything an automatic start began before the objective was typed is superseded by the submit.
+  await page.waitForTimeout(500);
+  const earlier = await done.started();
   await submitMorph(view());
-  await done.finished();
-  const { state, dir } = await record(slug, before, await done.read());
+  await done.finished(earlier);
+  const event = await done.read();
+  const { state, dir } = await record(slug, before, event);
+  writeFileSync(
+    resolve(dir, "generations.json"),
+    `${JSON.stringify({ superseded: earlier, objective: event?.pack?.objective })}\n`,
+  );
   if (state !== "completed") {
     await captureNative(app, resolve(dir, "failure.png"));
     return;
