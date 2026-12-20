@@ -1,6 +1,6 @@
 # Phase 14F · real-world generation benchmark
 
-**Status: benchmark complete within the authorized ledger. Six of nine sites completed live; awaiting architect review.** This phase ran under AD-53 on `phase-7-context`.
+**Status: engineering accepted by the owner. The final correction batch (AD-54, AD-55; section 8) is implemented and verified offline. Live: GitHub verified; Pluto and Hacker News reruns were rejected by validation; Reddit not rerun. Awaiting final acceptance.** The phase ran under AD-53 on `phase-7-context`.
 
 - **Ledger.** P14F used 21 of its 22 claims, and the combined total is 63 of a 65-claim ceiling. The protected reserve (claim 65) was not touched, and the one remaining P14F claim is unused.
 - **Models.** Analysis used `google/gemini-3.6-flash-free` and generation used `google/gemini-4-neon-free`, fixed for the whole benchmark.
@@ -121,6 +121,70 @@ The full gate run results are recorded in [VERIFICATION](VERIFICATION.md) and in
 
 ## 7. Open for the owner
 
-- Authorize claims to rerun GitHub with the coverage fix, and to retry Reddit (or a replacement discussion site) now that structure rejections are named.
-- Decide whether sampled collections should be framed explicitly as samples (design-policy rule) and whether product category pages should be typed `listing`.
-- Decide whether the browser's dark appearance should propagate to web content.
+- **Final acceptance** of the correction batch (section 8).
+- **Live verification of Pluto and Hacker News**, and a Reddit rerun. These would need a further allowance. Their next failure, if any, will now name the component prop.
+- **Splitting long lists into item-level evidence**, so threaded discussions such as Tildes can be packed (OPEN_ITEMS 42).
+- **Whether the development configuration should drop its explicit Hydrogen selection** now that Neon is the default.
+- **Website appearance preferences** (deferred until after the submission).
+
+## 8. Final corrections (AD-54, AD-55)
+
+The owner accepted the Phase 14F engineering and asked for one correction batch, with no architectural redesign.
+
+### 8.1 Factual reliability
+
+| Problem                                                                                             | Correction                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Evidence                                                                                                                                                                                                                                                                   |
+| --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A sample's leader was presented as the page's ("City Wikis leads with 255 points"; rank 27 had 611) | **Local statistics.** `Stat` (count, min, max, total, average) and `Ranking` (library `morph-v4`). The model names a statistic and a numeric field of a sampled member; the renderer computes the value over every captured record. Totals and averages are refused over ranks, ids and dates. **Scope.** Cards and record lists state what they show, computed locally: all records on the page, all captured records with more on the page, a sample of N of M, or a filtered subset. **Rule.** Synthesized text citing a sample of a larger collection may not make a page-wide claim (leads, highest, most, ranging…) unless it scopes it ("among these"): `sample-scope`. The projection tells the model whether a collection's capture reached the end of the page. | Regression test with the reported claim. Statistics unit tests (the maximum is 611, not 255). Offline Electron test: values over all members, and the scope note. **Live GitHub:** "25 captured issues" computed locally, and a navigator titled "Notable sampled issues". |
+| Reversed distinction on Pluto ("challenge dynamical ideas" against "geological but not dynamical")  | **Rule.** A word the cited evidence only uses under a negation may not be asserted without one: `negation`. **Policy** (`morph-design-v4`): keep every negation, contrast and qualifier, and show the exact passage when a distinction is too nuanced to restate.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Regression test with the captured passage and the reported summary. The faithful summary and the exact passage pass.                                                                                                                                                       |
+| Citation existence was read as correctness                                                          | The report and manifest say plainly that validation proves the cited references exist and the numbers appear in them, not that a paraphrase is faithful. Fidelity is still reviewed claim by claim.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | This report, §4                                                                                                                                                                                                                                                            |
+
+### 8.2 Generic page classification
+
+A repeated collection whose records each carry their own image and at least two other attributes, placed before most of the page's paragraphs, makes the page a listing even when prose outweighs it. A thumbnail carousel after an article, or records without images, are unaffected. There is no domain rule. On the zero-Gateway preflight, IKEA changed from `mixed` ("Understand…") to `listing` ("Browse Sofas & Couches…"). Wikipedia, Wikivoyage, MDN, arXiv, GitHub, Hacker News, Reddit and TMDB kept their types and objectives.
+
+### 8.3 Website appearance
+
+Websites are unmodified and no dark CSS is injected. The first-run files that showed light websites inside dark chrome were renamed `original-light-dark-chrome.png`. Corrected runs keep an `original-dark.png` only when the website's own pixels render dark (mean luminance below 110). All four measured websites stayed light (224–242).
+
+### 8.4 Default model
+
+`google/gemini-4-neon-free` is the default generation model. Hydrogen free stays an explicit choice, and paid identifiers are rejected as configuration errors, never used as fallbacks. On 20 December 2026 the Gateway catalog listed both, with Flash 3.6 free, under "Free models", with no price. Note: the local development file still selects Hydrogen explicitly, so development runs use Neon only through the process-scoped benchmark setting.
+
+### 8.5 Discussion site selection (before any generation)
+
+| Candidate                   | Outcome                                                                                                                                                                                                                                                                          |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| discuss.python.org threads  | Ineligible: a sign-in form with a password field                                                                                                                                                                                                                                 |
+| Lobsters threads            | Refused: the site declares `robots: noai`, which Morph respects                                                                                                                                                                                                                  |
+| Lemmy (lemmy.world)         | A Cloudflare check; not bypassed                                                                                                                                                                                                                                                 |
+| Tildes thread (70 comments) | Eligible, but its comment tree is one list block of about 42,000 characters, which context assembly cannot pack (a list is one evidence unit). Splitting lists into item-level evidence would change the reference model, so it was not attempted in this batch (OPEN_ITEMS 42). |
+| **Reddit r/programming**    | **Chosen.** Eligible and allowed by the brief. Its earlier structure failure is now diagnosable.                                                                                                                                                                                 |
+
+### 8.6 Live verification and accounting
+
+- **Ledger before the batch.** Exactly 63 claims. AD-54 authorized 9 claims under ceiling 73, and AD-55 authorized 7 more under ceiling 80.
+- **Ledger after the batch.** 78 claims used. Claim 79 is unused, and the protected reserve (claim 80) was not touched. No provider refusal occurred.
+
+| Run                     | Claims | Outcome                                                                                                           |
+| ----------------------- | -----: | ----------------------------------------------------------------------------------------------------------------- |
+| GitHub issues (AD-54)   |      3 | **Completed** after one repair (`argument`). 24/24 bindings. Every claim checked matches its issue record. 88/100 |
+| Reddit (AD-54)          |      3 | Failed in main: **a defect of this batch** (below)                                                                |
+| Wikipedia Pluto (AD-54) |      3 | Failed in main: the same defect                                                                                   |
+| Wikipedia Pluto (AD-55) |      3 | Generation rejected twice, `text` / `length`. No content shown                                                    |
+| Hacker News (AD-55)     |      3 | Generation rejected twice, `argument`. No content shown                                                           |
+| Reddit (AD-55)          |      0 | Not run: one claim remained and a run needs two                                                                   |
+
+**The batch's own defect.** The frame contract listed the earlier rejection labels but not the new `sample-scope` and `negation`. When a first program was rejected by a new rule and the repair succeeded, the completed frame carried that attempt's diagnostics, and main refused the frame. The run was then reported as unavailable, and the repaired program was lost. That cost six claims. The fix makes the validator and the contract share one label list. A detail the contract would refuse is now dropped rather than sent, and tests round-trip each rule's detail.
+
+**After the AD-55 failures.** The rule labels did not name the component that failed. Rejection details now name the component prop as identifiers only (for example `length@Topic.summary`, `Ranking.limit` or `Ranking.order` from the SDK's schema check), still without retaining program text. The specific prop behind the Pluto `length` and Hacker News `argument` rejections is not known, because those runs predate this.
+
+**Validation still did its job.** No invalid or unverified program was rendered. Pluto and Hacker News are not verified live in this batch. Their corrections are verified by the regression tests and the offline Electron test.
+
+### 8.7 Hardcoding audit
+
+A search of product code for every benchmark site's name or domain found only an example origin in a doc comment. The policy examples are synthetic (orchids), and there is no benchmark-specific layout, data or prompt.
+
+### 8.8 Commits
+
+`cd79774` statistics and sample rules · `9c0abc6` design-v4 · `eb8b13c` classification · `b5d585d` AD-54 · `6e72a98` Neon default · `55abd98` correction ledger · `3b601d5` · `82e9732` · `796495c` tests and harness · `0d52cee` contract label fix · `b9340a7` corrected captures and relabelled originals · `8b0f5d5` AD-55 (this commit also contains the two attempt-1 renames) · `667bf0d` rerun ledger · `5fb3d01` prop-level details · `e067363` · `c00aade` rerun records.

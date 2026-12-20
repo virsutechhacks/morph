@@ -39,3 +39,20 @@ These were run on the final P14F code on `phase-7-context`. See the [Phase 14F r
 | `pnpm audit --prod`                                                      | No known vulnerabilities                                                                      |
 | `MORPH_PUBLIC_COMPAT=1 … p14f-preflight.spec.ts`                         | Zero-Gateway preflight of the candidate sites                                                 |
 | `MORPH_P14F_LIVE=1 … p14f-live.spec.ts`                                  | Live benchmark: 6 of 9 sites completed; P14F 21/22 claims, combined 63/65                     |
+
+## Phase 14F correction results (20 December 2026, AD-54 and AD-55)
+
+These were run on the final correction code. See the [Phase 14F report, section 8](P14F_REPORT.md).
+
+| Command                                                                  | Result                                                                                                                                                    |
+| ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm run build`                                                         | Passed                                                                                                                                                    |
+| `pnpm run typecheck`                                                     | Passed                                                                                                                                                    |
+| `pnpm run lint`                                                          | Passed (42 existing warnings, 0 errors)                                                                                                                   |
+| `pnpm test`                                                              | 580 tests in 52 files passed, including the Hacker News sampling, Pluto negation, statistics, classification and frame-contract regression tests          |
+| `pnpm run test:e2e`                                                      | 82 passed (including the new offline statistics test), 62 opt-in skipped                                                                                  |
+| `pnpm run test:smoke`                                                    | 11 passed                                                                                                                                                 |
+| `pnpm run package:dir` then `playwright test tests/e2e/packaged.spec.ts` | 4 passed on a freshly built unsigned app; no `.env`, ledger or diagnostics file in the release                                                            |
+| `pnpm audit --prod`                                                      | No known vulnerabilities                                                                                                                                  |
+| `MORPH_PUBLIC_COMPAT=1 … p14f-preflight.spec.ts`                         | Zero-Gateway preflight: the IKEA category page is now a listing; the other sites are unchanged; discussion candidates were screened before any generation |
+| `MORPH_P14F_LIVE=1 MORPH_P14F_CORRECTIONS=1\|2 … p14f-live.spec.ts`      | GitHub completed; Pluto and Hacker News reruns rejected by validation; ledger 78/80, reserve intact                                                       |

@@ -242,3 +242,5 @@ See the [Phase 14E report](../engineering/P14E_REPORT.md).
 - **Images.** Record images (products, posters) appear only on the component that cites their record, with their own proportions.
 - **Code.** Captured code renders as a monospaced, scrollable block.
 - **Evidence.** Live results and captures are in the [showcase](../design/showcase/MANIFEST.md).
+- **Collections (AD-54, morph-design-v4).** Page-wide figures appear only through `Stat` and `Ranking`, which the renderer computes over every captured record. Sampled cards and lists carry a locally computed scope note: all records, partial capture, a sample of N of M, or filtered. Prose citing a sample may not make page-wide claims, and nothing may assert what its source negates.
+- **Appearance (AD-54).** Original websites are never restyled. A dark capture of a website exists only when the website renders dark by itself.
