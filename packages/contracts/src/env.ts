@@ -27,6 +27,9 @@ function backendSchema() {
     MORPH_P14_AUTHORIZED: z.literal("yes").optional(),
     /** AD-51: Phase 14D development dispatch, scoped to the invoking process. */
     MORPH_P14D_AUTHORIZED: z.literal("yes").optional(),
+    /** AD-53: process-scoped P14F authorization and fixed generation model. */
+    MORPH_P14F_AUTHORIZED: z.literal("yes").optional(),
+    MORPH_P14F_GENERATION_MODEL: generationModelSchema.optional(),
     /** AD-51: process-scoped generation model for P14D, never persisted beside a key. */
     MORPH_P14D_GENERATION_MODEL: generationModelSchema.optional(),
     /** AD-51: a second free generation model benchmarked on the same validated plan. */

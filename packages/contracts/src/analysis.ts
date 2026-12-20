@@ -141,7 +141,7 @@ export const analysisMetricsSchema = z.strictObject({
   cache: z.enum(["miss", "hit", "coalesced"]),
   evidence: z.enum(["unchecked", "invalid", "verified"]),
   attempts: count.max(2),
-  consumed: count.max(12),
+  consumed: count.max(32),
   durationMs: z.number().nonnegative(),
   estimated: z.strictObject({ evidence: count, overhead: count, output: count }).nullable(),
   usage: z.array(tokenUsageSchema).max(2),

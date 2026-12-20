@@ -209,10 +209,10 @@ test("workspace streams validate every source, and earlier phase flags no longer
   }
 });
 
-test("Morph and workspaces share the six P14D claims and retain rejected plans privately", async ({
+test("Morph and workspaces share the 22 P14F claims and retain rejected plans privately", async ({
   onTestFinished,
 }) => {
-  const root = mkdtempSync(join(tmpdir(), "morph-p14d-api-"));
+  const root = mkdtempSync(join(tmpdir(), "morph-p14f-api-"));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   const earlier = [
     [".p8-budget", 3],
@@ -222,13 +222,14 @@ test("Morph and workspaces share the six P14D claims and retain rejected plans p
     [".p12v-budget", 3],
     [".p13-budget", 2],
     [".p14-budget", 7],
+    [".p14d-budget", 6],
   ] as const;
   for (const [name, count] of earlier) {
     mkdirSync(join(root, name));
     for (let n = 1; n <= count; n++) writeFileSync(join(root, name, String(n)), "", { flag: "wx" });
   }
-  mkdirSync(join(root, ".p14d-budget"));
-  const dir = join(root, ".p14d-budget");
+  mkdirSync(join(root, ".p14f-budget"));
+  const dir = join(root, ".p14f-budget");
   const claims: number[] = [];
   const rejected = JSON.stringify({ ...draft, groups: [{ role: "topic", evidence: ["e99"] }] });
   let first = true;
@@ -267,16 +268,18 @@ test("Morph and workspaces share the six P14D claims and retain rejected plans p
   await expect(run("morph", { MORPH_P13_AUTHORIZED: "yes" })).rejects.toBeTruthy();
   // AD-51 supersedes AD-50: the P14 flag no longer dispatches either.
   await expect(run("morph", { MORPH_P14_AUTHORIZED: "yes" })).rejects.toBeTruthy();
+  // AD-53 supersedes AD-51: the P14D flag no longer dispatches either.
+  await expect(run("morph", { MORPH_P14D_AUTHORIZED: "yes" })).rejects.toBeTruthy();
   expect(claims).toEqual([]);
-  const authorized = { MORPH_P14D_AUTHORIZED: "yes" } as const;
-  // Start with three previous attempts, leaving room for an analysis, its repair and a generation.
-  for (let n = 1; n <= 3; n++) writeFileSync(join(dir, String(n)), "", { flag: "wx" });
+  const authorized = { MORPH_P14F_AUTHORIZED: "yes" } as const;
+  // Start with 19 previous attempts, leaving room for an analysis, its repair and a generation.
+  for (let n = 1; n <= 19; n++) writeFileSync(join(dir, String(n)), "", { flag: "wx" });
   await run("morph", authorized);
   await expect(run("workspace", authorized)).rejects.toMatchObject({
     code: "gateway.budget_exhausted",
   });
-  expect(claims).toEqual([4, 5, 6]);
-  expect(readdirSync(dir)).toHaveLength(6);
+  expect(claims).toEqual([20, 21, 22]);
+  expect(readdirSync(dir)).toHaveLength(22);
   for (const [name, count] of earlier) expect(readdirSync(join(root, name))).toHaveLength(count);
   // The rejected response is retained once, readable only by the user, with its reasons.
   const diagnostics = join(root, ".planning-diagnostics");
@@ -296,9 +299,9 @@ test("Morph and workspaces share the six P14D claims and retain rejected plans p
 test("a packaged build given a benchmark ledger spends its restart-safe claims, never an in-memory allowance", async ({
   onTestFinished,
 }) => {
-  const root = mkdtempSync(join(tmpdir(), "morph-p14d-packaged-"));
+  const root = mkdtempSync(join(tmpdir(), "morph-p14f-packaged-"));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
-  const dir = join(root, ".p14d-budget");
+  const dir = join(root, ".p14f-budget");
   mkdirSync(dir);
   const calls: number[] = [];
   vi.mocked(gateway).mockReturnValue(async () => {
@@ -346,14 +349,17 @@ test("a packaged build given a benchmark ledger spends its restart-safe claims, 
     [".p12v-budget", 3],
     [".p13-budget", 2],
     [".p14-budget", 7],
+    [".p14d-budget", 6],
   ] as const) {
     mkdirSync(join(root, name));
     for (let n = 1; n <= count; n++) writeFileSync(join(root, name, String(n)), "", { flag: "wx" });
   }
+  // Sixteen earlier P14F attempts leave room for exactly three Morph workflows.
+  for (let n = 1; n <= 16; n++) writeFileSync(join(dir, String(n)), "", { flag: "wx" });
   for (let n = 0; n < 3; n++) await run();
   await expect(run()).rejects.toMatchObject({ code: "gateway.budget_exhausted" });
-  expect(calls).toEqual([1, 2, 3, 4, 5, 6]);
-  expect(readdirSync(dir)).toHaveLength(6);
+  expect(calls).toEqual([17, 18, 19, 20, 21, 22]);
+  expect(readdirSync(dir)).toHaveLength(22);
 });
 
 test("cancelling during streaming aborts the upstream request promptly (P13-04)", async () => {

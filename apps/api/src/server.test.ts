@@ -105,6 +105,33 @@ describe("managed local API", () => {
   });
 });
 
+test("P14F's fixed generation model is process-scoped and needs the P14F authorization", () => {
+  const dir = mkdtempSync(join(tmpdir(), "morph-p14f-config-"));
+  const devEnvFile = join(dir, ".env.local");
+  writeFileSync(devEnvFile, "MORPH_GENERATION_MODEL=google/gemini-4-hydrogen-free\n");
+  try {
+    const neon = "google/gemini-4-neon-free";
+    expect(
+      loadConfig({
+        env: { MORPH_P14F_AUTHORIZED: "yes", MORPH_P14F_GENERATION_MODEL: neon },
+        devEnvFile,
+      }).MORPH_GENERATION_MODEL,
+    ).toBe(neon);
+    // Without the authorization, or in a packaged build, the configured model stays.
+    expect(
+      loadConfig({ env: { MORPH_P14F_GENERATION_MODEL: neon }, devEnvFile }).MORPH_GENERATION_MODEL,
+    ).toBe("google/gemini-4-hydrogen-free");
+    expect(
+      loadConfig({
+        env: { MORPH_P14F_AUTHORIZED: "yes", MORPH_P14F_GENERATION_MODEL: neon },
+        gatewayKey: "fixture-key-0000",
+      }).MORPH_P14F_GENERATION_MODEL,
+    ).toBeUndefined();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("P14D model choice and benchmark candidate are process-scoped, authorized and free only", () => {
   const dir = mkdtempSync(join(tmpdir(), "morph-p14d-config-"));
   const devEnvFile = join(dir, ".env.local");

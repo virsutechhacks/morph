@@ -36,6 +36,12 @@ export function loadConfig({ env, gatewayKey, devEnvFile }: LoadConfigInput): Ap
       devEnvFile && env.MORPH_P14D_AUTHORIZED === "yes"
         ? env.MORPH_P14D_CANDIDATE || undefined
         : undefined,
+    // AD-53 authorization and the fixed benchmark model are process-scoped as well.
+    MORPH_P14F_AUTHORIZED: devEnvFile ? env.MORPH_P14F_AUTHORIZED : undefined,
+    MORPH_P14F_GENERATION_MODEL:
+      devEnvFile && env.MORPH_P14F_AUTHORIZED === "yes"
+        ? env.MORPH_P14F_GENERATION_MODEL || undefined
+        : undefined,
     MORPH_P13_AUTHORIZED: local.MORPH_P13_AUTHORIZED,
     MORPH_P10_AUTHORIZED: local.MORPH_P10_AUTHORIZED,
     MORPH_P9_AUTHORIZED: local.MORPH_P9_AUTHORIZED,
@@ -58,6 +64,8 @@ export function loadConfig({ env, gatewayKey, devEnvFile }: LoadConfigInput): Ap
   // A process-scoped P14D model replaces the configured generation model for this process only.
   if (data.MORPH_P14D_GENERATION_MODEL)
     data.MORPH_GENERATION_MODEL = data.MORPH_P14D_GENERATION_MODEL;
+  if (data.MORPH_P14F_GENERATION_MODEL)
+    data.MORPH_GENERATION_MODEL = data.MORPH_P14F_GENERATION_MODEL;
   if (data.MORPH_P14D_CANDIDATE === data.MORPH_GENERATION_MODEL) delete data.MORPH_P14D_CANDIDATE;
   return data;
 }

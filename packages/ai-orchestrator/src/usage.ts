@@ -50,10 +50,21 @@ export class Budget {
   #stopped = false;
   constructor(
     private readonly directory: string,
-    private readonly phase: "p8" | "p9" | "p10" | "p12" | "p12v" | "p13" | "p14" | "p14d" = "p8",
+    private readonly phase:
+      | "p8"
+      | "p9"
+      | "p10"
+      | "p12"
+      | "p12v"
+      | "p13"
+      | "p14"
+      | "p14d"
+      | "p14f" = "p8",
   ) {}
   get limit() {
-    return { p8: 6, p9: 12, p10: 3, p12: 7, p12v: 3, p13: 3, p14: 8, p14d: 6 }[this.phase];
+    return { p8: 6, p9: 12, p10: 3, p12: 7, p12v: 3, p13: 3, p14: 8, p14d: 6, p14f: 22 }[
+      this.phase
+    ];
   }
   #files() {
     if (this.phase === "p8") mkdirSync(this.directory, { recursive: true, mode: 0o700 });
@@ -61,6 +72,8 @@ export class Budget {
       exactly(join(this.directory, "..", name), count);
     // AD-50 froze 29 prior claims for P14. AD-51 freezes 36 (P14 used 7 of 8) and allows six
     // P14D claims under a ceiling of 43, leaving the 43rd attempt as the protected reserve.
+    // AD-53 freezes 42 (P14D used 6 of 6) and allows 22 P14F claims under a ceiling of 65,
+    // leaving the 65th attempt as the protected reserve.
     const history = [
       ["p8", 3],
       ["p9", 11],
@@ -69,7 +82,8 @@ export class Budget {
       ["p12v", 3],
       ["p13", 2],
       ["p14", 7],
-      ["p14d", 0],
+      ["p14d", 6],
+      ["p14f", 0],
     ] as const;
     const index = history.findIndex(([phase]) => phase === this.phase);
     if (
@@ -89,9 +103,7 @@ export class Budget {
         throw failure("gateway.budget_exhausted", "Cannot verify previous claims.");
     }
     const names = readdirSync(this.directory);
-    if (
-      names.some((n) => n !== "stop" && (!/^(?:[1-9]|1[0-2])$/.test(n) || Number(n) > this.limit))
-    )
+    if (names.some((n) => n !== "stop" && (!/^[1-9]\d?$/.test(n) || Number(n) > this.limit)))
       throw failure("gateway.budget_exhausted", "Cannot verify the benchmark budget.");
     if (this.phase !== "p8") {
       const attempts = names.filter((n) => n !== "stop").sort((a, b) => Number(a) - Number(b));

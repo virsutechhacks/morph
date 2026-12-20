@@ -98,4 +98,5 @@ Thumbs.db
 /apps/api/.p14-budget/
 # AD-51: six Phase 14D claims under a ceiling of 43, one protected reserve.
 /apps/api/.p14d-budget/
+/apps/api/.p14f-budget/
 /apps/api/.planning-diagnostics/

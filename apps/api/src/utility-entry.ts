@@ -54,6 +54,8 @@ async function start(
         MORPH_P14D_AUTHORIZED: process.env.MORPH_P14D_AUTHORIZED,
         MORPH_P14D_GENERATION_MODEL: process.env.MORPH_P14D_GENERATION_MODEL,
         MORPH_P14D_CANDIDATE: process.env.MORPH_P14D_CANDIDATE,
+        MORPH_P14F_AUTHORIZED: process.env.MORPH_P14F_AUTHORIZED,
+        MORPH_P14F_GENERATION_MODEL: process.env.MORPH_P14F_GENERATION_MODEL,
       },
       devEnvFile,
     });

@@ -249,7 +249,7 @@ const stats = z.strictObject({
   analysis: analysisMetricsSchema,
   model: generationModelSchema,
   usage: tokenUsageSchema.nullable(),
-  consumed: count.max(12),
+  consumed: count.max(32),
   durationMs: z.number().nonnegative(),
 });
 /**
@@ -261,7 +261,7 @@ export const benchmarkSchema = z.strictObject({
   model: generationModelSchema,
   program: z.string().min(1).max(maxProgram).nullable(),
   usage: tokenUsageSchema.nullable(),
-  consumed: count.max(12),
+  consumed: count.max(32),
   durationMs: z.number().nonnegative(),
   diagnostics: z.array(gatewayAttemptSchema).max(1),
   error: morphErrorPayloadSchema.shape.code.nullable(),

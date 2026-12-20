@@ -241,4 +241,16 @@ test("P14D allows six attempts only after all 36 earlier claims, keeping the 43r
   // 3 + 11 + 3 + 7 + 3 + 2 + 7 + 6 = 42 of 43 combined: the reserve stays unclaimed.
   const all = [p8, p9, ...Object.values(dirs).map(([d]) => d), p14d];
   expect(all.reduce((n, d) => n + readdirSync(d).length, 0)).toBe(42);
+  // AD-53: 22 P14F claims after exactly six P14D claims, under a combined ceiling of 65.
+  const p14f = join(p9, "..", ".p14f-budget");
+  const next = () => new Budget(p14f, "p14f");
+  expect(() => next().claim()).toThrow(); // The P14F ledger must be provisioned.
+  mkdirSync(p14f, { mode: 0o700 });
+  expect(Array.from({ length: 22 }, () => next().claim())).toEqual(
+    Array.from({ length: 22 }, (_, i) => i + 1),
+  );
+  expect(() => next().claim()).toThrow();
+  expect(next().consumed).toBe(22);
+  // 42 + 22 = 64 of 65 combined: the 65th attempt stays the protected reserve.
+  expect([...all, p14f].reduce((n, d) => n + readdirSync(d).length, 0)).toBe(64);
 });
