@@ -331,6 +331,10 @@ test("synthesized text is plain, cited and numerically grounded; media resolves 
     "A [link](somewhere) in plain text.",
   ])
     fails(`root = Stack([Insight("${text}", ["e1"], "note")])`, "text");
+  // The rule that fired is named, never the text (P14F).
+  expect(() =>
+    ok('root = Stack([Insight("Visit orchids.com today please.", ["e1"], "note")])'),
+  ).toThrow(expect.objectContaining({ issue: "text", detail: "address" }));
   fails('root = Stack([Insight("Orchids grow tall.", ["e1"], "loud")])', "lang-core");
   fails('root = Stack([Figure("m3")])', "media");
   fails('root = Stack([Gallery(["m1","m1"])])', "duplicate");

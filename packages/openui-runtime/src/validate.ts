@@ -236,20 +236,25 @@ export function checkText(
   cited: readonly ReturnType<typeof resolveItem>[],
 ): string {
   if (typeof value !== "string") return reject("argument");
+  // The same rules as before, each named for identifier-only diagnostics (P14F).
   if (
     !value.trim() ||
     value !== value.trim() ||
     value.length > (schema.maxLength ?? 360) ||
-    value.length < (schema.minLength ?? 1) ||
-    [...value].some((c) => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127) ||
-    /[\u2028\u2029"\\<>`{}[\]|]/.test(value) ||
+    value.length < (schema.minLength ?? 1)
+  )
+    return reject("text", "length");
+  if ([...value].some((c) => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127))
+    return reject("text", "control");
+  if (/[\u2028\u2029"\\<>`{}[\]|]/.test(value)) return reject("text", "character");
+  if (
     /https?:|www\.|:\/\/|\]\(|[\w.+-]+@[\w-]+\.[a-z]{2,}|\b[\w-]+\.(?:com|org|net|io|dev|gov|edu)\b/i.test(
       value,
-    ) ||
-    INSTRUCTION.test(value) ||
-    SECRET.test(value)
+    )
   )
-    return reject("text");
+    return reject("text", "address");
+  if (INSTRUCTION.test(value)) return reject("text", "instruction");
+  if (SECRET.test(value)) return reject("text", "secret");
   const allowed = new Set(numbers(evidenceText(cited)));
   if (numbers(value).some((n) => !allowed.has(n))) reject("number");
   return value;

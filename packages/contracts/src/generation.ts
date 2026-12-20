@@ -213,11 +213,11 @@ export const gatewayAttemptSchema = z.strictObject({
     "output-limit",
   ]),
   previewErrors: count,
-  /** Identifier-only detail of a structure rejection: component names or a fixed label (P14F). */
+  /** Identifier-only detail of a structure or text rejection: component names or a rule label (P14F). */
   parserDetail: z
     .string()
     .regex(
-      /^(?:root|no-evidence|query-target|[A-Z][A-Za-z]{0,31}(?:>(?:[A-Z][A-Za-z]{0,31}|empty))?)$/,
+      /^(?:root|no-evidence|query-target|length|control|character|address|instruction|secret|[A-Z][A-Za-z]{0,31}(?:>(?:[A-Z][A-Za-z]{0,31}|empty))?)$/,
     )
     .nullable()
     .optional(),
