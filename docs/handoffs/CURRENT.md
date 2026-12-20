@@ -1,47 +1,34 @@
-# Phase 14G handoff · 20 December 2026
+# Phase 14H handoff · 21 December 2026
 
-**The Phase 14G sprint (AD-56) is implemented and verified offline and by replay on real pages. Live verification under AD-57: A and B completed. Awaiting owner review and a decision on live verification. Next authorized action: none. Submission production does not begin until the sprint is reviewed.**
+**Phase 14H (AD-58) completed one audit-and-correction cycle, verified offline and by replay on real public pages. No Gateway request was made; the ledger stands at 85 of 87 with the reserve intact. The defensible score is **13/15**, up from a baseline of 12/15: Usefulness 4, Interface fit 4, Polish 5. Final live acceptance is proposed in the report and is not approved. Next authorized action: none until the owner reviews. Phase 15 does not begin until then.**
 
-Remain on `phase-7-context`. No push, merge, amendment, dependency change, landing page, video or Phase 15 work.
+Remain on `phase-7-context`. No push, merge, amendment, dependency change or Phase 15 work.
 
-[Phase 14G report](../engineering/P14G_REPORT.md) · [Registry](../tasks/REGISTRY.md) · [Decision AD-56](../decisions/LOCK.md) · [Phase 14F report](../engineering/P14F_REPORT.md)
+[Phase 14H report](../engineering/P14H_REPORT.md) · [Registry](../tasks/REGISTRY.md) · [Decision AD-58](../decisions/LOCK.md) · [Phase 14G report](../engineering/P14G_REPORT.md)
 
 ## Done
 
-- **False staleness (P0).**
-  - A result carries onto a newer capture of the same document when every cited record is unchanged. The checks are content-addressed identity, material content and collection membership.
-  - Ten switches with injected page activity keep the result, with 1 generation.
-  - Edits to cited passages, navigation and closed tabs still invalidate.
-- **Atomic refinement (P1).** The previous result stays until the new one validates. Stop or failure restores it with a short note. Previews are labelled.
-- **Reliability.**
-  - Failures are classified in report section 3.
-  - The one repair now names the failing prop, its limit and its argument order, from the library schema.
-  - Retries and validation are unchanged, except that the Planner's pattern is now enforced.
-- **Objective-driven UI.**
-  - Plan `task` (semantic-v4), design policy `morph-design-v5` and the `Planner` (library `morph-v5`).
-  - Layout memory is kept per objective and per task.
-  - On Wikivoyage Kyoto, two objectives give two compositions (replay). Whether models choose them is not yet shown live.
-- **Prices.**
-  - Prices typeset in pieces are captured whole, with currency and decimals. Hidden text is never read and decimals are never guessed.
-  - Card variants align by label.
-  - On the real IKEA page, 15 of 15 records keep their prices (local capture).
+- **Baseline audit** in a clean profile, plus every recorded live result: **12/15**. There are 17 objections, and every one stays in the register (report section 2).
+- **Planner** (library `morph-v6`, policy `morph-design-v6`):
+  - A validator rule allows only items named in their evidence to be placed. Categories and tips go into "Good to know" notes.
+  - Items can be moved up and down within a day. Clear plan empties the plan, and Undo clear restores it until the next placement. Citations are preserved.
+- **Repair guidance.** A `number` rejection names its component prop, and the repair is told how to fix it.
 - **Copy.**
-  - "Showing all N items".
-  - Plain status messages.
-  - Workspace comparisons read "Side by side", "Not stated in this source" and "Only in S1".
-  - The new-tab line reads "The web gives you pages. MORPH turns them into tools."
-- **Gates.** See report section 8.
+  - Statistics and scope read as "the N items Morph read". The Stat description discourages bare counts.
+  - The unavailable state has a title per cause and a Show Original action.
+- **Workspace.** Comparison columns, "Only in" headings and tabs are named by page title, not host.
+- **State regressions F–J** are covered on real pages by replay (`p14h-state`). Regressions A–E were covered in P14G and still pass.
+- **Performance** is measured in report section 5. No local bottleneck exists; the wait is model time.
+- **Gates:** build, typecheck, lint (0 errors), 601 unit tests, E2E 83 passed with 0 failed, 17 opt-in replay tests, package, 4 packaged tests, and the production audit (no vulnerabilities).
 
-## Preserve
+## Open
 
-- **Ledger.**
-  - The ignored markers under `apps/api/` are P8 3, P9 11, P10 3, P12 7, P12V 3, P13 2, P14 7, P14D 6, P14F 21, correction 9 (`.p14fc-budget`) and rerun 6 (`.p14fr-budget`, closed by AD-57) and P14G 7 of 8 (`.p14g-budget`), for **85 of 87**. The last P14G claim is unused and cannot start a workflow.
-  - The protected 87th attempt is unused.
-- **Development configuration.** `apps/api/.env.local` still selects Hydrogen explicitly. Never copy or commit credentials.
-- **Retained rejections.** `apps/api/.planning-diagnostics/rejections.jsonl` (mode 0600, ignored) holds rejected plans only. Never commit it.
+- The live success rate after these changes is unmeasured.
+- The planner-entity rule, the number hint and the Stat guidance are not verified live.
+- Results do not survive a restart.
+- Most automatic article starts give similar explainers.
+- The toolbar shows Original while a workspace is open.
 
-## Decisions required
+## Next, if approved
 
-1. Review of the P14G sprint.
-2. Live verification is complete as far as the ledger allows (report section 9). A (Explorer) and B (Planner, chosen by the model) completed live and faithfully. C (IKEA) was not run live, and its prices are verified by local capture.
-3. Objective-aware retrieval for planning tasks. The current Kyoto planning pack is thin on attractions.
+The owner must approve, then AD-59 is recorded and a P14H ledger is created. The allowance is at most 8 attempts under ceiling 94, with 94 as the reserve. Use them for a multi-tab comparison with images, IKEA sofas live, and an unfamiliar page. The Kyoto pair is reused.
