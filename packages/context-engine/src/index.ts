@@ -305,10 +305,12 @@ function packResults(
   };
   pools.forEach((pool, index) => {
     // 1. The introduction: the first leading explanatory units, at most 30% of the share.
-    const lead = pool
+    // Taglines, hatnotes and bylines are short; prefer units of at least twenty words.
+    const leading = pool
       .filter((c) => c.lead !== null && c.hit.kind !== "heading")
-      .sort((a, b) => (a.lead ?? 0) - (b.lead ?? 0))
-      .slice(0, 2);
+      .sort((a, b) => (a.lead ?? 0) - (b.lead ?? 0));
+    const substantive = leading.filter((c) => (c.hit.text.match(/\S+/g)?.length ?? 0) >= 20);
+    const lead = (substantive.length ? substantive : leading).slice(0, 2);
     for (const c of lead) take(c, Math.floor(share * 0.3));
     // 2. Source media with captions, preferring sections the objective reaches, at most 15%.
     const reached = new Set(
@@ -434,7 +436,7 @@ export async function assembleContext(
         check();
         parts.push(verify(key, searchResultSchema.parse(await retrieve(key, r.terms.join(" ")))));
       }
-    const lead = outline ? verify(key, searchResultSchema.parse(await outline(key, 6))).hits : [];
+    const lead = outline ? verify(key, searchResultSchema.parse(await outline(key, 10))).hits : [];
     const shape = structure ? verify(key, searchResultSchema.parse(await structure(key))).hits : [];
     if (lead.some((h) => h.lexical !== 0) || shape.some((h) => h.lexical !== 0)) throw stale();
     extras.push({ requirements: parts, lead, structure: shape });

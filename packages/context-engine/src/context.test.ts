@@ -314,7 +314,7 @@ test("a workspace source without matches keeps leading content and an honest no-
     ]),
   );
   const outline = async (key: SearchResult["source"]["key"], limit: number) => {
-    expect([6, 12]).toContain(limit);
+    expect([10, 12]).toContain(limit);
     const found = leads.get(key.tabId) as SearchResult;
     return { ...found, hits: found.hits.slice(0, limit) };
   };
@@ -361,7 +361,9 @@ function article() {
     const section = order < 2 ? [] : order < 30 ? ["Overview"] : [sections[1 + (order % 3)] ?? ""];
     const text =
       order < 2
-        ? `Introduction ${order}: what the subject is.`
+        ? order === 0
+          ? "From the encyclopedia."
+          : `Introduction: the subject is a process that many organisms use, described here in enough words to explain what it is and why a reader should care ${order}.`
         : order < 30
           ? `subject subject subject repeated detail ${order} ${"x".repeat(600)}`
           : section[0] === "Stages"
@@ -437,7 +439,8 @@ test("seeks evidence for every objective requirement, the introduction and sourc
   expect(pack.requirements?.every((r) => r.matched > 0)).toBe(true);
   expect(pack.limitations).not.toContain("requirement-unmatched");
   const texts = pack.records.map((r) => r.text);
-  expect(texts.some((t) => t.startsWith("Introduction 0"))).toBe(true);
+  // The substantive introduction is kept even when a short tagline leads the page.
+  expect(texts.some((t) => t.startsWith("Introduction: the subject"))).toBe(true);
   expect(texts.some((t) => t.includes("stages"))).toBe(true);
   expect(texts.some((t) => t.includes("cell"))).toBe(true);
   expect(texts.some((t) => t.includes("earth"))).toBe(true);
