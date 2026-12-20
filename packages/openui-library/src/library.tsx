@@ -22,7 +22,7 @@ import {
 import { Collection, Control, Panels, QueryBar, Single, SourceHeading } from "./surface.js";
 
 /*
- * morph-v5 (P14G: Planner; morph-v4 in P14F corrections: Stat and Ranking; morph-v3 in P14D). Evidence leaves show captured text exactly. Experience components may carry
+ * morph-v6 (P14H: Planner notes and named items), morph-v5 (P14G: Planner; morph-v4 in P14F corrections: Stat and Ranking; morph-v3 in P14D). Evidence leaves show captured text exactly. Experience components may carry
  * short synthesized text (titles, summaries, labels), each bound to cited evidence aliases. The
  * application validator checks every string: no markup, links or instructions, and every number
  * must appear in the cited evidence. Images are registered asset ids (m1..m12), never addresses.
@@ -251,7 +251,7 @@ const Cards = defineComponent({
 const Planner = defineComponent({
   name: "Planner",
   description:
-    "A planning board for organizing a visit, a project or a choice: the user places each Topic into one of `lanes` numbered groups named by `lane` (e.g. lane Day, lanes 2 shows Day 1 and Day 2) or leaves it aside. Placement is the user's: never imply times, order, distances or feasibility. Use only when the objective asks to plan or organize.",
+    "A planning board for organizing a visit, a project or a choice: the user places each Topic into one of `lanes` numbered groups named by `lane` (e.g. lane Day, lanes 2 shows Day 1 and Day 2) or leaves it aside. Each placeable Topic is one named place, event, product or activity, titled as its passage names it; groups, categories and tips go in optional `notes`, never placed. Placement is the user's: never imply times, order, distances or feasibility. Use only when the objective asks to plan or organize.",
   props: z.object({
     title: text(2, 60),
     lane: z
@@ -261,6 +261,7 @@ const Planner = defineComponent({
       .regex(/^\p{L}[\p{L} ]*$/u),
     lanes: z.number().int().min(2).max(5),
     topics: z.array(Topic.ref).min(2).max(12),
+    notes: z.array(Topic.ref).min(1).max(6).optional(),
   }),
   component: ({ props }) => (
     <PlannerView
@@ -268,6 +269,7 @@ const Planner = defineComponent({
       lane={props.lane}
       lanes={props.lanes}
       topics={props.topics.map(topic)}
+      notes={props.notes?.map(topic) ?? []}
     />
   ),
 });

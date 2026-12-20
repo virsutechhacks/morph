@@ -50,8 +50,8 @@
       "description": "Comparable Topics as cards, with images when media ids are given."
     },
     "Planner": {
-      "signature": "Planner(title: string, lane: string, lanes: number, topics: Topic[])",
-      "description": "A planning board for organizing a visit, a project or a choice: the user places each Topic into one of `lanes` numbered groups named by `lane` (e.g. lane Day, lanes 2 shows Day 1 and Day 2) or leaves it aside. Placement is the user's: never imply times, order, distances or feasibility. Use only when the objective asks to plan or organize."
+      "signature": "Planner(title: string, lane: string, lanes: number, topics: Topic[], notes?: Topic[])",
+      "description": "A planning board for organizing a visit, a project or a choice: the user places each Topic into one of `lanes` numbered groups named by `lane` (e.g. lane Day, lanes 2 shows Day 1 and Day 2) or leaves it aside. Each placeable Topic is one named place, event, product or activity, titled as its passage names it; groups, categories and tips go in optional `notes`, never placed. Placement is the user's: never imply times, order, distances or feasibility. Use only when the objective asks to plan or organize."
     },
     "Relations": {
       "signature": "Relations(title: string, relations: Relation[])",
@@ -1391,6 +1391,14 @@
             "items": {
               "$ref": "#/$defs/Topic"
             }
+          },
+          "notes": {
+            "minItems": 1,
+            "maxItems": 6,
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Topic"
+            }
           }
         },
         "required": [
@@ -1400,7 +1408,7 @@
           "topics"
         ],
         "additionalProperties": false,
-        "description": "A planning board for organizing a visit, a project or a choice: the user places each Topic into one of `lanes` numbered groups named by `lane` (e.g. lane Day, lanes 2 shows Day 1 and Day 2) or leaves it aside. Placement is the user's: never imply times, order, distances or feasibility. Use only when the objective asks to plan or organize."
+        "description": "A planning board for organizing a visit, a project or a choice: the user places each Topic into one of `lanes` numbered groups named by `lane` (e.g. lane Day, lanes 2 shows Day 1 and Day 2) or leaves it aside. Each placeable Topic is one named place, event, product or activity, titled as its passage names it; groups, categories and tips go in optional `notes`, never placed. Placement is the user's: never imply times, order, distances or feasibility. Use only when the objective asks to plan or organize."
       },
       "Relations": {
         "type": "object",
@@ -1906,5 +1914,5 @@
       }
     }
   },
-  "id": "morph-v5"
+  "id": "morph-v6"
 }

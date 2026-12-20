@@ -544,72 +544,146 @@ export function PlannerView({
   lane,
   lanes,
   topics,
+  notes = [],
 }: {
   title: string;
   lane: string;
   lanes: number;
   topics: Topic[];
+  notes?: Topic[];
 }) {
   const id = useId();
+  // Placement and order are the user's alone, kept on this device; every item keeps its citations.
   const [placed, setPlaced] = useState<Record<string, number>>({});
+  const [order, setOrder] = useState<string[]>([]);
   const count = Math.max(2, Math.min(5, Math.trunc(lanes)));
   const keyOf = (t: Topic) => `${t.title}|${t.ids.join()}`;
+  const byKey = new Map(topics.map((t) => [keyOf(t), t]));
   const groups = Array.from({ length: count }, (_, i) => i + 1);
-  const cited = useItems(useMemo(() => topics.flatMap((t) => t.ids), [topics]));
-  const lanesOf = groups.map((n) => topics.filter((t) => placed[keyOf(t)] === n));
+  const cited = useItems(
+    useMemo(() => [...topics, ...notes].flatMap((t) => t.ids), [topics, notes]),
+  );
+  const laneKeys = (n: number) => order.filter((k) => placed[k] === n && byKey.has(k));
   const aside = topics.filter((t) => !placed[keyOf(t)]);
-  const place = (t: Topic, n: number) =>
+  const place = (t: Topic, n: number) => {
+    const key = keyOf(t);
     setPlaced((p) => {
       const next = { ...p };
-      if (n) next[keyOf(t)] = n;
-      else delete next[keyOf(t)];
+      if (n) next[key] = n;
+      else delete next[key];
       return next;
     });
-  const item = (t: Topic) => (
+    setOrder((o) => [...o.filter((k) => k !== key), ...(n ? [key] : [])]);
+  };
+  const move = (t: Topic, step: -1 | 1) => {
+    const key = keyOf(t);
+    const peers = laneKeys(placed[key] ?? 0);
+    const other = peers[peers.indexOf(key) + step];
+    if (!other) return;
+    setOrder((o) => o.map((k) => (k === key ? other : k === other ? key : k)));
+  };
+  const item = (t: Topic, position?: { index: number; of: number }) => (
     <li key={keyOf(t)} className="mu-plan-item">
       <PlannerItem topic={t} />
-      <fieldset className="mu-plan-choice" aria-label={`Place ${t.title}`}>
-        {[0, ...groups].map((n) => (
-          <label key={n}>
-            <input
-              type="radio"
-              name={`${id}-${keyOf(t)}`}
-              checked={(placed[keyOf(t)] ?? 0) === n}
-              onChange={() => place(t, n)}
-            />
-            <span>{n ? `${lane} ${n}` : "Not yet"}</span>
-          </label>
-        ))}
-      </fieldset>
+      <div className="mu-plan-controls">
+        <fieldset className="mu-plan-choice" aria-label={`Place ${t.title}`}>
+          {[0, ...groups].map((n) => (
+            <label key={n}>
+              <input
+                type="radio"
+                name={`${id}-${keyOf(t)}`}
+                checked={(placed[keyOf(t)] ?? 0) === n}
+                onChange={() => place(t, n)}
+              />
+              <span>{n ? `${lane} ${n}` : "Not yet"}</span>
+            </label>
+          ))}
+        </fieldset>
+        {position && position.of > 1 && (
+          <span className="mu-plan-move">
+            <button
+              type="button"
+              aria-label={`Move ${t.title} up`}
+              disabled={position.index === 0}
+              onClick={() => move(t, -1)}
+            >
+              ↑
+            </button>
+            <button
+              type="button"
+              aria-label={`Move ${t.title} down`}
+              disabled={position.index === position.of - 1}
+              onClick={() => move(t, 1)}
+            >
+              ↓
+            </button>
+          </span>
+        )}
+      </div>
     </li>
   );
+  const total = topics.length - aside.length;
   return (
     <section className="mu-planner" aria-labelledby={`${id}-title`}>
-      <h3 id={`${id}-title`}>{title}</h3>
+      <div className="mu-plan-head">
+        <h3 id={`${id}-title`}>{title}</h3>
+        {total > 0 && (
+          <button
+            type="button"
+            className="mu-plan-clear"
+            onClick={() => {
+              setPlaced({});
+              setOrder([]);
+            }}
+          >
+            Clear plan
+          </button>
+        )}
+      </div>
       <p className="mu-plan-note">
         Place each item yourself. The page gives no times, distances or opening hours, so nothing
         here is scheduled for you.
       </p>
       <div className="mu-plan-lanes">
-        {groups.map((n, i) => (
-          <section key={n} className="mu-plan-lane" aria-label={`${lane} ${n}`}>
-            <h4>
-              {lane} {n} <small>{lanesOf[i]?.length ?? 0}</small>
-            </h4>
-            {lanesOf[i]?.length ? (
-              <ul>{lanesOf[i]?.map(item)}</ul>
-            ) : (
-              <p className="mu-plan-empty">Nothing placed yet.</p>
-            )}
-          </section>
-        ))}
+        {groups.map((n) => {
+          const keys = laneKeys(n);
+          return (
+            <section key={n} className="mu-plan-lane" aria-label={`${lane} ${n}`}>
+              <h4>
+                {lane} {n} <small>{keys.length}</small>
+              </h4>
+              {keys.length ? (
+                <ul>
+                  {keys.map((k, index) => {
+                    const t = byKey.get(k);
+                    return t ? item(t, { index, of: keys.length }) : null;
+                  })}
+                </ul>
+              ) : (
+                <p className="mu-plan-empty">Nothing placed yet.</p>
+              )}
+            </section>
+          );
+        })}
       </div>
       {aside.length > 0 && (
         <section className="mu-plan-pool" aria-label="Not placed yet">
           <h4>
             To place <small>{aside.length}</small>
           </h4>
-          <ul>{aside.map(item)}</ul>
+          <ul>{aside.map((t) => item(t))}</ul>
+        </section>
+      )}
+      {notes.length > 0 && (
+        <section className="mu-plan-notes" aria-label="Good to know">
+          <h4>Good to know</h4>
+          <ul>
+            {notes.map((t) => (
+              <li key={keyOf(t)} className="mu-plan-item">
+                <PlannerItem topic={t} />
+              </li>
+            ))}
+          </ul>
         </section>
       )}
       <ScopeNote items={cited} />

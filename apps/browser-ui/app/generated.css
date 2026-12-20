@@ -1577,3 +1577,55 @@
   outline: 2px solid var(--morph-focus-ring);
   outline-offset: 1px;
 }
+.mu-plan-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.mu-plan-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.mu-plan-move {
+  display: inline-flex;
+  gap: 4px;
+}
+.mu-plan-move button,
+.mu-plan-clear {
+  min-width: 28px;
+  min-height: 24px;
+  padding: 2px 8px;
+  border: 1px solid var(--morph-border);
+  border-radius: 999px;
+  background: transparent;
+  font: inherit;
+  font-size: 12px;
+  color: var(--morph-text-secondary);
+  cursor: pointer;
+}
+.mu-plan-move button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.mu-plan-move button:focus-visible,
+.mu-plan-clear:focus-visible {
+  outline: 2px solid var(--morph-focus-ring);
+  outline-offset: 1px;
+}
+.mu-plan-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.mu-plan-notes h4 {
+  font-size: 14px;
+  font-weight: 600;
+}
+.mu-plan-notes ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+}
