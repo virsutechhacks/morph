@@ -644,3 +644,218 @@
 .mv .mv-variant button[aria-pressed="true"] {
   background: var(--morph-selected);
 }
+
+/* P14D amendment: content-aware skeleton loading. Geometry mirrors the experience components. */
+.mv-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.mv .mv-stop {
+  min-height: 28px;
+  padding: 4px 10px;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--morph-text-secondary-chrome);
+  border-color: var(--morph-border);
+  border-radius: 999px;
+  background: transparent;
+}
+.mv .mv-stop:hover {
+  color: var(--morph-text-primary);
+}
+.mk {
+  --mk-base: color-mix(in srgb, var(--morph-text-primary) 7%, var(--morph-canvas));
+  --mk-glint: color-mix(in srgb, var(--morph-text-primary) 3%, var(--morph-canvas));
+  display: grid;
+  gap: 56px;
+  animation: mk-in 320ms var(--morph-ease-standard, ease-out) both;
+}
+.mv-content > .mu + .mk {
+  margin-top: 56px;
+}
+.mk-block {
+  contain: layout paint;
+}
+.mk-stack {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  min-width: 0;
+}
+.mk-gap {
+  margin-top: 12px;
+}
+.mk-line,
+.mk-box {
+  display: block;
+  border-radius: 6px;
+  background: linear-gradient(
+      100deg,
+      transparent 20%,
+      var(--mk-glint) 40%,
+      var(--mk-glint) 50%,
+      transparent 70%
+    )
+    var(--mk-base);
+  background-size: 220% 100%;
+  animation: mk-shimmer 1.6s linear infinite;
+}
+.mk-line {
+  height: 12px;
+  width: 100%;
+}
+.mk-box {
+  border-radius: 12px;
+}
+.mk-hero {
+  display: grid;
+  gap: 48px;
+  align-items: center;
+  min-height: 300px;
+}
+.mk-hero[data-media] {
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+}
+.mk-hero-media {
+  aspect-ratio: 3 / 2;
+  width: 100%;
+}
+.mk-rail {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+.mk-pill {
+  flex: 1;
+  height: 44px;
+  border-radius: 10px;
+}
+.mk-panel,
+.mk-mediatext,
+.mk-explorer {
+  display: grid;
+  gap: 32px;
+  margin-top: 8px;
+}
+.mk-panel {
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+}
+.mk-panel-media,
+.mk-media {
+  aspect-ratio: 4 / 3;
+  width: 100%;
+}
+.mk-mediatext {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.mk-explorer {
+  grid-template-columns: minmax(200px, 0.8fr) minmax(0, 2fr);
+}
+.mk-item {
+  height: 56px;
+  border-radius: 10px;
+}
+.mk-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 24px;
+  margin-top: 8px;
+}
+.mk-card-media {
+  aspect-ratio: 16 / 10;
+  width: 100%;
+}
+.mk-row {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 24px;
+  padding-block: 10px;
+}
+.mk-bar {
+  height: 48px;
+}
+/* Validated blocks arrive in place, with a short settle rather than a flash. */
+.mv[data-state="streaming"] .mu-stack > * {
+  animation: mk-arrive 280ms var(--morph-ease-standard, ease-out) both;
+}
+@keyframes mk-shimmer {
+  from {
+    background-position: 120% 0;
+  }
+  to {
+    background-position: -120% 0;
+  }
+}
+@keyframes mk-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes mk-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mk,
+  .mk-line,
+  .mk-box,
+  .mv[data-state="streaming"] .mu-stack > * {
+    animation: none;
+  }
+}
+@container (max-width: 760px) {
+  .mk {
+    gap: 40px;
+  }
+  .mk-hero[data-media],
+  .mk-panel,
+  .mk-mediatext,
+  .mk-explorer {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mk-hero {
+    gap: 24px;
+    min-height: 0;
+  }
+  .mk-hero-media {
+    order: -1;
+    aspect-ratio: 16 / 9;
+  }
+  .mk-rail {
+    overflow: hidden;
+  }
+  .mk-pill {
+    min-width: 96px;
+  }
+}
+/* Failure: calm, actionable, never an endless skeleton. */
+.mv-failure {
+  padding: 48px 0 24px;
+}
+.mv-failure[data-kind="cancelled"] svg {
+  color: var(--morph-text-secondary-chrome);
+}
+.mv-failure-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 20px;
+}
+.mv .mv-failure-actions .mv-primary {
+  background: var(--morph-accent);
+  color: var(--morph-accent-foreground);
+  border-color: transparent;
+}

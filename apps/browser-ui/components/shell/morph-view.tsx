@@ -9,12 +9,39 @@ import {
   type TabSnapshot,
 } from "@morph/contracts";
 import { Generated } from "@morph/openui-runtime";
-import { ArrowUpRight, BookOpen, RefreshCw, X } from "lucide-react";
-import { Component, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { ArrowUpRight, BookOpen, RefreshCw, Square, X } from "lucide-react";
+import {
+  Component,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { getBridge } from "../../lib/bridge";
+import {
+  measureProfile,
+  rememberedProfile,
+  rememberProfile,
+  semanticProfile,
+} from "../../lib/layout-profile";
 import { autoMorphCommand, useShell } from "../../lib/store";
 import { Favicon } from "./favicon";
-import { Failure, Progress } from "./progress";
+import { MorphSkeleton } from "./morph-skeleton";
+import { Failure } from "./progress";
+
+const BUSY = ["capturing", "analyzing", "generating", "streaming", "loading"];
+/** Without any frame from main for this long, a busy view reports failure instead of waiting. */
+const SILENCE_MS = 100_000;
+/** One calm, non-technical announcement per stage for assistive technology. */
+const announce: Record<string, string> = {
+  capturing: "Morphing this page.",
+  analyzing: "Morphing this page.",
+  generating: "Preparing the interface.",
+  streaming: "The interface is appearing.",
+  loading: "Loading more from the page.",
+};
 
 function identity(tab: TabSnapshot) {
   return {
@@ -102,7 +129,10 @@ function MorphView({ tab, visible }: { tab: TabSnapshot; visible: boolean }) {
   const [variant, setVariant] = useState<{ generation: string; candidate: boolean } | null>(null);
   const [consent, setConsent] = useState(false);
   const latest = useRef<MorphEvent | undefined>(undefined);
-  const since = useRef(0);
+  const heard = useRef(0);
+  const [silent, setSilent] = useState<string | null>(null);
+  const content = useRef<HTMLDivElement>(null);
+  const [rendered, setRendered] = useState(0);
   const autoMorph = useShell((s) => s.autoMorph);
   const openOverlay = useShell((s) => s.openOverlay);
   const { id, pageInstanceId, navigationEpoch } = tab;
@@ -136,7 +166,6 @@ function MorphView({ tab, visible }: { tab: TabSnapshot; visible: boolean }) {
           next.generationId !== old?.generationId
         ) {
           latest.current = next;
-          since.current = Date.now();
         } else {
           if (
             !old ||
@@ -151,6 +180,9 @@ function MorphView({ tab, visible }: { tab: TabSnapshot; visible: boolean }) {
           latest.current = { ...old, ...next };
           if (next.state === "failed" || next.state === "cancelled") latest.current = next;
         }
+        heard.current = Date.now();
+        // Pipeline timings stay available to diagnostics, never in the normal view.
+        performance.mark(`morph.${latest.current?.state ?? "unknown"}`);
         setEvent(latest.current);
       }),
     [id, pageInstanceId, navigationEpoch],
@@ -172,15 +204,80 @@ function MorphView({ tab, visible }: { tab: TabSnapshot; visible: boolean }) {
         : Promise.resolve<MediaResult>({ status: "unavailable", asset, reason: "stale" }),
     [tabId, page, epoch, generationId],
   );
+  const state = event?.state;
+  const busyNow = !!state && BUSY.includes(state);
+  // Never an indefinite skeleton: a busy view with no frame from main eventually fails visibly.
+  useEffect(() => {
+    if (!busyNow || !generationId) return;
+    setSilent(null);
+    const timer = setInterval(() => {
+      if (Date.now() - heard.current > SILENCE_MS) setSilent(generationId);
+    }, 2000);
+    return () => clearInterval(timer);
+  }, [busyNow, generationId]);
+  // Progressive replacement: count validated top-level blocks already on screen.
+  const streamingNow = state === "streaming";
+  useEffect(() => {
+    const root = content.current;
+    if (!root || !streamingNow) return;
+    const count = () => setRendered(root.querySelector(".mu-stack")?.children.length ?? 0);
+    count();
+    const observer = new MutationObserver(count);
+    observer.observe(root, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, [streamingNow]);
+  // Remember the validated structure of this page for the next skeleton (no content kept).
+  const url = tab.url;
+  const completedProgram = state === "completed" ? event?.program : undefined;
+  useEffect(() => {
+    if (!completedProgram || !visible) return;
+    const timer = setTimeout(() => {
+      const stack = content.current?.querySelector(".mu-stack");
+      if (stack && stack.getBoundingClientRect().height > 0) {
+        const profile = measureProfile(stack);
+        if (profile) rememberProfile(url, profile);
+      }
+    }, 1500);
+    return () => clearTimeout(timer);
+  }, [completedProgram, visible, url]);
+  // Read once per generation, so a profile remembered by the previous result applies to a refresh.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: generationId deliberately re-reads storage
+  const remembered = useMemo(() => rememberedProfile(url), [url, generationId]);
+  const intentNow = event?.intent;
+  const packNow = event?.pack;
+  const profile = useMemo(
+    () => remembered ?? semanticProfile(packNow, intentNow),
+    [remembered, packNow, intentNow],
+  );
+  const cancel = useCallback(() => {
+    if (generationId)
+      void command({
+        tabId,
+        pageInstanceId: page,
+        navigationEpoch: epoch,
+        type: "cancel",
+        generationId,
+      });
+  }, [tabId, page, epoch, generationId]);
+  // Keyboard cancellation while this view is busy and nothing else owns Escape.
+  useEffect(() => {
+    if (!visible || !busyNow) return;
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented || useShell.getState().overlay) return;
+      e.preventDefault();
+      cancel();
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [visible, busyNow, cancel]);
   if (!visible && !event) return null;
   const showCandidate =
     !!event?.benchmark?.program && variant?.generation === event.generationId && variant.candidate;
-  const busy =
-    event && ["capturing", "analyzing", "generating", "streaming", "loading"].includes(event.state);
+  const stalled = !!event && silent === event.generationId && busyNow;
+  const busy = busyNow && !stalled;
   const ready = event?.state === "completed";
   const pack = event?.pack;
   const collections = event?.collections ?? [];
-  const source = pack?.sources[0];
   const enabled = visible && ready;
   const err =
     api?.state !== "ready"
@@ -222,7 +319,15 @@ function MorphView({ tab, visible }: { tab: TabSnapshot; visible: boolean }) {
       consent: true,
     });
   };
-  const terminal = event && ["failed", "cancelled", "stale"].includes(event.state);
+  const retry = () => {
+    if (consent && goal && !err) return start();
+    const form = content.current
+      ?.closest(".mv")
+      ?.querySelector<HTMLInputElement>("footer input[aria-label='Objective']");
+    form?.focus();
+    useShell.getState().showMessage("Confirm sending this page below to try again.");
+  };
+  const terminal = stalled || (event && ["failed", "cancelled", "stale"].includes(event.state));
   let origin: string | null = null;
   try {
     origin = tab.url?.startsWith("https:") ? new URL(tab.url).origin : null;
@@ -329,11 +434,17 @@ function MorphView({ tab, visible }: { tab: TabSnapshot; visible: boolean }) {
           <b>{tab.title || tab.url}</b>
           <span>{tab.url}</span>
         </div>
-        {source && (
-          <small>
-            {new Date(source.capturedAt).toLocaleTimeString()} · {source.coverage.status} capture
-            {pack?.truncated ? " · selected excerpts" : ""}
-          </small>
+        {busy && event?.state !== "loading" && (
+          <button
+            type="button"
+            className="mv-stop"
+            onClick={cancel}
+            aria-keyshortcuts="Escape"
+            title="Stop (Esc)"
+          >
+            <Square size={12} aria-hidden fill="currentColor" />
+            Stop
+          </button>
         )}
         {ready && event?.benchmark && (
           <fieldset className="mv-variant" aria-label="Generation model">
@@ -375,42 +486,33 @@ function MorphView({ tab, visible }: { tab: TabSnapshot; visible: boolean }) {
         <>
           <div className="mv-body">
             <div className="mv-scroll">
-              <div className="mv-content">
-                {busy && event.state !== "loading" && (
-                  <Progress state={event.state} since={since.current} />
-                )}
-                {(event.message || busy || terminal) && (
-                  <div className="mv-status" role="status">
-                    {event.state === "failed" ? (
-                      <Failure message={event.message} />
-                    ) : (
+              <div className="mv-content" ref={content}>
+                <p className="mv-sr" role="status" aria-live="polite">
+                  {busy ? (announce[event.state] ?? "") : ""}
+                </p>
+                {terminal ? (
+                  <Failure
+                    kind={stalled ? "failed" : (event.state as "failed" | "cancelled" | "stale")}
+                    message={stalled ? "No response from the desktop process." : event.message}
+                    onRetry={retry}
+                    onOriginal={() => void switchView(tab, "original")}
+                  />
+                ) : (
+                  !busy &&
+                  event.message && (
+                    <div className="mv-status" role="status">
                       <span>
                         {event.automatic ? "Auto Morph · " : ""}
                         {event.message}
                       </span>
-                    )}
-                    {terminal && (
-                      <button type="button" onClick={start} disabled={!goal || !!err || !consent}>
-                        <RefreshCw size={16} />
-                        Try again
-                      </button>
-                    )}
-                    {busy && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          void command({
-                            ...identity(tab),
-                            type: "cancel",
-                            generationId: event.generationId,
-                          })
-                        }
-                      >
-                        Stop
-                      </button>
-                    )}
-                  </div>
+                    </div>
+                  )
                 )}
+                {busy &&
+                  event.state !== "loading" &&
+                  !(event.program && event.state === "streaming") && (
+                    <MorphSkeleton blocks={profile.blocks} />
+                  )}
                 {pack &&
                   event.program &&
                   ["streaming", "completed", "loading", "stale"].includes(event.state) && (
@@ -438,6 +540,12 @@ function MorphView({ tab, visible }: { tab: TabSnapshot; visible: boolean }) {
                       />
                     </RenderBoundary>
                   )}
+                {event.state === "streaming" && event.program && (
+                  <MorphSkeleton
+                    blocks={profile.blocks}
+                    offset={Math.min(rendered, profile.blocks.length - 1)}
+                  />
+                )}
                 {ready && !event.program?.includes("LoadMore(") && (
                   <button type="button" className="mv-load" onClick={load}>
                     Load more

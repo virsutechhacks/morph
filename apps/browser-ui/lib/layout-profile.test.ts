@@ -1,0 +1,74 @@
+import type { ContextPack, MorphEvent } from "@morph/contracts";
+import { expect, test } from "vitest";
+import { pageKey, rememberedProfile, rememberProfile, semanticProfile } from "./layout-profile";
+
+const image = { kind: "image", region: "main", instructionLike: false } as const;
+const pack = (images: number) =>
+  ({
+    records: Array.from({ length: images }, (_, i) => ({
+      ...image,
+      text: `Figure ${i}`,
+      headings: [],
+      fields: [],
+      reference: { presence: "present" },
+      media: { src: `https://upload.example.org/${i}.png`, caption: null, alt: null },
+    })),
+  }) as unknown as ContextPack;
+type Intent = NonNullable<MorphEvent["intent"]>;
+const intent = (extra: Partial<Intent>) =>
+  ({
+    pageKind: "article",
+    presentation: "exploration",
+    groups: [],
+    interactions: [],
+    relationships: [],
+    uncertainty: [],
+    unsupported: [],
+    ...extra,
+  }) as Intent;
+
+test("page keys hash origin and path, never revealing the address", () => {
+  const key = pageKey("https://en.wikipedia.org/wiki/Photosynthesis?x=1#top");
+  expect(key).toBe(pageKey("https://en.wikipedia.org/wiki/Photosynthesis"));
+  expect(key).not.toContain("wikipedia");
+  expect(pageKey("https://en.wikipedia.org/wiki/Pluto")).not.toBe(key);
+  expect(pageKey("not a url")).toBeNull();
+});
+
+test("semantic geometry follows what is known: nothing, then the pack, then the plan", () => {
+  expect(semanticProfile(undefined, undefined).blocks.map((b) => b.kind)).toEqual([
+    "hero-media",
+    "section",
+    "media",
+  ]);
+  expect(semanticProfile(pack(0), undefined).blocks[0]?.kind).toBe("hero");
+  const process = semanticProfile(
+    pack(3),
+    intent({ pattern: "explainer", stages: ["e1", "e2", "e3"], media: ["m1", "m2"] }),
+  );
+  expect(process.blocks.map((b) => b.kind)).toEqual(["hero-media", "process", "media", "explorer"]);
+  expect(process.blocks[1]?.count).toBe(3);
+  expect(
+    semanticProfile(
+      pack(1),
+      intent({
+        pattern: "comparison",
+        coverage: [{ requirement: "r1", status: "partial", evidence: [] }],
+      }),
+    ).blocks.map((b) => b.kind),
+  ).toEqual(["hero-media", "cards", "coverage"]);
+});
+
+test("remembered profiles hold structure only and reject anything else", () => {
+  const url = "https://example.org/article";
+  expect(rememberedProfile(url)).toBeNull();
+  rememberProfile(url, { version: 1, blocks: [{ kind: "hero-media", height: 420 }] });
+  expect(rememberedProfile(`${url}?again`)).toEqual({
+    version: 1,
+    blocks: [{ kind: "hero-media", height: 420 }],
+  });
+  const other = "https://example.org/other";
+  rememberProfile(other, { version: 1, blocks: [{ kind: "script" }] } as never);
+  rememberProfile(other, { version: 1, blocks: [] });
+  expect(rememberedProfile(other)).toBeNull();
+});

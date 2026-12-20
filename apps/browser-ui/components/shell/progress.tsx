@@ -66,23 +66,65 @@ export function Progress({ state, since }: { state: string; since: number }) {
   );
 }
 
-export function Failure({ message, workspace = false }: { message: string; workspace?: boolean }) {
+const copy = {
+  failed: {
+    title: "Morph couldn’t finish this page",
+    body: "Your page is unchanged. Try again, or keep reading the original.",
+  },
+  cancelled: {
+    title: "Stopped",
+    body: "Nothing was changed. You can start again whenever you like.",
+  },
+  stale: {
+    title: "The page changed",
+    body: "This result no longer matches the page. Refresh to use the latest content.",
+  },
+} as const;
+export function Failure({
+  message,
+  workspace = false,
+  kind = "failed",
+  onRetry,
+  onOriginal,
+}: {
+  message: string;
+  workspace?: boolean;
+  kind?: keyof typeof copy;
+  onRetry?: () => void;
+  onOriginal?: () => void;
+}) {
+  const text = workspace
+    ? {
+        title: "The workspace couldn’t be created",
+        body: "Review the selected sources and try again. You can still browse each tab.",
+      }
+    : copy[kind];
   return (
-    <div className="mv-failure">
+    <div className="mv-failure" data-kind={kind} role={kind === "failed" ? "alert" : "status"}>
       <CircleAlert size={20} aria-hidden />
       <div>
-        <h2>
-          {workspace ? "The workspace couldn’t be created" : "Morph couldn’t finish this page"}
-        </h2>
-        <p>
-          {workspace
-            ? "Review the selected sources and try again. You can still browse each tab."
-            : "You can return to Original now. To try again, review your objective and confirm sharing below."}
-        </p>
-        <details>
-          <summary>Technical details</summary>
-          <p>{message}</p>
-        </details>
+        <h2>{text.title}</h2>
+        <p>{text.body}</p>
+        {(onRetry || onOriginal) && (
+          <div className="mv-failure-actions">
+            {onRetry && (
+              <button type="button" className="mv-primary" onClick={onRetry}>
+                {kind === "stale" ? "Refresh" : "Try again"}
+              </button>
+            )}
+            {onOriginal && (
+              <button type="button" onClick={onOriginal}>
+                Back to original
+              </button>
+            )}
+          </div>
+        )}
+        {kind === "failed" && message && (
+          <details>
+            <summary>Technical details</summary>
+            <p>{message}</p>
+          </details>
+        )}
       </div>
     </div>
   );
