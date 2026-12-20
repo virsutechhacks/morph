@@ -292,6 +292,26 @@ The owner commissioned a sprint against an independent judging assessment (10/15
 - **Copy.** Collection counts, status messages and the workspace describe results in plain language. What was sent stays listed in Sources, and partial coverage, unproven pairings and failures stay visible.
 - **Live verification.** Not authorized by this decision. Any new attempt needs an explicit owner decision on a ceiling above 80 (see the P14G report, section 9).
 
+## AD-57 — Phase 14G live verification (owner authorization, 2026-12-20)
+
+The owner approved up to eight live attempts to verify the P14G sprint.
+
+- **Ledger, read before the request.**
+  - The ledger held exactly 78 claims: P8 3, P9 11, P10 3, P12 7, P12V 3, P13 2, P14 7, P14D 6, P14F 21, correction 9 and rerun 6.
+  - The AD-55 rerun claim 79 was unused and the 80th, the protected reserve, untouched.
+- **Budget.**
+  - The rerun ledger is closed at exactly 6.
+  - A P14G ledger (`.p14g-budget`) allows 8 claims, combined 79–86, under a combined ceiling of 87. The 87th attempt is the protected reserve.
+  - P14G claims require every earlier ledger exactly as recorded. Development dispatch spends only P14G claims (`MORPH_P14G_AUTHORIZED=yes`), and earlier phase flags no longer dispatch.
+- **Workflows.**
+  - **A.** Wikivoyage Kyoto, objective "Help me understand Kyoto's districts, attractions and important cultural sites."
+  - **B.** The same page, objective "Help me organize a two-day visit using the information available on this page."
+  - **C.** IKEA sofas, browse and compare.
+- **Rules.**
+  - The currently approved promotional-free models only: Flash for analysis and Neon for generation (AD-54).
+  - Every attempt counts, including repairs. There is no paid model, BYOK, provider switch, fallback or implicit retry.
+  - Stop on any authentication, billing, quota or promotional-eligibility refusal.
+
 ## Change control
 
-A proposal requires an ID, problem/evidence, options, selected outcome, owner/orchestrator approval, impacted contracts and migration/test plan. Record the approved decision before implementing. Agents cannot approve their own proposal. Schedules do not amend this document. Implementation is authorized only by recorded decisions (currently AD-56 for the Phase 14G sprint; AD-55 still governs development dispatch). Phase 0 decision register: docs/decisions/OPEN_ITEMS.md. Candidate versions and the pending experiments: docs/decisions/COMPATIBILITY.md (candidates, not locked).
+A proposal requires an ID, problem/evidence, options, selected outcome, owner/orchestrator approval, impacted contracts and migration/test plan. Record the approved decision before implementing. Agents cannot approve their own proposal. Schedules do not amend this document. Implementation is authorized only by recorded decisions (currently AD-56 for the Phase 14G sprint and AD-57 for its live verification and development dispatch). Phase 0 decision register: docs/decisions/OPEN_ITEMS.md. Candidate versions and the pending experiments: docs/decisions/COMPATIBILITY.md (candidates, not locked).
