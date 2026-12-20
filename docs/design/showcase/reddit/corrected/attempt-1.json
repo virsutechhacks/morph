@@ -48,10 +48,7 @@
         "matched": 22
       }
     ],
-    "limitations": [
-      "partial-capture",
-      "requirement-unmatched"
-    ]
+    "limitations": ["partial-capture", "requirement-unmatched"]
   },
   "intent": {
     "pageKind": "listing",
@@ -59,20 +56,13 @@
     "groups": [
       {
         "role": "topic",
-        "evidence": [
-          "e8"
-        ]
+        "evidence": ["e8"]
       }
     ],
     "interactions": [],
     "relationships": [],
-    "uncertainty": [
-      "incomplete",
-      "missing"
-    ],
-    "unsupported": [
-      "missing-evidence"
-    ],
+    "uncertainty": ["incomplete", "missing"],
+    "unsupported": ["missing-evidence"],
     "pattern": "explainer",
     "primary": [],
     "stages": [],

@@ -119,11 +119,7 @@
         "matched": 0
       }
     ],
-    "limitations": [
-      "missing-values",
-      "mixed-units",
-      "requirement-unmatched"
-    ]
+    "limitations": ["missing-values", "mixed-units", "requirement-unmatched"]
   },
   "intent": {
     "pageKind": "listing",
@@ -131,12 +127,7 @@
     "groups": [
       {
         "role": "topic",
-        "evidence": [
-          "e1.2",
-          "e2.2",
-          "e3.2",
-          "e4.2"
-        ]
+        "evidence": ["e1.2", "e2.2", "e3.2", "e4.2"]
       },
       {
         "role": "metric",
@@ -172,11 +163,7 @@
         ]
       }
     ],
-    "interactions": [
-      "filter",
-      "sort",
-      "inspect-source"
-    ],
+    "interactions": ["filter", "sort", "inspect-source"],
     "relationships": [
       {
         "intent": "compare",
@@ -214,43 +201,22 @@
         "right": "e4.6"
       }
     ],
-    "uncertainty": [
-      "incomplete"
-    ],
+    "uncertainty": ["incomplete"],
     "unsupported": [],
     "pattern": "collection",
-    "primary": [
-      "e1.2",
-      "e2.2",
-      "e3.2",
-      "e4.2"
-    ],
+    "primary": ["e1.2", "e2.2", "e3.2", "e4.2"],
     "stages": [],
     "media": [],
     "coverage": [
       {
         "requirement": "r1",
         "status": "supported",
-        "evidence": [
-          "e1.2",
-          "e2.2",
-          "e3.2",
-          "e4.2"
-        ]
+        "evidence": ["e1.2", "e2.2", "e3.2", "e4.2"]
       },
       {
         "requirement": "r2",
         "status": "supported",
-        "evidence": [
-          "e1.0",
-          "e1.2",
-          "e2.0",
-          "e2.2",
-          "e3.0",
-          "e3.2",
-          "e4.0",
-          "e4.2"
-        ]
+        "evidence": ["e1.0", "e1.2", "e2.0", "e2.2", "e3.0", "e3.2", "e4.0", "e4.2"]
       },
       {
         "requirement": "r3",

@@ -149,10 +149,7 @@
         "matched": 0
       }
     ],
-    "limitations": [
-      "missing-values",
-      "requirement-unmatched"
-    ]
+    "limitations": ["missing-values", "requirement-unmatched"]
   },
   "intent": {
     "pageKind": "listing",
@@ -160,60 +157,30 @@
     "groups": [
       {
         "role": "topic",
-        "evidence": [
-          "e1"
-        ]
+        "evidence": ["e1"]
       },
       {
         "role": "entity",
-        "evidence": [
-          "e3.0",
-          "e3.1",
-          "e3.3"
-        ]
+        "evidence": ["e3.0", "e3.1", "e3.3"]
       },
       {
         "role": "entity",
-        "evidence": [
-          "e4.0",
-          "e4.1",
-          "e4.3",
-          "e4.4"
-        ]
+        "evidence": ["e4.0", "e4.1", "e4.3", "e4.4"]
       },
       {
         "role": "entity",
-        "evidence": [
-          "e5.0",
-          "e5.1",
-          "e5.3",
-          "e5.4"
-        ]
+        "evidence": ["e5.0", "e5.1", "e5.3", "e5.4"]
       },
       {
         "role": "entity",
-        "evidence": [
-          "e6.0",
-          "e6.1",
-          "e6.3",
-          "e6.4"
-        ]
+        "evidence": ["e6.0", "e6.1", "e6.3", "e6.4"]
       },
       {
         "role": "entity",
-        "evidence": [
-          "e7.0",
-          "e7.1",
-          "e7.3"
-        ]
+        "evidence": ["e7.0", "e7.1", "e7.3"]
       }
     ],
-    "interactions": [
-      "filter",
-      "sort",
-      "select",
-      "inspect-source"
-    ],
+    "interactions": ["filter", "sort", "select", "inspect-source"],
     "relationships": [
       {
         "intent": "inspect-together",
@@ -261,46 +228,22 @@
         "right": "e7.0"
       }
     ],
-    "uncertainty": [
-      "incomplete"
-    ],
-    "unsupported": [
-      "missing-evidence"
-    ],
+    "uncertainty": ["incomplete"],
+    "unsupported": ["missing-evidence"],
     "pattern": "issues",
-    "primary": [
-      "e1",
-      "e3.0",
-      "e4.0",
-      "e5.0",
-      "e6.0",
-      "e7.0"
-    ],
+    "primary": ["e1", "e3.0", "e4.0", "e5.0", "e6.0", "e7.0"],
     "stages": [],
     "media": [],
     "coverage": [
       {
         "requirement": "r1",
         "status": "supported",
-        "evidence": [
-          "e1",
-          "e3.0",
-          "e4.0",
-          "e5.0",
-          "e6.0",
-          "e7.0"
-        ]
+        "evidence": ["e1", "e3.0", "e4.0", "e5.0", "e6.0", "e7.0"]
       },
       {
         "requirement": "r2",
         "status": "supported",
-        "evidence": [
-          "e3.0",
-          "e4.0",
-          "e5.0",
-          "e6.0",
-          "e7.0"
-        ]
+        "evidence": ["e3.0", "e4.0", "e5.0", "e6.0", "e7.0"]
       },
       {
         "requirement": "r3",
@@ -355,13 +298,9 @@
     "unavailable": 0
   },
   "computed": {
-    "stats": [
-      "25\nCaptured issues\nCount over 25 captured records."
-    ],
+    "stats": ["25\nCaptured issues\nCount over 25 captured records."],
     "ranking": [],
-    "scope": [
-      "25 captured records · 5 sent to the model"
-    ]
+    "scope": ["25 captured records · 5 sent to the model"]
   },
   "interaction": "Explorer: selected topic 2",
   "narrowOverflow": false,
