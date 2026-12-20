@@ -556,6 +556,8 @@ export function PlannerView({
   // Placement and order are the user's alone, kept on this device; every item keeps its citations.
   const [placed, setPlaced] = useState<Record<string, number>>({});
   const [order, setOrder] = useState<string[]>([]);
+  // Clearing can be undone until the next placement (HIG: let people reverse recent actions).
+  const [cleared, setCleared] = useState<{ placed: Record<string, number>; order: string[] }>();
   const count = Math.max(2, Math.min(5, Math.trunc(lanes)));
   const keyOf = (t: Topic) => `${t.title}|${t.ids.join()}`;
   const byKey = new Map(topics.map((t) => [keyOf(t), t]));
@@ -567,6 +569,7 @@ export function PlannerView({
   const aside = topics.filter((t) => !placed[keyOf(t)]);
   const place = (t: Topic, n: number) => {
     const key = keyOf(t);
+    setCleared(undefined);
     setPlaced((p) => {
       const next = { ...p };
       if (n) next[key] = n;
@@ -627,17 +630,32 @@ export function PlannerView({
     <section className="mu-planner" aria-labelledby={`${id}-title`}>
       <div className="mu-plan-head">
         <h3 id={`${id}-title`}>{title}</h3>
-        {total > 0 && (
+        {total > 0 ? (
           <button
             type="button"
             className="mu-plan-clear"
             onClick={() => {
+              setCleared({ placed, order });
               setPlaced({});
               setOrder([]);
             }}
           >
             Clear plan
           </button>
+        ) : (
+          cleared && (
+            <button
+              type="button"
+              className="mu-plan-clear"
+              onClick={() => {
+                setPlaced(cleared.placed);
+                setOrder(cleared.order);
+                setCleared(undefined);
+              }}
+            >
+              Undo clear
+            </button>
+          )
         )}
       </div>
       <p className="mu-plan-note">

@@ -106,10 +106,17 @@ test("objective B on the same page builds a planner the user arranges", async ()
     expect(await entry.locator(".mu-cite").count()).toBeGreaterThan(0);
   await planner.getByRole("button", { name: "Clear plan" }).click();
   await expect(planner.locator(".mu-plan-pool .mu-plan-item")).toHaveCount(4);
+  // Clearing can be undone, restoring the same days and order (P14H).
+  await planner.getByRole("button", { name: "Undo clear" }).click();
+  await expect(day1.locator(".mu-plan-body b")).toHaveText(["Kinkaku-ji", "Kiyomizu-dera"]);
+  await planner.getByRole("button", { name: "Clear plan" }).click();
+  await expect(planner.locator(".mu-plan-pool .mu-plan-item")).toHaveCount(4);
   await planner
     .getByRole("group", { name: "Place Kiyomizu-dera" })
     .getByRole("radio", { name: "Day 1" })
     .check();
+  // A new placement ends the chance to undo the clear.
+  await expect(planner.getByRole("button", { name: "Undo clear" })).toHaveCount(0);
   // No time, distance or opening hour appears anywhere in the composition.
   const text = (await view.locator(".mv-result").textContent()) ?? "";
   expect(text).not.toMatch(
