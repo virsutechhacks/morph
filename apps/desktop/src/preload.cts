@@ -49,6 +49,7 @@ const bridge: MorphBridge = {
         return Promise.resolve(noGesture);
       return invoke("workspace:command", request);
     },
+    media: (request) => invoke("workspace:media", request),
     list: () => invoke("workspace:list"),
     onProgress: (listener) => subscribe("workspace:progress", listener),
   },

@@ -286,6 +286,10 @@ function registerIpc(): void {
   handle("morph:command", (command) => done(() => morph.command(command)));
   handle("morph:media", async (request) => ({ ok: true, value: await morph.media(request) }));
   handle("workspace:command", (command) => done(() => workspaces.command(command)));
+  handle("workspace:media", async (request) => ({
+    ok: true,
+    value: await workspaces.media(request),
+  }));
   handle("workspace:list", () => ({ ok: true, value: workspaces.list() }));
   handle("app:get-info", () => {
     const info: AppInfo = appInfoSchema.parse({
@@ -444,6 +448,8 @@ void app.whenReady().then(() => {
   leases = new ObservationLeases(capture);
   const observe = leases.for("morph");
   const mediaPorts = electronMediaPorts(browsingSession().getUserAgent());
+  // One resolver for Morph and workspaces: one bounded cache and one retrieval policy.
+  const mediaResolver = new MediaResolver(mediaPorts);
   morph = new MorphCoordinator({
     browser: controller,
     context,
@@ -461,7 +467,7 @@ void app.whenReady().then(() => {
       autoMorph?.progress(event);
     },
     onEligible: (tabId) => autoMorph?.eligible(tabId),
-    media: new MediaResolver(mediaPorts),
+    media: mediaResolver,
   });
   // Development-only media trace (P14D amendment): runs the production retrieval policy on given
   // addresses for diagnosis from a test harness. Never reachable from any renderer or package.
@@ -498,6 +504,7 @@ void app.whenReady().then(() => {
     api,
     eligible,
     emit: (event) => broadcast("workspace:progress", event),
+    media: mediaResolver,
   });
   registerIpc();
   installApplicationMenu(menuDeps);

@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  type MediaResult,
   type TabSnapshot,
   type WorkspaceCommand,
   type WorkspaceEvent,
@@ -88,6 +89,21 @@ export async function workspaceCommand(request: WorkspaceCommand) {
     useShell.getState().showMessage("The desktop connection was interrupted.");
   }
   return false;
+}
+
+/** Resolves one registered image of a workspace generation through main (P14H). Never a URL. */
+export async function workspaceMedia(
+  workspaceId: string,
+  generationId: string,
+  asset: string,
+): Promise<MediaResult> {
+  try {
+    const result = await getBridge()?.workspace.media({ workspaceId, generationId, asset });
+    if (result?.ok) return result.value;
+  } catch {
+    // Reported below as an unavailable image with its source still reachable.
+  }
+  return { status: "unavailable", asset, reason: "network" };
 }
 
 /** Why a tab cannot be offered as a source, or null. Main checks again before reading it. */

@@ -18,7 +18,7 @@ import { contextRequestSchema, databaseStatusSchema, inspectionSchema } from "./
 import { credentialStatusSchema, gatewayKeyInputSchema } from "./credentials.js";
 import { resultSchema } from "./errors.js";
 import { morphCommandSchema, morphEventSchema } from "./generation.js";
-import { mediaRequestSchema, mediaResultSchema } from "./media.js";
+import { mediaRequestSchema, mediaResultSchema, workspaceMediaRequestSchema } from "./media.js";
 import {
   captureCancelRequestSchema,
   captureCancelResultSchema,
@@ -57,6 +57,10 @@ export const ipcContract = {
   // One registered image of the requesting generation's pinned snapshot (P14D). Never a URL.
   "morph:media": { request: mediaRequestSchema, response: resultSchema(mediaResultSchema) },
   "workspace:command": { request: workspaceCommandSchema, response: resultSchema(z.null()) },
+  "workspace:media": {
+    request: workspaceMediaRequestSchema,
+    response: resultSchema(mediaResultSchema),
+  },
   "workspace:list": {
     request: z.undefined(),
     response: resultSchema(z.array(workspaceEventSchema).max(maxWorkspaces)),
@@ -168,6 +172,7 @@ export interface MorphBridge {
   };
   workspace: {
     command(request: IpcRequest<"workspace:command">): Promise<IpcResponse<"workspace:command">>;
+    media(request: IpcRequest<"workspace:media">): Promise<IpcResponse<"workspace:media">>;
     list(): Promise<IpcResponse<"workspace:list">>;
     onProgress(listener: (event: IpcEventPayload<"workspace:progress">) => void): () => void;
   };

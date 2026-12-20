@@ -17,8 +17,15 @@ import { WorkspaceCoordinator } from "./workspace.js";
 
 const program =
   'root = Stack([SourceSection(1,[Paragraph("e1")]),SourceSection(2,[Paragraph("e3")])])';
-async function setup(options: { table?: number; extra?: boolean } = {}) {
-  const input = await fixture("Orchid flowers", 2, "flowers", 2, options.table ?? 0);
+async function setup(options: { table?: number; extra?: boolean; images?: number } = {}) {
+  const input = await fixture(
+    "Orchid flowers",
+    2,
+    "flowers",
+    2,
+    options.table ?? 0,
+    options.images ?? 0,
+  );
   const { pack, generationId } = input;
   const infos = pack.sources;
   const docs = infos.map(({ key, url }) => ({
@@ -469,4 +476,49 @@ test("observation leases keep a shared observer until its last owner releases it
   await leases.for("workspace:a").observe({ ...request, enabled: false });
   expect(active).toBeNull();
   expect(capture.observe).toHaveBeenCalledTimes(2);
+});
+
+test("workspace images resolve only for the current generation, from their own source (P14H)", async () => {
+  const { coordinator, start, gate, events, context, pack } = await setup({ images: 2 });
+  const media = {
+    resolve: vi.fn(async (_snapshot: string, asset: { id: string }) => ({
+      status: "ready" as const,
+      asset: asset.id,
+      dataUrl: "data:image/png;base64,AAAA",
+      width: 1,
+      height: 1,
+    })),
+  };
+  Object.assign((coordinator as unknown as { ports: object }).ports, { media });
+  await coordinator.command(start);
+  gate.resolve();
+  await completed(events);
+  // Registered images were requested once while the workspace generated (prefetch).
+  expect(media.resolve.mock.calls.length).toBeGreaterThan(0);
+  const generationId = start.type === "start" ? start.generationId : "";
+  const request = { workspaceId: start.workspaceId, generationId, asset: "m1" };
+  expect(await coordinator.media(request)).toMatchObject({ status: "ready", asset: "m1" });
+  // The images were appended to the second source: they resolve from that source's snapshot.
+  const image = pack.records.find((r) => r.kind === "image");
+  expect(media.resolve).toHaveBeenLastCalledWith(
+    image?.reference.snapshotId,
+    expect.objectContaining({ id: "m1" }),
+  );
+  expect(image?.reference.snapshotId).toBe(pack.sources[1]?.key.snapshotId);
+  const served = media.resolve.mock.calls.length;
+  // Unregistered ids, other generations and other workspaces never resolve.
+  expect(await coordinator.media({ ...request, asset: "m9" })).toMatchObject({
+    reason: "unregistered",
+  });
+  for (const other of [
+    { ...request, generationId: crypto.randomUUID() },
+    { ...request, workspaceId: crypto.randomUUID() },
+  ])
+    expect(await coordinator.media(other)).toMatchObject({ reason: "stale" });
+  // Revoked image evidence or an invalid pin is stale, never substituted.
+  context.resolves.mockResolvedValueOnce(false);
+  expect(await coordinator.media(request)).toMatchObject({ reason: "stale" });
+  context.valid.mockReturnValue(false);
+  expect(await coordinator.media(request)).toMatchObject({ reason: "stale" });
+  expect(media.resolve.mock.calls.length).toBe(served);
 });

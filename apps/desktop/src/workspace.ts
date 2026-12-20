@@ -4,13 +4,16 @@ import {
   type ContextPack,
   type LocalCollection,
   libraryVersion,
+  type MediaResult,
   MorphError,
   maxWorkspaces,
+  mediaRegistry,
   type SnapshotInfo,
   type SnapshotKey,
   sameSnapshot,
   type WorkspaceCommand,
   type WorkspaceEvent,
+  type WorkspaceMediaRequest,
   type WorkspaceSource,
   type WorkspaceState,
   workspaceEventSchema,
@@ -20,6 +23,7 @@ import type { BrowserController } from "./browser/controller.js";
 import { gatherCollections } from "./collections.js";
 import type { LocalContext } from "./context.js";
 import type { ObservationLeases } from "./leases.js";
+import type { MediaResolver } from "./media.js";
 
 type Start = Extract<WorkspaceCommand, { type: "start" }>;
 export interface WorkspacePorts {
@@ -32,6 +36,8 @@ export interface WorkspacePorts {
   api: Pick<ApiSupervisor, "state" | "workspace">;
   eligible: (source: SnapshotInfo) => Promise<boolean>;
   emit: (event: WorkspaceEvent) => void;
+  /** The shared, policy-checked image resolver (P14H). Absent where images cannot be loaded. */
+  media?: Pick<MediaResolver, "resolve">;
 }
 const strict = { allowLoopback: false };
 const running: readonly WorkspaceState[] = [
@@ -350,6 +356,12 @@ class Job {
           return this.stop("stale", "A source is no longer available. Refresh to continue.");
       }
       this.count(pack, local);
+      // P14H: registered source images start downloading while analysis and generation run,
+      // through the same bounded resolver the view later reads from, each from its own snapshot.
+      for (const asset of mediaRegistry(pack.records).slice(0, 8)) {
+        const record = pack.records[asset.index];
+        if (record) void this.ports.media?.resolve(record.reference.snapshotId, asset);
+      }
       await this.verify();
       const late = this.unavailable();
       if (late) return this.stop("failed", late);
@@ -458,6 +470,36 @@ export class WorkspaceCoordinator {
   close() {
     for (const job of this.jobs.values()) job.stop("cancelled", "Window closed.");
     this.jobs.clear();
+  }
+  /**
+   * One registered image of the requesting workspace generation's pinned pack (P14H), as for
+   * single-tab Morph. The request names an asset id only. The generation must still be the
+   * workspace's current one, every pinned source still valid and the image's own evidence still
+   * resolvable; anything else is reported as stale or unregistered, never substituted.
+   */
+  async media(request: WorkspaceMediaRequest): Promise<MediaResult> {
+    const { context } = this.ports;
+    const unavailable = (reason: "stale" | "unregistered"): MediaResult => ({
+      status: "unavailable",
+      asset: request.asset,
+      reason,
+    });
+    const job = this.jobs.get(request.workspaceId);
+    const pack = job?.pack;
+    if (
+      !job ||
+      !pack ||
+      job.abort.signal.aborted ||
+      job.request.generationId !== request.generationId ||
+      !["generating", "streaming", "completed"].includes(job.state) ||
+      !pack.sources.every((source) => context.valid(source.key))
+    )
+      return unavailable("stale");
+    const asset = mediaRegistry(pack.records).find((a) => a.id === request.asset);
+    const record = asset && pack.records[asset.index];
+    if (!asset || !record || !this.ports.media) return unavailable("unregistered");
+    if (!(await context.resolves(record.reference))) return unavailable("stale");
+    return this.ports.media.resolve(record.reference.snapshotId, asset);
   }
   async command(cmd: WorkspaceCommand) {
     const { browser, context } = this.ports;

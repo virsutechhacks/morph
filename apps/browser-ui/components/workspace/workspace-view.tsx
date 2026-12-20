@@ -4,7 +4,7 @@ import { resolveItem } from "@morph/action-engine";
 import { sameSnapshot, type WorkspaceSource } from "@morph/contracts";
 import { Generated } from "@morph/openui-runtime";
 import { ArrowUpRight, BookOpen, RefreshCw, X } from "lucide-react";
-import { Component, type ReactNode, useRef, useState } from "react";
+import { Component, type ReactNode, useCallback, useRef, useState } from "react";
 import { tabsById, useShell } from "../../lib/store";
 import {
   hostOf,
@@ -12,6 +12,7 @@ import {
   sourceRef,
   useWorkspaces,
   workspaceCommand,
+  workspaceMedia,
 } from "../../lib/workspaces";
 import { Favicon } from "../shell/favicon";
 import { surfaceSources } from "../shell/morph-view";
@@ -52,6 +53,15 @@ export function WorkspaceView({ workspaceId }: { workspaceId: string }) {
   const showMessage = useShell((s) => s.showMessage);
   const [inspect, setInspect] = useState<string | null>(null);
   const started = useRef<{ generationId: string; at: number } | null>(null);
+  // Stable per generation, so rendered images resolve once rather than on every render.
+  const generationId = event?.generationId;
+  const media = useCallback(
+    (asset: string) =>
+      generationId
+        ? workspaceMedia(workspaceId, generationId, asset)
+        : Promise.resolve({ status: "unavailable" as const, asset, reason: "stale" as const }),
+    [workspaceId, generationId],
+  );
   if (!event) return null;
   if (started.current?.generationId !== event.generationId)
     started.current = { generationId: event.generationId, at: Date.now() };
@@ -220,6 +230,7 @@ export function WorkspaceView({ workspaceId }: { workspaceId: string }) {
                     )
                   }
                   load={() => showMessage("Loading more records is available in single-tab Morph.")}
+                  media={media}
                 />
               </RenderBoundary>
             )}

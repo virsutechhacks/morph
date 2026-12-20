@@ -97,6 +97,13 @@ export const mediaRequestSchema = z.strictObject({
   asset: mediaAlias,
 });
 export type MediaRequest = z.infer<typeof mediaRequestSchema>;
+/** One registered image of a workspace generation's pinned pack (P14H). An asset id only. */
+export const workspaceMediaRequestSchema = z.strictObject({
+  workspaceId: z.uuid(),
+  generationId: z.uuid(),
+  asset: mediaAlias,
+});
+export type WorkspaceMediaRequest = z.infer<typeof workspaceMediaRequestSchema>;
 export const mediaFailureSchema = z.enum([
   "unregistered",
   "stale",

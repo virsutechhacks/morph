@@ -46,8 +46,9 @@ test("renderer is isolated: no Node globals, only the narrow bridge", async () =
     process: "undefined",
     // Typed commands, registered-image resolution (P14D) and progress events only.
     generationKeys: ["command", "media", "onProgress"],
-    // Typed workspace commands, the session list and progress events only (AD-46).
-    workspaceKeys: ["command", "list", "onProgress"],
+    // Typed workspace commands, registered source images (P14H), the session list and progress
+    // events only (AD-46).
+    workspaceKeys: ["command", "media", "list", "onProgress"],
     analysisKeys: ["start", "cancel", "onProgress"],
     // Status-only credential operations and typed Auto Morph commands (AD-47).
     credentialKeys: ["status", "set", "remove"],
