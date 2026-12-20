@@ -1,0 +1,21 @@
+{
+  "phase": "before",
+  "manifest": {
+    "01-default-light": "composited",
+    "02-default-dark": "composited",
+    "03-tabs-pinned-favorites": "composited",
+    "04-original-page": "composited",
+    "10-command-palette": "composited",
+    "11-new-tab": "composited",
+    "12-settings": "composited",
+    "13-sidebar-collapsed": "composited",
+    "14-morph-replay-result": "composited",
+    "15-16-refine-footer": "composited",
+    "17-source-inspection": "composited",
+    "18-morph-replay-dark": "composited",
+    "19-size-1280x800": "composited",
+    "19-size-1024x768": "composited",
+    "19-size-820x700": "composited",
+    "20-narrow-original": "composited"
+  }
+}

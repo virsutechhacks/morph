@@ -1,0 +1,27 @@
+{
+  "phase": "after",
+  "manifest": {
+    "01-default-light": "native",
+    "02-default-dark": "native",
+    "03-tabs-pinned-favorites": "native",
+    "04-original-page": "native",
+    "05-appearance-popover": "native",
+    "06-theme-lavender-light": "native",
+    "07-theme-sage-dark": "native",
+    "08-theme-ocean-gradient-light": "native",
+    "09-theme-sand-dark": "native",
+    "10-command-palette": "native",
+    "11-new-tab": "native",
+    "12-settings": "native",
+    "13-sidebar-collapsed": "native",
+    "14-morph-replay-result": "native",
+    "15-refine-collapsed": "native",
+    "16-refine-expanded": "native",
+    "17-source-inspection": "native",
+    "18-morph-replay-dark": "native",
+    "19-size-1280x800": "native",
+    "19-size-1024x768": "native",
+    "19-size-820x700": "native",
+    "20-narrow-original": "native"
+  }
+}
