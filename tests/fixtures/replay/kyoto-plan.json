@@ -14,8 +14,9 @@
       {
         "role": "entity",
         "evidence": [
-          "@e{northern section of the Imperial Park}",
-          "@e{plum blossom viewing}",
+          "@e{Kiyomizu-dera Temple}",
+          "@e{Golden Pavilion of Kinkaku-ji}",
+          "@e{maintains a quota on the number of visitors}",
           "@e{visit Teramachi Street}"
         ]
       }
@@ -24,9 +25,12 @@
     "relationships": [],
     "uncertainty": [],
     "unsupported": [],
-    "primary": ["@e{plan an itinerary in advance}", "@e{northern section of the Imperial Park}"],
-    "media": ["@m{Tatezuna at Kamigamo Shrine}"],
+    "primary": [
+      "@e{hidden beauty in the temples and parks}",
+      "@e{maintains a quota on the number of visitors}"
+    ],
+    "media": ["@m{Kiyomizu-dera Temple}", "@m{Golden Pavilion of Kinkaku-ji}"],
     "coverage": []
   },
-  "program": "root = Stack([intro, board, known, more])\nintro = Hero(\"Planning Your Kyoto Visit\", \"Kyoto has many attractions, and the page suggests planning an itinerary in advance; place what interests you into your days.\", [\"@e{plan an itinerary in advance}\",\"@e{hidden beauty in the temples and parks}\"], \"@m{Tatezuna at Kamigamo Shrine}\")\nboard = Planner(\"Arrange your visit\", \"Day\", 2, [Topic(\"Imperial Park blossoms\", \"The northern section of the Imperial Park has many kinds of cherry blossom.\", [\"@e{northern section of the Imperial Park}\"]), Topic(\"Nijo Castle Light-Up\", \"Visitors can walk the castle grounds at night during the Light-Up.\", [\"@e{northern section of the Imperial Park}\"]), Topic(\"Plum blossom viewing\", \"The page recommends plum blossoms for visits from mid-February through mid-March.\", [\"@e{plum blossom viewing}\"]), Topic(\"Teramachi Street\", \"A covered shopping street off Shijo-dori with large manga and anime stores.\", [\"@e{visit Teramachi Street}\"])])\nknown = Facts(\"What the page states\", [Fact(\"Getting around\", \"@e{Kyoto Sightseeing Card}\"), Fact(\"Planning\", \"@e{plan an itinerary in advance}\")])\nmore = Disclosure(\"Source passages\", [Article([\"@e{plan an itinerary in advance}\",\"@e{hidden beauty in the temples and parks}\"])])"
+  "program": "root = Stack([intro, board, known, more])\nintro = Hero(\"Planning Your Kyoto Visit\", \"Kyoto's temples and parks ring the city center; place what you want to see into your days.\", [\"@e{hidden beauty in the temples and parks}\",\"@e{capital of Japan for over a millennium}\"], \"@m{Kiyomizu-dera Temple}\")\nboard = Planner(\"Arrange your visit\", \"Day\", 2, [Topic(\"Kiyomizu-dera\", \"The temple known for its famous large veranda.\", [\"@e{Kiyomizu-dera Temple}\"], \"@m{Kiyomizu-dera Temple}\"), Topic(\"Kinkaku-ji\", \"The Golden Pavilion of Kinkaku-ji.\", [\"@e{Golden Pavilion of Kinkaku-ji}\"], \"@m{Golden Pavilion of Kinkaku-ji}\"), Topic(\"Imperial palaces\", \"Visits are by tour, with a visitor quota; admission is free.\", [\"@e{maintains a quota on the number of visitors}\"]), Topic(\"Teramachi Street\", \"A covered shopping street off Shijo-dori with large manga and anime stores.\", [\"@e{visit Teramachi Street}\"])])\nknown = Facts(\"What the page states\", [Fact(\"Getting around\", \"@e{Kyoto Sightseeing Card}\"), Fact(\"Imperial palaces\", \"@e{maintains a quota on the number of visitors}\")])\nmore = Disclosure(\"Source passages\", [Article([\"@e{hidden beauty in the temples and parks}\",\"@e{maintains a quota on the number of visitors}\"])])"
 }

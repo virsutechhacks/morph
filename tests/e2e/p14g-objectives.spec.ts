@@ -78,7 +78,7 @@ test("objective B on the same page builds a planner the user arranges", async ()
   // Nothing is placed for the user: every item starts unplaced.
   await expect(planner.locator(".mu-plan-pool .mu-plan-item")).toHaveCount(4);
   await planner
-    .getByRole("group", { name: "Place Imperial Park blossoms" })
+    .getByRole("group", { name: "Place Kiyomizu-dera" })
     .getByRole("radio", { name: "Day 1" })
     .check();
   await planner
