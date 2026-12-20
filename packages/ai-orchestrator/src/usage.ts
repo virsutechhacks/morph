@@ -62,7 +62,8 @@ export class Budget {
       | "p14f"
       | "p14fc"
       | "p14fr"
-      | "p14g" = "p8",
+      | "p14g"
+      | "p14h" = "p8",
   ) {}
   get limit() {
     return {
@@ -78,6 +79,7 @@ export class Budget {
       p14fc: 9,
       p14fr: 7,
       p14g: 8,
+      p14h: 8,
     }[this.phase];
   }
   #files() {
@@ -91,7 +93,9 @@ export class Budget {
     // the last one closed) and allows nine correction claims under a ceiling of 73. AD-55 freezes
     // 72 and allows seven rerun claims under a ceiling of 80. AD-57 freezes 78 (the rerun ledger
     // closed at 6, its seventh claim unused) and allows eight P14G claims, combined 79-86, under a
-    // ceiling of 87, leaving the 87th attempt as the protected reserve.
+    // ceiling of 87, leaving the 87th attempt as the protected reserve. AD-59 freezes 85 (the P14G
+    // ledger closed at 7, its eighth claim unused) and allows eight P14H claims, combined 86-93,
+    // under a ceiling of 94, leaving the 94th attempt as the protected reserve.
     const history = [
       ["p8", 3],
       ["p9", 11],
@@ -104,7 +108,8 @@ export class Budget {
       ["p14f", 21],
       ["p14fc", 9],
       ["p14fr", 6],
-      ["p14g", 0],
+      ["p14g", 7],
+      ["p14h", 0],
     ] as const;
     const index = history.findIndex(([phase]) => phase === this.phase);
     if (

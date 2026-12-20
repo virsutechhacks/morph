@@ -281,4 +281,14 @@ test("P14D allows six attempts only after all 36 earlier claims, keeping the 43r
   // 78 + 8 = 86 of 87 combined: the 87th attempt stays the protected reserve.
   const every = [...all, p14f, p14fc, p14fr, p14g];
   expect(every.reduce((n, d) => n + readdirSync(d).length, 0)).toBe(86);
+  // AD-59: eight P14H claims after the P14G ledger closed at exactly seven, under a ceiling of 94.
+  const p14h = join(p9, "..", ".p14h-budget");
+  const accept = () => new Budget(p14h, "p14h");
+  mkdirSync(p14h, { mode: 0o700 });
+  expect(() => accept().claim()).toThrow(); // Eight P14G claims are not the recorded seven.
+  rmSync(join(p14g, "8"));
+  expect(Array.from({ length: 8 }, () => accept().claim())).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+  expect(() => accept().claim()).toThrow();
+  // 85 + 8 = 93 of 94 combined: the 94th attempt stays the protected reserve.
+  expect([...every, p14h].reduce((n, d) => n + readdirSync(d).length, 0)).toBe(93);
 });

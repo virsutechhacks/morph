@@ -59,6 +59,7 @@ async function start(
         MORPH_P14FC_AUTHORIZED: process.env.MORPH_P14FC_AUTHORIZED,
         MORPH_P14FR_AUTHORIZED: process.env.MORPH_P14FR_AUTHORIZED,
         MORPH_P14G_AUTHORIZED: process.env.MORPH_P14G_AUTHORIZED,
+        MORPH_P14H_AUTHORIZED: process.env.MORPH_P14H_AUTHORIZED,
       },
       devEnvFile,
     });

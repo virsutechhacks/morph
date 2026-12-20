@@ -36,6 +36,8 @@ function backendSchema() {
     MORPH_P14FR_AUTHORIZED: z.literal("yes").optional(),
     /** AD-57: process-scoped authorization of the eight Phase 14G live verification claims. */
     MORPH_P14G_AUTHORIZED: z.literal("yes").optional(),
+    /** AD-59: process-scoped authorization of the eight Phase 14H live acceptance claims. */
+    MORPH_P14H_AUTHORIZED: z.literal("yes").optional(),
     /** AD-51: process-scoped generation model for P14D, never persisted beside a key. */
     MORPH_P14D_GENERATION_MODEL: generationModelSchema.optional(),
     /** AD-51: a second free generation model benchmarked on the same validated plan. */

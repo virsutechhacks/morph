@@ -226,13 +226,14 @@ test("Morph and workspaces share the seven rerun claims and retain rejected plan
     [".p14f-budget", 21],
     [".p14fc-budget", 9],
     [".p14fr-budget", 6],
+    [".p14g-budget", 7],
   ] as const;
   for (const [name, count] of earlier) {
     mkdirSync(join(root, name));
     for (let n = 1; n <= count; n++) writeFileSync(join(root, name, String(n)), "", { flag: "wx" });
   }
-  mkdirSync(join(root, ".p14g-budget"));
-  const dir = join(root, ".p14g-budget");
+  mkdirSync(join(root, ".p14h-budget"));
+  const dir = join(root, ".p14h-budget");
   const claims: number[] = [];
   const rejected = JSON.stringify({ ...draft, groups: [{ role: "topic", evidence: ["e99"] }] });
   let first = true;
@@ -279,8 +280,10 @@ test("Morph and workspaces share the seven rerun claims and retain rejected plan
   await expect(run("morph", { MORPH_P14FC_AUTHORIZED: "yes" })).rejects.toBeTruthy();
   // AD-57 supersedes AD-55: neither does the rerun flag.
   await expect(run("morph", { MORPH_P14FR_AUTHORIZED: "yes" })).rejects.toBeTruthy();
+  // AD-59 supersedes AD-57: neither does the P14G flag.
+  await expect(run("morph", { MORPH_P14G_AUTHORIZED: "yes" })).rejects.toBeTruthy();
   expect(claims).toEqual([]);
-  const authorized = { MORPH_P14G_AUTHORIZED: "yes" } as const;
+  const authorized = { MORPH_P14H_AUTHORIZED: "yes" } as const;
   // Start with five previous attempts, leaving room for an analysis, its repair and a generation.
   for (let n = 1; n <= 5; n++) writeFileSync(join(dir, String(n)), "", { flag: "wx" });
   await run("morph", authorized);
@@ -310,7 +313,7 @@ test("a packaged build given a benchmark ledger spends its restart-safe claims, 
 }) => {
   const root = mkdtempSync(join(tmpdir(), "morph-p14fc-packaged-"));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
-  const dir = join(root, ".p14g-budget");
+  const dir = join(root, ".p14h-budget");
   mkdirSync(dir);
   const calls: number[] = [];
   vi.mocked(gateway).mockReturnValue(async () => {
@@ -362,11 +365,12 @@ test("a packaged build given a benchmark ledger spends its restart-safe claims, 
     [".p14f-budget", 21],
     [".p14fc-budget", 9],
     [".p14fr-budget", 6],
+    [".p14g-budget", 7],
   ] as const) {
     mkdirSync(join(root, name));
     for (let n = 1; n <= count; n++) writeFileSync(join(root, name, String(n)), "", { flag: "wx" });
   }
-  // Two earlier P14G attempts leave room for exactly three Morph workflows.
+  // Two earlier P14H attempts leave room for exactly three Morph workflows.
   for (const n of ["1", "2"]) writeFileSync(join(dir, n), "", { flag: "wx" });
   for (let n = 0; n < 3; n++) await run();
   await expect(run()).rejects.toMatchObject({ code: "gateway.budget_exhausted" });
