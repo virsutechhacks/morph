@@ -1,0 +1,258 @@
+{
+  "site": "Wikipedia",
+  "url": "https://en.wikipedia.org/wiki/Pluto",
+  "origin": "live",
+  "batch": "AD-55 rerun",
+  "model": {
+    "analysis": "google/gemini-3.6-flash-free",
+    "generation": "google/gemini-4-neon-free"
+  },
+  "startedAt": "2026-12-20T11:29:47.636Z",
+  "claimsBefore": 0,
+  "finalUrl": "https://en.wikipedia.org/wiki/Pluto",
+  "websiteAppearance": {
+    "darkLuminance": 231,
+    "rendersDark": false
+  },
+  "state": "failed",
+  "finishedAt": "2026-12-20T11:30:30.995Z",
+  "claimsUsed": 3,
+  "objective": "Understand Pluto: the main ideas, how it works, and why it matters.",
+  "diagnostics": [
+    {
+      "stage": "analysis",
+      "requested": "google/gemini-3.6-flash-free",
+      "returned": "google/gemini-3.6-flash-free",
+      "status": 201,
+      "providerCode": null,
+      "finish": "stop",
+      "interimChoices": 0,
+      "chunks": 0,
+      "characters": 989,
+      "maxTokens": 2048,
+      "promptBytes": 18000,
+      "firstContentMs": 3659.716292000001,
+      "durationMs": 3659.722458,
+      "termination": "stop",
+      "previewErrors": 0,
+      "parserError": null,
+      "usage": {
+        "prompt": 4107,
+        "completion": 320,
+        "total": 4427
+      }
+    },
+    {
+      "stage": "generation",
+      "requested": "google/gemini-4-neon-free",
+      "returned": "google/gemini-4-neon-free",
+      "status": 200,
+      "providerCode": null,
+      "finish": "stop",
+      "interimChoices": 34,
+      "chunks": 35,
+      "characters": 3344,
+      "maxTokens": 8192,
+      "promptBytes": 42998,
+      "firstContentMs": 11182.254332999999,
+      "durationMs": 17119.129875,
+      "termination": "parser",
+      "previewErrors": 9,
+      "parserDetail": "length",
+      "parserError": "text",
+      "usage": {
+        "prompt": 7665,
+        "completion": 1835,
+        "total": 9500
+      }
+    },
+    {
+      "stage": "generation",
+      "requested": "google/gemini-4-neon-free",
+      "returned": "google/gemini-4-neon-free",
+      "status": 200,
+      "providerCode": null,
+      "finish": "stop",
+      "interimChoices": 25,
+      "chunks": 26,
+      "characters": 2347,
+      "maxTokens": 8192,
+      "promptBytes": 43236,
+      "firstContentMs": 9960.797082999998,
+      "durationMs": 13547.305332999997,
+      "termination": "parser",
+      "previewErrors": 7,
+      "parserDetail": "length",
+      "parserError": "text",
+      "usage": {
+        "prompt": 7715,
+        "completion": 1845,
+        "total": 9560
+      }
+    }
+  ],
+  "timing": {
+    "firstComponentMs": 16354,
+    "completionMs": null,
+    "terminalMs": 34690.29999998212,
+    "previews": 5
+  },
+  "evidence": {
+    "records": 31,
+    "bindings": 0,
+    "matched": 0,
+    "pinned": true,
+    "citations": 0,
+    "requirements": [
+      {
+        "text": "Understand Pluto",
+        "matched": 20
+      },
+      {
+        "text": "the main ideas",
+        "matched": 6
+      },
+      {
+        "text": "how it works",
+        "matched": 20
+      },
+      {
+        "text": "why it matters",
+        "matched": 20
+      }
+    ],
+    "limitations": [
+      "missing-values"
+    ]
+  },
+  "intent": {
+    "pageKind": "article",
+    "presentation": "overview",
+    "groups": [
+      {
+        "role": "topic",
+        "evidence": [
+          "e11"
+        ]
+      },
+      {
+        "role": "detail",
+        "evidence": [
+          "e12",
+          "e18",
+          "e19"
+        ]
+      },
+      {
+        "role": "detail",
+        "evidence": [
+          "e21"
+        ]
+      },
+      {
+        "role": "detail",
+        "evidence": [
+          "e25",
+          "e29"
+        ]
+      },
+      {
+        "role": "qualification",
+        "evidence": [
+          "e15",
+          "e16",
+          "e28"
+        ]
+      }
+    ],
+    "interactions": [
+      "inspect-source"
+    ],
+    "relationships": [
+      {
+        "intent": "inspect-together",
+        "left": "e11",
+        "right": "e12"
+      },
+      {
+        "intent": "inspect-together",
+        "left": "e12",
+        "right": "e19"
+      },
+      {
+        "intent": "inspect-together",
+        "left": "e21",
+        "right": "e25"
+      }
+    ],
+    "uncertainty": [],
+    "unsupported": [],
+    "pattern": "explainer",
+    "primary": [
+      "e11"
+    ],
+    "stages": [],
+    "media": [
+      "m1",
+      "m2",
+      "m3",
+      "m4",
+      "m5"
+    ],
+    "coverage": [
+      {
+        "requirement": "r1",
+        "status": "supported",
+        "evidence": [
+          "e11",
+          "e12",
+          "e15",
+          "e16",
+          "e19",
+          "e21",
+          "e25",
+          "e28",
+          "e29"
+        ]
+      },
+      {
+        "requirement": "r2",
+        "status": "supported",
+        "evidence": [
+          "e11",
+          "e15",
+          "e16"
+        ]
+      },
+      {
+        "requirement": "r3",
+        "status": "supported",
+        "evidence": [
+          "e12",
+          "e18",
+          "e19",
+          "e21",
+          "e25",
+          "e29"
+        ]
+      },
+      {
+        "requirement": "r4",
+        "status": "supported",
+        "evidence": [
+          "e11",
+          "e16",
+          "e28",
+          "e29"
+        ]
+      }
+    ]
+  },
+  "program": "root = Stack([Hero(\"Pluto\",\"Pluto is a dwarf planet made primarily of ice and rock in the Kuiper belt beyond Neptune. It is the largest known trans-Neptunian object by volume by a small margin, though less massive than Eris, and was reclassified when astronomers adopted new criteria for planets.\",[\"e11\"],\"m4\"),Facts(\"Key details\",[Fact(\"Discovery date\",\"e3.2\"),Fact(\"Earliest precovery\",\"e10.2\"),Fact(\"Designation\",\"e6.2\")])])",
+  "components": [],
+  "message": "The generated layout or its sources could not be verified.",
+  "screenshots": {
+    "original-light": "native",
+    "failure": "native"
+  }
+}

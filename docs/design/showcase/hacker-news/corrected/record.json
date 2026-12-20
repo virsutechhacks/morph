@@ -1,0 +1,307 @@
+{
+  "site": "Hacker News",
+  "url": "https://news.ycombinator.com/",
+  "origin": "live",
+  "batch": "AD-55 rerun",
+  "model": {
+    "analysis": "google/gemini-3.6-flash-free",
+    "generation": "google/gemini-4-neon-free"
+  },
+  "startedAt": "2026-12-20T11:30:31.784Z",
+  "claimsBefore": 3,
+  "finalUrl": "https://news.ycombinator.com/",
+  "websiteAppearance": {
+    "darkLuminance": 234,
+    "rendersDark": false
+  },
+  "state": "failed",
+  "finishedAt": "2026-12-20T11:31:23.827Z",
+  "claimsUsed": 3,
+  "objective": "Browse Hacker News: the notable items, their key details, and how they compare.",
+  "diagnostics": [
+    {
+      "stage": "analysis",
+      "requested": "google/gemini-3.6-flash-free",
+      "returned": "google/gemini-3.6-flash-free",
+      "status": 201,
+      "providerCode": null,
+      "finish": "stop",
+      "interimChoices": 0,
+      "chunks": 0,
+      "characters": 1426,
+      "maxTokens": 2048,
+      "promptBytes": 10785,
+      "firstContentMs": 3721.7753329999978,
+      "durationMs": 3721.781124999994,
+      "termination": "stop",
+      "previewErrors": 0,
+      "parserError": null,
+      "usage": {
+        "prompt": 2521,
+        "completion": 608,
+        "total": 3129
+      }
+    },
+    {
+      "stage": "generation",
+      "requested": "google/gemini-4-neon-free",
+      "returned": "google/gemini-4-neon-free",
+      "status": 200,
+      "providerCode": null,
+      "finish": "stop",
+      "interimChoices": 29,
+      "chunks": 30,
+      "characters": 1979,
+      "maxTokens": 8192,
+      "promptBytes": 36373,
+      "firstContentMs": 20305.785333000007,
+      "durationMs": 25580.768083000003,
+      "termination": "parser",
+      "previewErrors": 15,
+      "parserError": "argument",
+      "usage": {
+        "prompt": 6386,
+        "completion": 2744,
+        "total": 9130
+      }
+    },
+    {
+      "stage": "generation",
+      "requested": "google/gemini-4-neon-free",
+      "returned": "google/gemini-4-neon-free",
+      "status": 200,
+      "providerCode": null,
+      "finish": "stop",
+      "interimChoices": 32,
+      "chunks": 33,
+      "characters": 2195,
+      "maxTokens": 8192,
+      "promptBytes": 36573,
+      "firstContentMs": 10365.423833000008,
+      "durationMs": 14652.37400000001,
+      "termination": "parser",
+      "previewErrors": 12,
+      "parserError": "argument",
+      "usage": {
+        "prompt": 6425,
+        "completion": 2297,
+        "total": 8722
+      }
+    }
+  ],
+  "timing": {
+    "firstComponentMs": 40120.19999998808,
+    "completionMs": null,
+    "terminalMs": 44098.69999998808,
+    "previews": 7
+  },
+  "evidence": {
+    "records": 4,
+    "bindings": 0,
+    "matched": 0,
+    "pinned": true,
+    "citations": 0,
+    "requirements": [
+      {
+        "text": "Browse Hacker News",
+        "matched": 1
+      },
+      {
+        "text": "the notable items",
+        "matched": 0
+      },
+      {
+        "text": "their key details",
+        "matched": 0
+      },
+      {
+        "text": "how they compare",
+        "matched": 0
+      }
+    ],
+    "limitations": [
+      "missing-values",
+      "mixed-units",
+      "requirement-unmatched"
+    ]
+  },
+  "intent": {
+    "pageKind": "listing",
+    "presentation": "exploration",
+    "groups": [
+      {
+        "role": "topic",
+        "evidence": [
+          "e1.2",
+          "e2.2",
+          "e3.2",
+          "e4.2"
+        ]
+      },
+      {
+        "role": "metric",
+        "evidence": [
+          "e1.0",
+          "e1.6",
+          "e1.9",
+          "e2.0",
+          "e2.6",
+          "e2.9",
+          "e3.0",
+          "e3.6",
+          "e3.9",
+          "e4.0",
+          "e4.6",
+          "e4.9"
+        ]
+      },
+      {
+        "role": "qualification",
+        "evidence": [
+          "e1.4",
+          "e1.7",
+          "e1.8",
+          "e2.7",
+          "e2.8",
+          "e3.4",
+          "e3.7",
+          "e3.8",
+          "e4.4",
+          "e4.7",
+          "e4.8"
+        ]
+      }
+    ],
+    "interactions": [
+      "filter",
+      "sort",
+      "inspect-source"
+    ],
+    "relationships": [
+      {
+        "intent": "compare",
+        "left": "e1.6",
+        "right": "e2.6"
+      },
+      {
+        "intent": "compare",
+        "left": "e1.6",
+        "right": "e3.6"
+      },
+      {
+        "intent": "compare",
+        "left": "e3.6",
+        "right": "e4.6"
+      },
+      {
+        "intent": "group",
+        "left": "e1.2",
+        "right": "e1.6"
+      },
+      {
+        "intent": "group",
+        "left": "e2.2",
+        "right": "e2.6"
+      },
+      {
+        "intent": "group",
+        "left": "e3.2",
+        "right": "e3.6"
+      },
+      {
+        "intent": "group",
+        "left": "e4.2",
+        "right": "e4.6"
+      }
+    ],
+    "uncertainty": [
+      "incomplete"
+    ],
+    "unsupported": [],
+    "pattern": "collection",
+    "primary": [
+      "e1.2",
+      "e2.2",
+      "e3.2",
+      "e4.2"
+    ],
+    "stages": [],
+    "media": [],
+    "coverage": [
+      {
+        "requirement": "r1",
+        "status": "supported",
+        "evidence": [
+          "e1.2",
+          "e2.2",
+          "e3.2",
+          "e4.2"
+        ]
+      },
+      {
+        "requirement": "r2",
+        "status": "supported",
+        "evidence": [
+          "e1.0",
+          "e1.2",
+          "e2.0",
+          "e2.2",
+          "e3.0",
+          "e3.2",
+          "e4.0",
+          "e4.2"
+        ]
+      },
+      {
+        "requirement": "r3",
+        "status": "supported",
+        "evidence": [
+          "e1.4",
+          "e1.6",
+          "e1.7",
+          "e1.8",
+          "e1.9",
+          "e2.6",
+          "e2.7",
+          "e2.8",
+          "e2.9",
+          "e3.4",
+          "e3.6",
+          "e3.7",
+          "e3.8",
+          "e3.9",
+          "e4.4",
+          "e4.6",
+          "e4.7",
+          "e4.8",
+          "e4.9"
+        ]
+      },
+      {
+        "requirement": "r4",
+        "status": "supported",
+        "evidence": [
+          "e1.0",
+          "e1.6",
+          "e1.9",
+          "e2.0",
+          "e2.6",
+          "e2.9",
+          "e3.0",
+          "e3.6",
+          "e3.9",
+          "e4.0",
+          "e4.6",
+          "e4.9"
+        ]
+      }
+    ]
+  },
+  "program": "root = Stack([Hero(\"Hacker News Stories\",\"Browse stories captured from Hacker News with their scores, comment counts, authors, and posting times.\",[\"e1.2\",\"e2.2\",\"e3.2\",\"e4.2\"]),Section(\"Page-wide figures\",[Grid([Stat(\"Stories on page\",\"c1\",\"count\"),Stat(\"Highest score\",\"c1\",\"max\",\"e1.6\"),Stat(\"Average score\",\"c1\",\"average\",\"e1.6\"),Stat(\"Most comments\",\"c1\",\"max\",\"e1.9\")]),Grid([Ranking(\"Top by score\",\"c1\",\"e1.6\",\"highest\",5),Ranking(\"Top by comments\",\"c1\",\"e1.9\",\"highest\",5)])])])",
+  "components": [],
+  "message": "The generated layout or its sources could not be verified.",
+  "screenshots": {
+    "original-light": "native",
+    "failure": "native"
+  }
+}
