@@ -13,6 +13,7 @@ import {
   HeroView,
   InsightView,
   MediaTextView,
+  PlannerView,
   ProcessView,
   RankingView,
   RelationsView,
@@ -21,7 +22,7 @@ import {
 import { Collection, Control, Panels, QueryBar, Single, SourceHeading } from "./surface.js";
 
 /*
- * morph-v4 (P14F corrections: Stat and Ranking; morph-v3 in P14D). Evidence leaves show captured text exactly. Experience components may carry
+ * morph-v5 (P14G: Planner; morph-v4 in P14F corrections: Stat and Ranking; morph-v3 in P14D). Evidence leaves show captured text exactly. Experience components may carry
  * short synthesized text (titles, summaries, labels), each bound to cited evidence aliases. The
  * application validator checks every string: no markup, links or instructions, and every number
  * must appear in the cited evidence. Images are registered asset ids (m1..m12), never addresses.
@@ -247,6 +248,29 @@ const Cards = defineComponent({
   props: z.object({ title: text(2, 60), topics: z.array(Topic.ref).min(2).max(12) }),
   component: ({ props }) => <CardsView title={props.title} topics={props.topics.map(topic)} />,
 });
+const Planner = defineComponent({
+  name: "Planner",
+  description:
+    "A planning board for organizing a visit, a project or a choice: the user places each Topic into one of `lanes` numbered groups named by `lane` (e.g. lane Day, lanes 2 shows Day 1 and Day 2) or leaves it aside. Placement is the user's: never imply times, order, distances or feasibility. Use only when the objective asks to plan or organize.",
+  props: z.object({
+    title: text(2, 60),
+    lane: z
+      .string()
+      .min(2)
+      .max(16)
+      .regex(/^\p{L}[\p{L} ]*$/u),
+    lanes: z.number().int().min(2).max(5),
+    topics: z.array(Topic.ref).min(2).max(12),
+  }),
+  component: ({ props }) => (
+    <PlannerView
+      title={props.title}
+      lane={props.lane}
+      lanes={props.lanes}
+      topics={props.topics.map(topic)}
+    />
+  ),
+});
 const Relations = defineComponent({
   name: "Relations",
   description: "A small relationship diagram of Relation items stated by the evidence.",
@@ -309,7 +333,9 @@ const MediaText = defineComponent({
   ),
 });
 const block = z.union(
-  [...inline, Grid, MediaText, Gallery, Process, Explorer, Cards, Relations].map((c) => c.ref),
+  [...inline, Grid, MediaText, Gallery, Process, Explorer, Cards, Planner, Relations].map(
+    (c) => c.ref,
+  ),
 );
 const Section = defineComponent({
   name: "Section",
@@ -394,6 +420,7 @@ export const library = createLibrary({
     Process,
     Explorer,
     Cards,
+    Planner,
     Relations,
     Insight,
     Facts,

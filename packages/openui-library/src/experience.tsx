@@ -532,6 +532,105 @@ export function CardsView({ title, topics }: { title: string; topics: Topic[] })
   );
 }
 
+// ---------------------------------------------------------------- planning (P14G)
+/**
+ * A local planning board: the user places each Topic into one of a few numbered groups ("Day 1",
+ * "Day 2") or leaves it aside. The model names the group word and how many groups the objective
+ * asks for; it never assigns, orders or schedules anything, so no time, distance or feasibility is
+ * implied. Placement is the user's, held only in this view.
+ */
+export function PlannerView({
+  title,
+  lane,
+  lanes,
+  topics,
+}: {
+  title: string;
+  lane: string;
+  lanes: number;
+  topics: Topic[];
+}) {
+  const id = useId();
+  const [placed, setPlaced] = useState<Record<string, number>>({});
+  const count = Math.max(2, Math.min(5, Math.trunc(lanes)));
+  const keyOf = (t: Topic) => `${t.title}|${t.ids.join()}`;
+  const groups = Array.from({ length: count }, (_, i) => i + 1);
+  const cited = useItems(useMemo(() => topics.flatMap((t) => t.ids), [topics]));
+  const lanesOf = groups.map((n) => topics.filter((t) => placed[keyOf(t)] === n));
+  const aside = topics.filter((t) => !placed[keyOf(t)]);
+  const place = (t: Topic, n: number) =>
+    setPlaced((p) => {
+      const next = { ...p };
+      if (n) next[keyOf(t)] = n;
+      else delete next[keyOf(t)];
+      return next;
+    });
+  const item = (t: Topic) => (
+    <li key={keyOf(t)} className="mu-plan-item">
+      <PlannerItem topic={t} />
+      <fieldset className="mu-plan-choice" aria-label={`Place ${t.title}`}>
+        {[0, ...groups].map((n) => (
+          <label key={n}>
+            <input
+              type="radio"
+              name={`${id}-${keyOf(t)}`}
+              checked={(placed[keyOf(t)] ?? 0) === n}
+              onChange={() => place(t, n)}
+            />
+            <span>{n ? `${lane} ${n}` : "Not yet"}</span>
+          </label>
+        ))}
+      </fieldset>
+    </li>
+  );
+  return (
+    <section className="mu-planner" aria-labelledby={`${id}-title`}>
+      <h3 id={`${id}-title`}>{title}</h3>
+      <p className="mu-plan-note">
+        Place each item yourself. The page gives no times, distances or opening hours, so nothing
+        here is scheduled for you.
+      </p>
+      <div className="mu-plan-lanes">
+        {groups.map((n, i) => (
+          <section key={n} className="mu-plan-lane" aria-label={`${lane} ${n}`}>
+            <h4>
+              {lane} {n} <small>{lanesOf[i]?.length ?? 0}</small>
+            </h4>
+            {lanesOf[i]?.length ? (
+              <ul>{lanesOf[i]?.map(item)}</ul>
+            ) : (
+              <p className="mu-plan-empty">Nothing placed yet.</p>
+            )}
+          </section>
+        ))}
+      </div>
+      {aside.length > 0 && (
+        <section className="mu-plan-pool" aria-label="Not placed yet">
+          <h4>
+            To place <small>{aside.length}</small>
+          </h4>
+          <ul>{aside.map(item)}</ul>
+        </section>
+      )}
+      <ScopeNote items={cited} />
+    </section>
+  );
+}
+function PlannerItem({ topic }: { topic: Topic }) {
+  const items = useItems(topic.ids);
+  return (
+    <div className="mu-plan-body">
+      {topic.media && <MediaFrame id={topic.media} fit="contain" />}
+      <div>
+        <b>{topic.title}</b>
+        <p>
+          {topic.summary} <Cites items={items} />
+        </p>
+      </div>
+    </div>
+  );
+}
+
 // ---------------------------------------------------------------- collection statistics
 /** The column a field alias of one collection member names, over every captured record. */
 function useColumn(collection: string, field: string | undefined) {

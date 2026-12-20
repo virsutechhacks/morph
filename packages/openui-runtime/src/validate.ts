@@ -262,7 +262,7 @@ export function repairHint(issue: string | null | undefined, detail: string | nu
   return `${field} must be ${shape}. ${component} takes its arguments in this order: ${order.join(", ")}; ${required.length === order.length ? "all are required" : `only ${order.filter((k) => !required.includes(k)).join(", ")} may be omitted, and only at the end`}.`;
 }
 
-const textProps = new Set(["title", "summary", "text", "label", "from", "link", "to"]);
+const textProps = new Set(["title", "summary", "text", "label", "from", "link", "to", "lane"]);
 const elementProps = new Set(["children", "steps", "topics", "facts", "relations"]);
 
 /*
@@ -348,6 +348,9 @@ export function checkText(
     return reject("text", at("length"));
   if ([...value].some((c) => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127))
     return reject("text", at("control"));
+  // A constrained word (a Planner group name): letters and spaces only, never digits (P14G).
+  if (schema.pattern && !new RegExp(schema.pattern, "u").test(value))
+    return reject("text", at("character"));
   if (/[\u2028\u2029"\\<>`{}[\]|]/.test(value)) return reject("text", at("character"));
   if (
     /https?:|www\.|:\/\/|\]\(|[\w.+-]+@[\w-]+\.[a-z]{2,}|\b[\w-]+\.(?:com|org|net|io|dev|gov|edu)\b/i.test(
@@ -550,7 +553,7 @@ export function validateProgram(
         if (typeof v !== "string" || !schema.enum?.includes(v))
           reject("argument", `${name}.${key}`);
         args.push(JSON.stringify(v));
-      } else if (key === "limit") {
+      } else if (key === "limit" || key === "lanes") {
         if (
           typeof v !== "number" ||
           !Number.isInteger(v) ||

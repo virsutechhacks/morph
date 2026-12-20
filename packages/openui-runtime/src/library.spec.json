@@ -2,7 +2,7 @@
   "root": "Stack",
   "components": {
     "Stack": {
-      "signature": "Stack(children: (Heading | Paragraph | Citation | SourcePreview | OpenSource | Metric | Article | Accordion | RecordList | CardCollection | DataTable | ComparisonTable | BarChart | LineChart | Timeline | Selection | Search | RecordFilter | RecordSort | LoadMore | Insight | Facts | Figure | Coverage | Stat | Ranking | Grid | MediaText | Gallery | Process | Explorer | Cards | Relations | Hero | Section | Disclosure | SourceSection | Tabs)[])",
+      "signature": "Stack(children: (Heading | Paragraph | Citation | SourcePreview | OpenSource | Metric | Article | Accordion | RecordList | CardCollection | DataTable | ComparisonTable | BarChart | LineChart | Timeline | Selection | Search | RecordFilter | RecordSort | LoadMore | Insight | Facts | Figure | Coverage | Stat | Ranking | Grid | MediaText | Gallery | Process | Explorer | Cards | Planner | Relations | Hero | Section | Disclosure | SourceSection | Tabs)[])",
       "description": "Root, a vertical sequence of content. Start with Hero when introducing a subject."
     },
     "Hero": {
@@ -10,15 +10,15 @@
       "description": "Editorial introduction: a concise title (2-8 words, never a sentence), a summary of one to three sentences synthesized only from the cited ids, and an optional lead media id."
     },
     "Section": {
-      "signature": "Section(label: string, children: (Heading | Paragraph | Citation | SourcePreview | OpenSource | Metric | Article | Accordion | RecordList | CardCollection | DataTable | ComparisonTable | BarChart | LineChart | Timeline | Selection | Search | RecordFilter | RecordSort | LoadMore | Insight | Facts | Figure | Coverage | Stat | Ranking | Grid | MediaText | Gallery | Process | Explorer | Cards | Relations)[])",
+      "signature": "Section(label: string, children: (Heading | Paragraph | Citation | SourcePreview | OpenSource | Metric | Article | Accordion | RecordList | CardCollection | DataTable | ComparisonTable | BarChart | LineChart | Timeline | Selection | Search | RecordFilter | RecordSort | LoadMore | Insight | Facts | Figure | Coverage | Stat | Ranking | Grid | MediaText | Gallery | Process | Explorer | Cards | Planner | Relations)[])",
       "description": "Group related content under a short specific label (1-5 words, e.g. 'Where it happens'), never a generic word."
     },
     "Disclosure": {
-      "signature": "Disclosure(title: string, children: (Heading | Paragraph | Citation | SourcePreview | OpenSource | Metric | Article | Accordion | RecordList | CardCollection | DataTable | ComparisonTable | BarChart | LineChart | Timeline | Selection | Search | RecordFilter | RecordSort | LoadMore | Insight | Facts | Figure | Coverage | Stat | Ranking | Grid | MediaText | Gallery | Process | Explorer | Cards | Relations)[])",
+      "signature": "Disclosure(title: string, children: (Heading | Paragraph | Citation | SourcePreview | OpenSource | Metric | Article | Accordion | RecordList | CardCollection | DataTable | ComparisonTable | BarChart | LineChart | Timeline | Selection | Search | RecordFilter | RecordSort | LoadMore | Insight | Facts | Figure | Coverage | Stat | Ranking | Grid | MediaText | Gallery | Process | Explorer | Cards | Planner | Relations)[])",
       "description": "Expandable secondary detail under a short specific title, collapsed at first."
     },
     "SourceSection": {
-      "signature": "SourceSection(source: number, children: (Heading | Paragraph | Citation | SourcePreview | OpenSource | Metric | Article | Accordion | RecordList | CardCollection | DataTable | ComparisonTable | BarChart | LineChart | Timeline | Selection | Search | RecordFilter | RecordSort | LoadMore | Insight | Facts | Figure | Coverage | Stat | Ranking | Grid | MediaText | Gallery | Process | Explorer | Cards | Relations)[])",
+      "signature": "SourceSection(source: number, children: (Heading | Paragraph | Citation | SourcePreview | OpenSource | Metric | Article | Accordion | RecordList | CardCollection | DataTable | ComparisonTable | BarChart | LineChart | Timeline | Selection | Search | RecordFilter | RecordSort | LoadMore | Insight | Facts | Figure | Coverage | Stat | Ranking | Grid | MediaText | Gallery | Process | Explorer | Cards | Planner | Relations)[])",
       "description": "Findings from one numbered source only. The application supplies its title."
     },
     "Tabs": {
@@ -48,6 +48,10 @@
     "Cards": {
       "signature": "Cards(title: string, topics: Topic[])",
       "description": "Comparable Topics as cards, with images when media ids are given."
+    },
+    "Planner": {
+      "signature": "Planner(title: string, lane: string, lanes: number, topics: Topic[])",
+      "description": "A planning board for organizing a visit, a project or a choice: the user places each Topic into one of `lanes` numbered groups named by `lane` (e.g. lane Day, lanes 2 shows Day 1 and Day 2) or leaves it aside. Placement is the user's: never imply times, order, distances or feasibility. Use only when the objective asks to plan or organize."
     },
     "Relations": {
       "signature": "Relations(title: string, relations: Relation[])",
@@ -214,6 +218,9 @@
       "Cards": {
         "$ref": "#/$defs/Cards"
       },
+      "Planner": {
+        "$ref": "#/$defs/Planner"
+      },
       "Relations": {
         "$ref": "#/$defs/Relations"
       },
@@ -321,6 +328,7 @@
       "Process",
       "Explorer",
       "Cards",
+      "Planner",
       "Relations",
       "Insight",
       "Facts",
@@ -461,6 +469,9 @@
                     },
                     {
                       "$ref": "#/$defs/Cards"
+                    },
+                    {
+                      "$ref": "#/$defs/Planner"
                     },
                     {
                       "$ref": "#/$defs/Relations"
@@ -1354,6 +1365,43 @@
         "additionalProperties": false,
         "description": "Comparable Topics as cards, with images when media ids are given."
       },
+      "Planner": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 60
+          },
+          "lane": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 16,
+            "pattern": "^\\p{L}[\\p{L} ]*$"
+          },
+          "lanes": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 5
+          },
+          "topics": {
+            "minItems": 2,
+            "maxItems": 12,
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Topic"
+            }
+          }
+        },
+        "required": [
+          "title",
+          "lane",
+          "lanes",
+          "topics"
+        ],
+        "additionalProperties": false,
+        "description": "A planning board for organizing a visit, a project or a choice: the user places each Topic into one of `lanes` numbered groups named by `lane` (e.g. lane Day, lanes 2 shows Day 1 and Day 2) or leaves it aside. Placement is the user's: never imply times, order, distances or feasibility. Use only when the objective asks to plan or organize."
+      },
       "Relations": {
         "type": "object",
         "properties": {
@@ -1561,6 +1609,9 @@
                   "$ref": "#/$defs/Cards"
                 },
                 {
+                  "$ref": "#/$defs/Planner"
+                },
+                {
                   "$ref": "#/$defs/Relations"
                 }
               ]
@@ -1683,6 +1734,9 @@
                 },
                 {
                   "$ref": "#/$defs/Cards"
+                },
+                {
+                  "$ref": "#/$defs/Planner"
                 },
                 {
                   "$ref": "#/$defs/Relations"
@@ -1809,6 +1863,9 @@
                   "$ref": "#/$defs/Cards"
                 },
                 {
+                  "$ref": "#/$defs/Planner"
+                },
+                {
                   "$ref": "#/$defs/Relations"
                 }
               ]
@@ -1849,5 +1906,5 @@
       }
     }
   },
-  "id": "morph-v4"
+  "id": "morph-v5"
 }

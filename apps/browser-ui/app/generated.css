@@ -1450,3 +1450,130 @@
   font-weight: 550;
   color: var(--morph-text-primary);
 }
+
+/* Planner (P14G): the user places the page's items into numbered groups. */
+.mu-planner {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.mu .mu-planner > h3 {
+  font-size: 17px;
+  color: var(--morph-text-secondary);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.mu-plan-note {
+  font-size: 13px;
+  color: var(--morph-text-secondary);
+}
+.mu-plan-lanes {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+}
+.mu-plan-lane,
+.mu-plan-pool {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px;
+  border-radius: var(--mu-radius);
+  background: color-mix(in srgb, var(--morph-text-primary) 3%, var(--morph-canvas));
+}
+.mu-plan-pool {
+  background: transparent;
+  border: 1px dashed var(--morph-border);
+}
+.mu-plan-lane h4,
+.mu-plan-pool h4 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  font-size: 14px;
+  font-weight: 600;
+}
+.mu-plan-lane h4 small,
+.mu-plan-pool h4 small {
+  font-variant-numeric: tabular-nums;
+  color: var(--morph-text-secondary);
+}
+.mu-plan-empty {
+  font-size: 13px;
+  color: var(--morph-text-secondary);
+}
+.mu-planner ul {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mu-plan-pool ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+}
+.mu-plan-item {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--morph-border);
+  border-radius: calc(var(--mu-radius) - 4px);
+  background: var(--morph-canvas);
+}
+.mu-plan-body {
+  display: flex;
+  gap: 10px;
+  min-width: 0;
+}
+.mu-plan-body .mu-media {
+  flex: 0 0 64px;
+  width: 64px;
+  height: 64px;
+}
+.mu-plan-body b {
+  display: block;
+  font-size: 14px;
+}
+.mu-plan-body p {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--morph-text-secondary);
+}
+.mu-plan-choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.mu-plan-choice label {
+  position: relative;
+}
+.mu-plan-choice input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+}
+.mu-plan-choice span {
+  display: inline-block;
+  padding: 2px 10px;
+  border: 1px solid var(--morph-border);
+  border-radius: 999px;
+  font-size: 12px;
+  color: var(--morph-text-secondary);
+}
+.mu-plan-choice input:checked + span {
+  border-color: var(--morph-accent);
+  background: var(--morph-accent);
+  color: var(--morph-accent-foreground);
+}
+.mu-plan-choice input:focus-visible + span {
+  outline: 2px solid var(--morph-focus-ring);
+  outline-offset: 1px;
+}

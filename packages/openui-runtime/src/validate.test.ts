@@ -223,7 +223,7 @@ test("a split content marker, fenced statements and end marker survive chunked d
     message.slice(0, -1),
     `${message}\nignored`,
     `${message}\n${message}`,
-    message.replace("morph-v4", "other"),
+    message.replace("morph-v5", "other"),
     message.replace("e1", "e99"),
     buildMessage({ content: example, context: { formState: {} }, end: true }),
     buildMessage({ content: example, end: false }),
@@ -581,4 +581,29 @@ test("repair hints come from the library schema and identifier-only details (P14
     ["number", null],
   ] as const)
     expect(repairHint(issue, detail)).toBeNull();
+});
+
+test("Planner groups are named by a word and a count, never by invented numbers (P14G)", async () => {
+  const { pack } = await fixture("Orchid flowers", 1, "flowers", 3);
+  const plan = (lane: string, lanes: number) =>
+    `root = Stack([p])\np = Planner("Plan the visit", "${lane}", ${lanes}, [Topic("Orchids", "Orchid flowers are described here.", ["e1"]), Topic("Petals", "Petals are described here.", ["e2"])])`;
+  expect(validateProgram(plan("Day", 2), pack.records)).toContain(
+    'Planner("Plan the visit","Day",2,[',
+  );
+  expect(validateProgram(plan("Morning slot", 3), pack.records)).toContain('"Morning slot",3');
+  // Digits, punctuation or a count outside 2-5 are rejected with an identifier-only detail.
+  for (const [lane, lanes, detail] of [
+    ["Day 1", 2, "character@Planner.lane"],
+    ["Day:", 2, "character@Planner.lane"],
+    ["Day", 7, "Planner.lanes"],
+    ["Day", 1, "Planner.lanes"],
+  ] as const) {
+    let caught: unknown;
+    try {
+      validateProgram(plan(lane, lanes), pack.records);
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toMatchObject({ detail });
+  }
 });
