@@ -1,0 +1,173 @@
+{
+  "site": "Wikipedia",
+  "url": "https://en.wikipedia.org/wiki/Pluto",
+  "origin": "live",
+  "batch": "AD-54 corrections",
+  "model": {
+    "analysis": "google/gemini-3.6-flash-free",
+    "generation": "google/gemini-4-neon-free"
+  },
+  "startedAt": "2026-12-20T11:24:38.688Z",
+  "claimsBefore": 6,
+  "finalUrl": "https://en.wikipedia.org/wiki/Pluto",
+  "websiteAppearance": {
+    "darkLuminance": 231,
+    "rendersDark": false
+  },
+  "state": "failed",
+  "finishedAt": "2026-12-20T11:25:21.915Z",
+  "claimsUsed": 3,
+  "objective": "Understand Pluto: the main ideas, how it works, and why it matters.",
+  "timing": {
+    "firstComponentMs": 14308.59999999404,
+    "completionMs": null,
+    "terminalMs": 34376.19999998808,
+    "previews": 6
+  },
+  "evidence": {
+    "records": 31,
+    "bindings": 0,
+    "matched": 0,
+    "pinned": true,
+    "citations": 0,
+    "requirements": [
+      {
+        "text": "Understand Pluto",
+        "matched": 20
+      },
+      {
+        "text": "the main ideas",
+        "matched": 6
+      },
+      {
+        "text": "how it works",
+        "matched": 20
+      },
+      {
+        "text": "why it matters",
+        "matched": 20
+      }
+    ],
+    "limitations": [
+      "missing-values"
+    ]
+  },
+  "intent": {
+    "pageKind": "article",
+    "presentation": "overview",
+    "groups": [
+      {
+        "role": "topic",
+        "evidence": [
+          "e11"
+        ]
+      },
+      {
+        "role": "detail",
+        "evidence": [
+          "e12",
+          "e19"
+        ]
+      },
+      {
+        "role": "qualification",
+        "evidence": [
+          "e15",
+          "e16"
+        ]
+      },
+      {
+        "role": "context",
+        "evidence": [
+          "e28",
+          "e29"
+        ]
+      }
+    ],
+    "interactions": [
+      "inspect-source"
+    ],
+    "relationships": [
+      {
+        "intent": "inspect-together",
+        "left": "e11",
+        "right": "e12"
+      },
+      {
+        "intent": "inspect-together",
+        "left": "e15",
+        "right": "e16"
+      }
+    ],
+    "uncertainty": [],
+    "unsupported": [],
+    "pattern": "explainer",
+    "primary": [
+      "e11",
+      "e12",
+      "e15",
+      "e16",
+      "e28",
+      "e29"
+    ],
+    "stages": [],
+    "media": [
+      "m1",
+      "m2",
+      "m3",
+      "m4",
+      "m5"
+    ],
+    "coverage": [
+      {
+        "requirement": "r1",
+        "status": "supported",
+        "evidence": [
+          "e11",
+          "e12",
+          "e15",
+          "e16",
+          "e28",
+          "e29"
+        ]
+      },
+      {
+        "requirement": "r2",
+        "status": "supported",
+        "evidence": [
+          "e11",
+          "e15",
+          "e16"
+        ]
+      },
+      {
+        "requirement": "r3",
+        "status": "supported",
+        "evidence": [
+          "e12",
+          "e19",
+          "e21",
+          "e25",
+          "e29"
+        ]
+      },
+      {
+        "requirement": "r4",
+        "status": "supported",
+        "evidence": [
+          "e11",
+          "e16",
+          "e28",
+          "e29"
+        ]
+      }
+    ]
+  },
+  "program": "root = Stack([Hero(\"Pluto\",\"Pluto is a dwarf planet made primarily of ice and rock in the Kuiper belt beyond Neptune. It travels on a moderately eccentric and inclined orbit and was reclassified after astronomers adopted a new definition of planet.\",[\"e11\",\"e12\"],\"m4\"),Section(\"Discovery and designation\",[Facts(\"Catalog details\",[Fact(\"Discovery date\",\"e3.2\"),Fact(\"Alternative designation\",\"e6.2\"),Fact(\"Earliest precovery\",\"e10.2\")])]),Explorer(\"Main ideas\",[Topic(\"Dwarf planet status\",\"Pluto is the ninth-largest and tenth-most-massive known object directly orbiting the Sun, and it lost planet status under a new definition with new criteria.\",[\"e11\",\"e16\"]),Topic(\"Size and mass\",\"Pluto is the largest known trans-Neptunian object by volume by a small margin, but it is less massive than the denser Eris and has roughly one-sixth the mass of the Moon.\",[\"e11\",\"e22\"],\"m3\"),Topic(\"Planet X doubts\",\"Pluto's faintness and lack of a viewable disc cast doubt on whether it was Lowell's Planet X, and its mass estimates were revised downward through the 20th century.\",[\"e15\"]),Topic(\"Name and rejected origin\",\"Named after the Roman god of the underworld, Pluto was once hypothesized to be an escaped moon of Neptune, but dynamical studies showed that to be impossible.\",[\"e13\",\"e28\"])]),Section(\"How Pluto works\",[MediaText(\"m1\",[Insight(\"Pluto orbits between 30 and 49 astronomical units from the Sun, periodically moving closer than Neptune without colliding because of a stable orbital resonance.\",[\"e12\"],\"key\"),Insight(\"Near perihelion Pluto moves interior to Neptune's orbit and faster, staying between 50 and 65 degrees behind Neptune for 100 years during its 495-year cycle.\",[\"e19\"],\"note\")]),MediaText(\"m2\",[Insight(\"A model of Pluto's internal structure shows a water ice crust, a liquid water ocean, and a silicate core.\",[\"e21\"],\"note\")])])])",
+  "components": [],
+  "message": "Morph unavailable. Check the connection or return to Original.",
+  "screenshots": {
+    "original-light": "native",
+    "failure": "native"
+  }
+}

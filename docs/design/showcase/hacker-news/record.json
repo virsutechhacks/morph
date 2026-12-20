@@ -279,10 +279,13 @@
   "narrowOverflow": false,
   "screenshots": {
     "original-light": "native",
-    "original-dark": "native",
     "morph-light": "native",
     "interaction": "native",
     "morph-dark": "native",
-    "morph-narrow": "native"
+    "morph-narrow": "native",
+    "original-light-dark-chrome": "native"
+  },
+  "websiteAppearance": {
+    "note": "The website stayed light; only the browser chrome is dark (AD-54 correction)."
   }
 }

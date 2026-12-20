@@ -192,7 +192,7 @@
       }
     ]
   },
-  "program": "root = Stack([Hero(\"Sofas & Sectionals\",\"Personal comfort and a wide selection of styles, colors, and sofa types—from loveseats and three-seat sofas to sectionals and modular designs—help match different spaces, budgets, and looks.\",[\"e2\",\"e3\",\"e9\"]),Cards(\"Featured Sofas\",[Topic(\"KLIPPAN Loveseat\",\"Small, modern grey loveseat in Vissle gray with a soft feel.\",[\"e4\"],\"m1\"),Topic(\"KIVIK 3-Seat Sofa\",\"New 3-seat sofa with chaise in Kelinge brown-red with more options available.\",[\"e5\"],\"m2\"),Topic(\"GLOSTAD Sofa\",\"Dark grey sofa in Knisa dark gray with slim legs and plush cushions.\",[\"e6\"],\"m3\")]),Section(\"Browse the Collection\",[Grid([Search(),RecordFilter(),RecordSort()]),RecordList([\"c1\"])]),Explorer(\"Choosing the Right Sofa\",[Topic(\"Sectional Couches\",\"Sectional sofas give you room to spare as a living room centerpiece or a gathering spot for the whole family.\",[\"e10\",\"e11\"]),Topic(\"Sleeper Sofas for Small Spaces\",\"A sleeper sofa works as seating by day and a fold-out bed by night, with storage options available for cushions and comforters.\",[\"e12\",\"e13\"]),Topic(\"Measuring Your Space\",\"Compare available floor space with sofa length, depth, and height; seat depth around 20 to 22 inches offers a more upright sit while deeper seats give more room to stretch out.\",[\"e14\"]),Topic(\"Color & Pattern\",\"Patterned fabrics can make a room pop, while darker colors and patterns are more forgiving of everyday wear and tear.\",[\"e15\",\"e16\"]),Topic(\"Fabric vs. Leather\",\"Fabric upholstery offers many color and texture options, while leather combines a polished look with everyday durability and occasional conditioning.\",[\"e17\",\"e18\",\"e20\",\"e21\"])]),Coverage(),Disclosure(\"Source Passages\",[Article([\"e3\",\"e9\",\"e11\",\"e12\",\"e13\",\"e14\",\"e15\",\"e16\",\"e18\",\"e21\"])])])",
+  "program": "root = Stack([Hero(\"Sofas & Sectionals\",\"Personal comfort and a wide selection of styles, colors, and sofa types\u2014from loveseats and three-seat sofas to sectionals and modular designs\u2014help match different spaces, budgets, and looks.\",[\"e2\",\"e3\",\"e9\"]),Cards(\"Featured Sofas\",[Topic(\"KLIPPAN Loveseat\",\"Small, modern grey loveseat in Vissle gray with a soft feel.\",[\"e4\"],\"m1\"),Topic(\"KIVIK 3-Seat Sofa\",\"New 3-seat sofa with chaise in Kelinge brown-red with more options available.\",[\"e5\"],\"m2\"),Topic(\"GLOSTAD Sofa\",\"Dark grey sofa in Knisa dark gray with slim legs and plush cushions.\",[\"e6\"],\"m3\")]),Section(\"Browse the Collection\",[Grid([Search(),RecordFilter(),RecordSort()]),RecordList([\"c1\"])]),Explorer(\"Choosing the Right Sofa\",[Topic(\"Sectional Couches\",\"Sectional sofas give you room to spare as a living room centerpiece or a gathering spot for the whole family.\",[\"e10\",\"e11\"]),Topic(\"Sleeper Sofas for Small Spaces\",\"A sleeper sofa works as seating by day and a fold-out bed by night, with storage options available for cushions and comforters.\",[\"e12\",\"e13\"]),Topic(\"Measuring Your Space\",\"Compare available floor space with sofa length, depth, and height; seat depth around 20 to 22 inches offers a more upright sit while deeper seats give more room to stretch out.\",[\"e14\"]),Topic(\"Color & Pattern\",\"Patterned fabrics can make a room pop, while darker colors and patterns are more forgiving of everyday wear and tear.\",[\"e15\",\"e16\"]),Topic(\"Fabric vs. Leather\",\"Fabric upholstery offers many color and texture options, while leather combines a polished look with everyday durability and occasional conditioning.\",[\"e17\",\"e18\",\"e20\",\"e21\"])]),Coverage(),Disclosure(\"Source Passages\",[Article([\"e3\",\"e9\",\"e11\",\"e12\",\"e13\",\"e14\",\"e15\",\"e16\",\"e18\",\"e21\"])])])",
   "components": [
     "Stack",
     "Hero",
@@ -224,10 +224,13 @@
   "narrowOverflow": false,
   "screenshots": {
     "original-light": "native",
-    "original-dark": "native",
     "morph-light": "native",
     "interaction": "native",
     "morph-dark": "native",
-    "morph-narrow": "native"
+    "morph-narrow": "native",
+    "original-light-dark-chrome": "native"
+  },
+  "websiteAppearance": {
+    "note": "The website stayed light; only the browser chrome is dark (AD-54 correction)."
   }
 }

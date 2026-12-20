@@ -1,0 +1,376 @@
+{
+  "site": "GitHub",
+  "url": "https://github.com/electron/electron/issues",
+  "origin": "live",
+  "batch": "AD-54 corrections",
+  "model": {
+    "analysis": "google/gemini-3.6-flash-free",
+    "generation": "google/gemini-4-neon-free"
+  },
+  "startedAt": "2026-12-20T11:22:49.066Z",
+  "claimsBefore": 0,
+  "finalUrl": "https://github.com/electron/electron/issues",
+  "websiteAppearance": {
+    "darkLuminance": 224,
+    "rendersDark": false
+  },
+  "state": "completed",
+  "finishedAt": "2026-12-20T11:23:36.541Z",
+  "claimsUsed": 3,
+  "objective": "Browse Issues: the notable items, their key details, and how they compare.",
+  "metrics": {
+    "analysis": {
+      "model": "google/gemini-3.6-flash-free",
+      "cache": "miss",
+      "evidence": "verified",
+      "attempts": 1,
+      "consumed": 1,
+      "durationMs": 3745.197624999999,
+      "estimated": {
+        "evidence": 4150,
+        "overhead": 6733,
+        "output": 2048
+      },
+      "usage": [
+        {
+          "prompt": 2509,
+          "completion": 548,
+          "total": 3057
+        }
+      ]
+    },
+    "model": "google/gemini-4-neon-free",
+    "usage": {
+      "prompt": 12805,
+      "completion": 3870,
+      "total": 16675
+    },
+    "consumed": 3,
+    "durationMs": 38049.68725
+  },
+  "diagnostics": [
+    {
+      "stage": "analysis",
+      "requested": "google/gemini-3.6-flash-free",
+      "returned": "google/gemini-3.6-flash-free",
+      "status": 201,
+      "providerCode": null,
+      "finish": "stop",
+      "interimChoices": 0,
+      "chunks": 0,
+      "characters": 1500,
+      "maxTokens": 2048,
+      "promptBytes": 10883,
+      "firstContentMs": 3726.9190830000007,
+      "durationMs": 3726.9251250000016,
+      "termination": "stop",
+      "previewErrors": 0,
+      "parserError": null,
+      "usage": {
+        "prompt": 2509,
+        "completion": 548,
+        "total": 3057
+      }
+    },
+    {
+      "stage": "generation",
+      "requested": "google/gemini-4-neon-free",
+      "returned": "google/gemini-4-neon-free",
+      "status": 200,
+      "providerCode": null,
+      "finish": "stop",
+      "interimChoices": 24,
+      "chunks": 25,
+      "characters": 1904,
+      "maxTokens": 8192,
+      "promptBytes": 36790,
+      "firstContentMs": 16147.330709,
+      "durationMs": 20043.601292,
+      "termination": "parser",
+      "previewErrors": 8,
+      "parserError": "argument",
+      "usage": {
+        "prompt": 6383,
+        "completion": 1988,
+        "total": 8371
+      }
+    },
+    {
+      "stage": "generation",
+      "requested": "google/gemini-4-neon-free",
+      "returned": "google/gemini-4-neon-free",
+      "status": 200,
+      "providerCode": null,
+      "finish": "stop",
+      "interimChoices": 22,
+      "chunks": 23,
+      "characters": 1761,
+      "maxTokens": 8192,
+      "promptBytes": 36990,
+      "firstContentMs": 11488.084125000001,
+      "durationMs": 14201.348582999999,
+      "termination": "stop",
+      "previewErrors": 2,
+      "parserError": null,
+      "usage": {
+        "prompt": 6422,
+        "completion": 1882,
+        "total": 8304
+      }
+    }
+  ],
+  "timing": {
+    "firstComponentMs": 35971.40000000596,
+    "completionMs": 38227.59999999404,
+    "terminalMs": 38227.59999999404,
+    "previews": 4
+  },
+  "evidence": {
+    "records": 8,
+    "bindings": 24,
+    "matched": 24,
+    "pinned": true,
+    "citations": 43,
+    "requirements": [
+      {
+        "text": "Browse Issues",
+        "matched": 8
+      },
+      {
+        "text": "the notable items",
+        "matched": 5
+      },
+      {
+        "text": "their key details",
+        "matched": 0
+      },
+      {
+        "text": "how they compare",
+        "matched": 0
+      }
+    ],
+    "limitations": [
+      "missing-values",
+      "requirement-unmatched"
+    ]
+  },
+  "intent": {
+    "pageKind": "listing",
+    "presentation": "exploration",
+    "groups": [
+      {
+        "role": "topic",
+        "evidence": [
+          "e1"
+        ]
+      },
+      {
+        "role": "entity",
+        "evidence": [
+          "e3.0",
+          "e3.1",
+          "e3.3"
+        ]
+      },
+      {
+        "role": "entity",
+        "evidence": [
+          "e4.0",
+          "e4.1",
+          "e4.3",
+          "e4.4"
+        ]
+      },
+      {
+        "role": "entity",
+        "evidence": [
+          "e5.0",
+          "e5.1",
+          "e5.3",
+          "e5.4"
+        ]
+      },
+      {
+        "role": "entity",
+        "evidence": [
+          "e6.0",
+          "e6.1",
+          "e6.3",
+          "e6.4"
+        ]
+      },
+      {
+        "role": "entity",
+        "evidence": [
+          "e7.0",
+          "e7.1",
+          "e7.3"
+        ]
+      }
+    ],
+    "interactions": [
+      "filter",
+      "sort",
+      "select",
+      "inspect-source"
+    ],
+    "relationships": [
+      {
+        "intent": "inspect-together",
+        "left": "e3.0",
+        "right": "e3.1"
+      },
+      {
+        "intent": "inspect-together",
+        "left": "e4.0",
+        "right": "e4.1"
+      },
+      {
+        "intent": "inspect-together",
+        "left": "e5.0",
+        "right": "e5.1"
+      },
+      {
+        "intent": "inspect-together",
+        "left": "e6.0",
+        "right": "e6.1"
+      },
+      {
+        "intent": "inspect-together",
+        "left": "e7.0",
+        "right": "e7.1"
+      },
+      {
+        "intent": "group",
+        "left": "e3.0",
+        "right": "e4.0"
+      },
+      {
+        "intent": "group",
+        "left": "e4.0",
+        "right": "e5.0"
+      },
+      {
+        "intent": "group",
+        "left": "e5.0",
+        "right": "e6.0"
+      },
+      {
+        "intent": "group",
+        "left": "e6.0",
+        "right": "e7.0"
+      }
+    ],
+    "uncertainty": [
+      "incomplete"
+    ],
+    "unsupported": [
+      "missing-evidence"
+    ],
+    "pattern": "issues",
+    "primary": [
+      "e1",
+      "e3.0",
+      "e4.0",
+      "e5.0",
+      "e6.0",
+      "e7.0"
+    ],
+    "stages": [],
+    "media": [],
+    "coverage": [
+      {
+        "requirement": "r1",
+        "status": "supported",
+        "evidence": [
+          "e1",
+          "e3.0",
+          "e4.0",
+          "e5.0",
+          "e6.0",
+          "e7.0"
+        ]
+      },
+      {
+        "requirement": "r2",
+        "status": "supported",
+        "evidence": [
+          "e3.0",
+          "e4.0",
+          "e5.0",
+          "e6.0",
+          "e7.0"
+        ]
+      },
+      {
+        "requirement": "r3",
+        "status": "partial",
+        "evidence": [
+          "e3.1",
+          "e3.3",
+          "e4.1",
+          "e4.3",
+          "e4.4",
+          "e5.1",
+          "e5.3",
+          "e5.4",
+          "e6.1",
+          "e6.3",
+          "e6.4",
+          "e7.1",
+          "e7.3"
+        ]
+      },
+      {
+        "requirement": "r4",
+        "status": "unsupported",
+        "evidence": []
+      }
+    ]
+  },
+  "program": "root = Stack([Hero(\"Electron Issues\",\"A listing of Electron issues including sampled bug reports covering GNOME Wayland, macOS, shell.openExternal, and window focus behavior.\",[\"e1\",\"e3.0\",\"e4.0\",\"e5.0\",\"e6.0\",\"e7.0\"]),Grid([Stat(\"Captured issues\",\"c1\",\"count\")]),Section(\"Sampled bug reports\",[Explorer(\"Notable sampled issues\",[Topic(\"GNOME Wayland maximize bug\",\"Issue #56413 reports that BrowserWindow can report maximized while staying at its restored size, opened 9h ago.\",[\"e3.0\",\"e3.1\",\"e3.3\"]),Topic(\"macOS arm64 renderer exit\",\"Issue #56405 reports that the renderer exits with code 5 during checkVisibility() on macOS arm64 in Electron 45.8.2, opened 1d ago.\",[\"e4.0\",\"e4.1\",\"e4.3\",\"e4.4\"]),Topic(\"CHROME_DESKTOP leak in openExternal\",\"Issue #56402 reports that shell.openExternal leaks CHROME_DESKTOP to the launched browser, causing Chromium-based browsers to drop custom-scheme redirects, opened 2d ago.\",[\"e5.0\",\"e5.1\",\"e5.3\",\"e5.4\"]),Topic(\"macOS accessibility crash\",\"Issue #56395 reports a crash in BrowserAccessibility::AccessibilityPerformAction when an AX client sets AXValue on a tab role element on macOS, opened 2d ago.\",[\"e6.0\",\"e6.1\",\"e6.3\",\"e6.4\"]),Topic(\"Unfocusable window click bug\",\"Issue #56379 reports that a window with focusable false and backgroundThrottling false stops receiving mouse clicks after hide() and show(), opened 3d ago.\",[\"e7.0\",\"e7.1\",\"e7.3\"])])]),Section(\"All captured issues\",[Grid([Search(),RecordFilter(),RecordSort()]),RecordList([\"c1\"])]),Coverage()])",
+  "components": [
+    "Stack",
+    "Hero",
+    "Grid",
+    "Stat",
+    "Section",
+    "Explorer",
+    "Topic",
+    "Topic",
+    "Visibility",
+    "Topic",
+    "Topic",
+    "Topic",
+    "Section",
+    "Grid",
+    "Search",
+    "RecordFilter",
+    "RecordSort",
+    "RecordList",
+    "Coverage"
+  ],
+  "images": {
+    "shown": 0,
+    "unavailable": 0
+  },
+  "computed": {
+    "stats": [
+      "25\nCaptured issues\nCount over 25 captured records."
+    ],
+    "ranking": [],
+    "scope": [
+      "25 captured records · 5 sent to the model"
+    ]
+  },
+  "interaction": "Explorer: selected topic 2",
+  "narrowOverflow": false,
+  "screenshots": {
+    "original-light": "native",
+    "morph-light": "native",
+    "morph-detail": "native",
+    "interaction": "native",
+    "morph-dark": "native",
+    "morph-narrow": "native"
+  }
+}

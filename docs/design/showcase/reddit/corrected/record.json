@@ -1,0 +1,109 @@
+{
+  "site": "Reddit",
+  "url": "https://www.reddit.com/r/programming/top/?t=year",
+  "origin": "live",
+  "batch": "AD-54 corrections",
+  "model": {
+    "analysis": "google/gemini-3.6-flash-free",
+    "generation": "google/gemini-4-neon-free"
+  },
+  "startedAt": "2026-12-20T11:23:55.759Z",
+  "claimsBefore": 3,
+  "finalUrl": "https://www.reddit.com/r/programming/top/?solution=cf8987e766307c79cf8987e766307c79&js_challenge=1&jsc_token=2824be10929bdc604753c70a67a1c331365a7144e56574124e36b605643ef484&jsc_orig_r=&t=year",
+  "websiteAppearance": {
+    "darkLuminance": 242,
+    "rendersDark": false
+  },
+  "state": "failed",
+  "finishedAt": "2026-12-20T11:24:37.902Z",
+  "claimsUsed": 3,
+  "objective": "Understand programming: the main ideas, how it works, and why it matters.",
+  "timing": {
+    "firstComponentMs": null,
+    "completionMs": null,
+    "terminalMs": 31954.5,
+    "previews": 0
+  },
+  "evidence": {
+    "records": 30,
+    "bindings": 0,
+    "matched": 0,
+    "pinned": true,
+    "citations": 0,
+    "requirements": [
+      {
+        "text": "Understand programming",
+        "matched": 22
+      },
+      {
+        "text": "the main ideas",
+        "matched": 0
+      },
+      {
+        "text": "how it works",
+        "matched": 22
+      },
+      {
+        "text": "why it matters",
+        "matched": 22
+      }
+    ],
+    "limitations": [
+      "partial-capture",
+      "requirement-unmatched"
+    ]
+  },
+  "intent": {
+    "pageKind": "listing",
+    "presentation": "overview",
+    "groups": [
+      {
+        "role": "topic",
+        "evidence": [
+          "e8"
+        ]
+      }
+    ],
+    "interactions": [],
+    "relationships": [],
+    "uncertainty": [
+      "incomplete",
+      "missing"
+    ],
+    "unsupported": [
+      "missing-evidence"
+    ],
+    "pattern": "explainer",
+    "primary": [],
+    "stages": [],
+    "media": [],
+    "coverage": [
+      {
+        "requirement": "r1",
+        "status": "unsupported",
+        "evidence": []
+      },
+      {
+        "requirement": "r2",
+        "status": "unsupported",
+        "evidence": []
+      },
+      {
+        "requirement": "r3",
+        "status": "unsupported",
+        "evidence": []
+      },
+      {
+        "requirement": "r4",
+        "status": "unsupported",
+        "evidence": []
+      }
+    ]
+  },
+  "components": [],
+  "message": "Morph unavailable. Check the connection or return to Original.",
+  "screenshots": {
+    "original-light": "native",
+    "failure": "native"
+  }
+}

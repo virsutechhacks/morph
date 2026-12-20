@@ -29,7 +29,10 @@
   "message": "Only eligible public evidence and a non-sensitive objective can be analyzed.",
   "screenshots": {
     "original-light": "native",
-    "original-dark": "native",
-    "failure": "native"
+    "failure": "native",
+    "original-light-dark-chrome": "native"
+  },
+  "websiteAppearance": {
+    "note": "The website stayed light; only the browser chrome is dark (AD-54 correction)."
   }
 }
