@@ -1,3 +1,4 @@
+export * from "./appearance.js";
 export { cn } from "./cn.js";
 export { contrastRatio, relativeLuminance } from "./contrast.js";
 export { Icon, type IconProps } from "./icon.js";

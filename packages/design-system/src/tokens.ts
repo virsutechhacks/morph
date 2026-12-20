@@ -85,9 +85,36 @@ export const darkColors: ColorScheme = {
   "chart-6": "#A79AE0",
 };
 
+/**
+ * Browser-shell surfaces (P14E). Neutral values; a space appearance tints them at runtime
+ * (appearance.ts). `canvas` is the content background the chrome frames.
+ */
+export const shellColors = {
+  light: {
+    chrome: "#EDEDEA",
+    canvas: "#FFFFFF",
+    label: "#1A1A19",
+    "label-secondary": "#5C5C58",
+    overlay: "#FBFBFA",
+    "skeleton-base": "#EDEDEB",
+    "skeleton-highlight": "#F7F7F6",
+  },
+  dark: {
+    chrome: "#171717",
+    canvas: "#202020",
+    label: "#F2F2F0",
+    "label-secondary": "#A6A6A2",
+    overlay: "#262626",
+    "skeleton-base": "#2A2A2A",
+    "skeleton-highlight": "#323232",
+  },
+} as const;
+
 export const fontFamilies = {
   sans: '"Inter Variable", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
   mono: '"Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace',
+  /** Browser controls use the platform font through the system stack; no font file is shipped. */
+  system: '-apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", sans-serif',
 } as const;
 
 /** [font-size px, line-height px, font-weight] */
@@ -105,14 +132,16 @@ export const typeScale = {
 
 export const spacing = [4, 8, 12, 16, 20, 24, 32, 48] as const;
 
-export const radius = { control: 6, menu: 8, dialog: 10, canvas: 12 } as const;
+export const radius = { control: 6, menu: 8, tab: 9, dialog: 12, popover: 12, canvas: 14 } as const;
 
 export const geometry = {
-  sidebarWidth: 248,
-  sidebarMinWidth: 200,
-  sidebarMaxWidth: 340,
+  sidebarWidth: 244,
+  sidebarMinWidth: 210,
+  sidebarMaxWidth: 320,
+  /** Outer spacing between the chrome and the content canvas. */
+  canvasInset: 8,
   sidebarAutoCollapseBelow: 900,
-  tabRowHeight: 36,
+  tabRowHeight: 34,
   toolbarHeight: 44,
   borderWidth: 1,
   minWindowWidth: 800,
@@ -125,14 +154,20 @@ export const iconStrokeWidth = 1.5;
 
 /** Durations in ms. Reduced motion sets all to 0 (CSS). Never delays navigation. */
 export const motion = {
-  press: 100,
-  popover: 150,
+  hover: 120,
+  press: 90,
   tabSelect: 160,
+  reveal: 150,
+  popover: 180,
   sidebar: 220,
+  space: 220,
   morph: 240,
   workspace: 280,
+  theme: 300,
 } as const;
 export const easing = {
   standard: "cubic-bezier(0.2, 0, 0, 1)",
   exit: "cubic-bezier(0.4, 0, 1, 1)",
+  /** Natural ease-out for entrances and selection movement. */
+  out: "cubic-bezier(0.22, 1, 0.36, 1)",
 } as const;
