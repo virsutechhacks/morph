@@ -105,6 +105,22 @@ describe("managed local API", () => {
   });
 });
 
+test("Neon is the default generation model and Hydrogen stays an explicit choice (AD-54)", () => {
+  expect(loadConfig({ env: {}, gatewayKey: "fixture-key-0000" }).MORPH_GENERATION_MODEL).toBe(
+    "google/gemini-4-neon-free",
+  );
+  expect(
+    loadConfig({
+      env: { MORPH_GENERATION_MODEL: "google/gemini-4-hydrogen-free" },
+      gatewayKey: "fixture-key-0000",
+    }).MORPH_GENERATION_MODEL,
+  ).toBe("google/gemini-4-hydrogen-free");
+  // Only approved free models: a paid id is a configuration error, never a fallback.
+  expect(() =>
+    loadConfig({ env: { MORPH_GENERATION_MODEL: "google/gemini-4-neon" }, gatewayKey: "k" }),
+  ).toThrow(/MORPH_GENERATION_MODEL/);
+});
+
 test("P14F's fixed generation model is process-scoped and needs the P14F authorization", () => {
   const dir = mkdtempSync(join(tmpdir(), "morph-p14f-config-"));
   const devEnvFile = join(dir, ".env.local");

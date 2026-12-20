@@ -2,10 +2,14 @@ import { existsSync, readFileSync } from "node:fs";
 import { parseEnv } from "node:util";
 import { type ApiEnvironment, apiEnvironmentSchema, MorphError } from "@morph/contracts";
 
-/** Approved initial free-model candidates (AD-14); overridable via backend-only env (AD-12). */
+/**
+ * Approved free models (AD-14), overridable via backend-only env (AD-12). AD-54 makes Neon the
+ * default generation model; Hydrogen stays an explicit choice through MORPH_GENERATION_MODEL.
+ * There is no automatic fallback between them.
+ */
 export const defaultModels = {
   MORPH_ANALYSIS_MODEL: "google/gemini-3.6-flash-free",
-  MORPH_GENERATION_MODEL: "google/gemini-4-hydrogen-free",
+  MORPH_GENERATION_MODEL: "google/gemini-4-neon-free",
 } as const;
 
 export interface LoadConfigInput {
@@ -38,8 +42,9 @@ export function loadConfig({ env, gatewayKey, devEnvFile }: LoadConfigInput): Ap
         : undefined,
     // AD-53 authorization and the fixed benchmark model are process-scoped as well.
     MORPH_P14F_AUTHORIZED: devEnvFile ? env.MORPH_P14F_AUTHORIZED : undefined,
+    MORPH_P14FC_AUTHORIZED: devEnvFile ? env.MORPH_P14FC_AUTHORIZED : undefined,
     MORPH_P14F_GENERATION_MODEL:
-      devEnvFile && env.MORPH_P14F_AUTHORIZED === "yes"
+      devEnvFile && (env.MORPH_P14F_AUTHORIZED === "yes" || env.MORPH_P14FC_AUTHORIZED === "yes")
         ? env.MORPH_P14F_GENERATION_MODEL || undefined
         : undefined,
     MORPH_P13_AUTHORIZED: local.MORPH_P13_AUTHORIZED,
