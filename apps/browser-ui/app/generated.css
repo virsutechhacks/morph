@@ -892,7 +892,7 @@
 .mu-cards-grid {
   display: grid;
   gap: 16px;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
 }
 .mu-topic-card {
   display: flex;
@@ -1125,5 +1125,231 @@
   }
   .mu .mu-media {
     transition: none;
+  }
+}
+
+/* ------------------------------------------------------------------------------------------ */
+/* P14D amendment: editorial pass. Fewer containers, quieter references, more air.              */
+.mu-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.mu .mu-stack {
+  gap: 64px;
+}
+.mu .mu-stack > section {
+  gap: 24px;
+}
+.mu .mu-stack > section:not([class]) > h3 {
+  font-size: 26px;
+  line-height: 1.25;
+  letter-spacing: -0.022em;
+  font-weight: 650;
+}
+.mu .mu-stack > section:not([class]) > h3::after {
+  content: "";
+  display: block;
+  width: 32px;
+  height: 2px;
+  margin-top: 14px;
+  border-radius: 2px;
+  background: var(--morph-accent);
+  opacity: 0.85;
+}
+/* Citations: superscript numerals that stay out of the reading line until needed. */
+.mu .mu-cites {
+  gap: 0;
+  vertical-align: super;
+  line-height: 0;
+}
+.mu .mu-cite,
+.mu .mu-cites .mu-cite {
+  min-width: 0;
+  min-height: 0;
+  padding: 0 1px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--muted);
+  font: 600 10.5px / 1 var(--morph-font-sans);
+  font-variant-numeric: tabular-nums;
+  vertical-align: super;
+  opacity: 0.8;
+}
+.mu .mu-cites .mu-cite + .mu-cite::before {
+  content: ",";
+  margin-inline-end: 1px;
+}
+.mu .mu-cite:hover,
+.mu .mu-cite:focus-visible {
+  background: transparent;
+  color: var(--morph-accent);
+  opacity: 1;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+/* Insight: a pull statement, not a card. Tone is a hairline, never a label. */
+.mu .mu-insight {
+  padding: 2px 0 2px 18px;
+  border: 0;
+  border-inline-start: 2px solid var(--morph-border);
+  border-radius: 0;
+  background: none;
+}
+.mu .mu-insight[data-tone="key"] {
+  border-inline-start-color: var(--morph-accent);
+}
+.mu .mu-insight[data-tone="caution"] {
+  border-inline-start-color: var(--morph-warning);
+}
+.mu .mu-insight p {
+  font-size: 19px;
+  line-height: 1.55;
+  letter-spacing: -0.008em;
+  font-weight: 450;
+  color: var(--morph-text-primary);
+  max-width: 58ch;
+  text-wrap: pretty;
+}
+.mu .mu-mediatext-body .mu-insight p {
+  font-size: 18px;
+}
+/* Hero: softer source line; long captions stay brief beside the title. */
+.mu .mu-eyebrow {
+  font: 500 13px / 18px var(--morph-font-sans);
+  letter-spacing: 0;
+  text-transform: none;
+}
+.mu .mu-hero .mu-caption > span {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.mu .mu-hero {
+  padding-bottom: 0;
+}
+/* Media beside text: the text column is vertically balanced against the image. */
+@container generated (min-width: 760px) {
+  .mu .mu-mediatext {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+    gap: 24px 48px;
+  }
+  .mu .mu-mediatext:has(.mu-media[data-state="unavailable"]) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.mu .mu-mediatext-body {
+  gap: 24px;
+}
+/* An image that cannot be shown here costs one quiet line, not an empty frame. */
+.mu .mu-media[data-state="unavailable"] {
+  display: flex;
+  align-items: center;
+  min-height: 0;
+  padding: 10px 14px;
+  border-style: dashed;
+  background: transparent;
+}
+.mu .mu-media[data-state="unavailable"] span {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.mu .mu-media[data-state="unavailable"] button {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--morph-accent);
+  font-size: 13px;
+}
+.mu .mu-hero:has(.mu-media[data-state="unavailable"]) {
+  grid-template-columns: minmax(0, 1fr);
+}
+/* Facts read as a compact specification, not a form. */
+.mu .mu-facts h3 {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--morph-text-secondary);
+}
+.mu .mu-facts dl > div {
+  padding: 9px 0;
+}
+.mu .mu-facts dl > div:last-child {
+  border-bottom: 0;
+}
+/* Explorer and process panels: one surface, no nested boxes. */
+.mu .mu-explorer-panel,
+.mu .mu-process-panel {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--morph-text-primary) 3%, var(--morph-canvas));
+}
+.mu .mu-explorer > h3,
+.mu .mu-process > h3,
+.mu .mu-cards > h3 {
+  font-size: 17px;
+  color: var(--morph-text-secondary);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.mu .mu-topic-card {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--morph-text-primary) 3%, var(--morph-canvas));
+}
+.mu .mu-topic-card:has(.mu-media) {
+  background: var(--morph-canvas);
+  border-color: var(--morph-border);
+}
+/* Collection counts are footnotes of the collection they describe. */
+.mu-counted {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.mu .mu-counted > .mu-count {
+  font-size: 11.5px;
+  opacity: 0.85;
+}
+.mu .mu-disclosure > summary {
+  font-size: 14px;
+  font-weight: 550;
+  color: var(--morph-text-secondary);
+}
+.mu .mu-coverage h3 {
+  font-size: 15px;
+  color: var(--morph-text-secondary);
+}
+@container generated (max-width: 620px) {
+  .mu .mu-stack {
+    gap: 44px;
+  }
+  .mu .mu-stack > section:not([class]) > h3 {
+    font-size: 22px;
+  }
+  .mu .mu-insight p,
+  .mu .mu-mediatext-body .mu-insight p {
+    font-size: 17px;
+  }
+}
+/* Frames take the image's proportions and cap their width, never letterboxing the image. */
+.mu .mu-media:not([data-state]) {
+  max-height: none;
+  max-width: min(100%, calc(var(--ratio, 1.5) * 560px));
+}
+@container generated (max-width: 759px) {
+  .mu .mu-hero-media .mu-media:not([data-state]) {
+    max-height: none;
+    max-width: min(100%, calc(var(--ratio, 1.5) * 300px));
+    margin-inline: auto;
+  }
+  .mu .mu-hero-media .mu-caption {
+    margin-inline: auto;
   }
 }

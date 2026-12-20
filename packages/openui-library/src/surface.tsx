@@ -115,12 +115,20 @@ export function Fields({ item, omitTitle = false }: { item: Item; omitTitle?: bo
 }
 
 function DataTable({ rows, comparison }: { rows: Item[]; comparison: boolean }) {
-  const entries = rows.map((item) => {
+  // Columns are identified by their visible label, so one heading never appears twice. A row whose
+  // every value repeats its own label is the page's header captured as a row: it is not repeated
+  // under the real header (the record stays available through its citation elsewhere).
+  const column = (label: string) => label.trim().toLowerCase();
+  const entries = rows.flatMap((item) => {
     const fields = fieldsOf(item);
     const cells = fields.length
       ? fields
       : [{ key: "text", label: "Text", text: item.text, numeric: false }];
-    return { item, cells: new Map(cells.map((f) => [f.key, f])) };
+    const header = cells.length > 1 && cells.every((f) => column(f.text) === column(f.label));
+    if (header && rows.length > 1) return [];
+    const byLabel = new Map<string, (typeof cells)[number]>();
+    for (const f of cells) if (!byLabel.has(column(f.label))) byLabel.set(column(f.label), f);
+    return [{ item, cells: byLabel }];
   });
   const columns = new Map(
     entries.flatMap((e) => Array.from(e.cells, ([key, f]) => [key, f.label] as const)),
@@ -128,7 +136,7 @@ function DataTable({ rows, comparison }: { rows: Item[]; comparison: boolean }) 
   return (
     <div className="mu-table">
       <table>
-        <caption>{comparison ? "Source comparison" : "Captured records"}</caption>
+        <caption className="mu-sr">{comparison ? "Source comparison" : "Captured records"}</caption>
         <thead>
           <tr>
             {Array.from(columns, ([key, label]) => (
@@ -453,11 +461,12 @@ function CountedCollection({
   name: string;
   rows: Item[];
 }) {
+  // The count reads as a footnote of the collection it describes.
   return (
-    <>
-      {count}
+    <div className="mu-counted">
       <Rows name={name} rows={rows} />
-    </>
+      {count}
+    </div>
   );
 }
 function Rows({ name, rows }: { name: string; rows: Item[] }) {

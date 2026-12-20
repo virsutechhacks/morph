@@ -113,7 +113,13 @@ function MediaFrame({
   const { open } = useSurface();
   const [zoom, setZoom] = useState(false);
   const label = asset?.media.alt || asset?.media.caption || "Source image";
-  const style = { aspectRatio: String(aspect ?? ratio(asset)) };
+  // The decoded image's own proportions once known, so a frame never letterboxes its image.
+  const own =
+    status.state === "ready" && status.width && status.height
+      ? Math.min(2.4, Math.max(0.6, status.width / status.height))
+      : ratio(asset);
+  const shape = aspect ?? own;
+  const style = { aspectRatio: String(shape), ["--ratio" as string]: String(shape) };
   if (status.state === "ready")
     return (
       <>
@@ -300,7 +306,7 @@ export function InsightView({
   const items = useItems(ids);
   return (
     <div className="mu-insight" data-tone={tone} role="note">
-      <small>{toneLabel[tone]}</small>
+      <span className="mu-sr">{toneLabel[tone]}: </span>
       <p>
         {text} <Cites items={items} />
       </p>
