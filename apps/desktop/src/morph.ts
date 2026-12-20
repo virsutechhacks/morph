@@ -269,14 +269,13 @@ class Job {
         void this.ports.media?.resolve(key.snapshotId, asset);
       const { summaries, local } = await gatherCollections(context, pack, this.abort.signal);
       this.collections = local;
-      // Every record must still resolve; the checks are independent, so they run together.
-      const resolved = await Promise.all(
-        [...pack.records, ...local.flatMap((c) => c.records)].map((record) =>
-          context.resolves(record.reference),
-        ),
-      );
-      this.abort.signal.throwIfAborted();
-      if (resolved.includes(false)) return this.stop("stale", "A source is no longer available.");
+      // Every record must still resolve. The checks run one at a time: the persistence worker is
+      // serial and its request queue is bounded, so a large pack must never flood it (P14F).
+      for (const record of [...pack.records, ...local.flatMap((c) => c.records)]) {
+        if (!(await context.resolves(record.reference)))
+          return this.stop("stale", "A source is no longer available.");
+        this.abort.signal.throwIfAborted();
+      }
       await this.verify();
       if (api.state.state !== "ready")
         return this.stop("failed", "The local API is unavailable. Browsing still works.");

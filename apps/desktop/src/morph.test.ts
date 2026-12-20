@@ -178,6 +178,24 @@ test("revoked evidence prevents inference", async () => {
   expect(generate).not.toHaveBeenCalled();
 });
 
+test("source verification never floods the serial persistence queue (P14F)", async () => {
+  const { coordinator, start, events, context, generate, gate } = await setup();
+  let inFlight = 0;
+  let peak = 0;
+  context.resolves.mockImplementation(async () => {
+    peak = Math.max(peak, ++inFlight);
+    await new Promise((r) => setTimeout(r, 1));
+    inFlight--;
+    return true;
+  });
+  await coordinator.command(start);
+  await vi.waitFor(() => expect(generate).toHaveBeenCalledOnce());
+  gate.resolve();
+  await vi.waitFor(() => expect(events.at(-1)?.state).toBe("completed"));
+  expect(context.resolves.mock.calls.length).toBeGreaterThan(1);
+  expect(peak).toBe(1);
+});
+
 test("cancellation during observer installation releases the late observer", async () => {
   const { coordinator, start, capture, generate } = await setup();
   const installing = Promise.withResolvers<{ active: boolean }>();
