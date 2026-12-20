@@ -312,6 +312,25 @@ The owner approved up to eight live attempts to verify the P14G sprint.
   - Every attempt counts, including repairs. There is no paid model, BYOK, provider switch, fallback or implicit retry.
   - Stop on any authentication, billing, quota or promotional-eligibility refusal.
 
+## AD-58 — Phase 14H final product quality gate (owner instruction, 2026-12-21)
+
+The owner instructed one comprehensive audit-and-correction cycle against the official Burn The Chat criteria (usefulness, interface fit, polish), recorded here before any implementation.
+
+- **Scope.**
+  - A baseline audit and an objection-resolution register.
+  - Shared corrections to planning, the component library, validation, capture, state handling and copy, plus regression tests.
+  - Performance measurement, and optimization only of demonstrated bottlenecks.
+  - The full gates and `docs/engineering/P14H_REPORT.md`.
+- **Constraints.**
+  - Keep the existing architecture, models and dependencies.
+  - No website-specific layouts or branches. No browser redesign.
+  - Evidence validation, security controls and the official OpenUI parser stay strict.
+  - Bounded repair only, with no unaccounted retries.
+  - Small Conventional Commits without AI attribution. No push, merge or history rewrite.
+- **Gateway.** Offline only. The ledger stays at 85 of 87 (AD-57), with the protected reserve untouched.
+  - A live allowance of at most eight further attempts (six for three workflows, two for bounded repairs, under a combined ceiling of 94 with one protected reserve) may be proposed. It needs the owner's explicit approval and its own recorded decision before any dispatch.
+- **Stop.** One cycle. Phase 15 does not begin until the owner reviews it.
+
 ## Change control
 
-A proposal requires an ID, problem/evidence, options, selected outcome, owner/orchestrator approval, impacted contracts and migration/test plan. Record the approved decision before implementing. Agents cannot approve their own proposal. Schedules do not amend this document. Implementation is authorized only by recorded decisions (currently AD-56 for the Phase 14G sprint and AD-57 for its live verification and development dispatch). Phase 0 decision register: docs/decisions/OPEN_ITEMS.md. Candidate versions and the pending experiments: docs/decisions/COMPATIBILITY.md (candidates, not locked).
+A proposal requires an ID, problem/evidence, options, selected outcome, owner/orchestrator approval, impacted contracts and migration/test plan. Record the approved decision before implementing. Agents cannot approve their own proposal. Schedules do not amend this document. Implementation is authorized only by recorded decisions (currently AD-58 for the Phase 14H quality gate; AD-57 still governs development dispatch). Phase 0 decision register: docs/decisions/OPEN_ITEMS.md. Candidate versions and the pending experiments: docs/decisions/COMPATIBILITY.md (candidates, not locked).
