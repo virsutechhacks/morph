@@ -572,7 +572,7 @@ export function StatView({
   const scope = useScope(data?.items ?? []);
   if (!data || !stat)
     return (
-      <div className="mu-stat" role="group" aria-label={label}>
+      <div className="mu-stat">
         <span className="mu-stat-label">{label}</span>
         <small>Not computable from the captured values.</small>
       </div>
@@ -583,7 +583,7 @@ export function StatView({
       holder.record.text.split(" | ")[0])
     : null;
   return (
-    <div className="mu-stat" role="group" aria-label={label}>
+    <div className="mu-stat">
       <span className="mu-stat-value">{formatValue(stat.value, stat)}</span>
       <span className="mu-stat-label">{label}</span>
       <small>
