@@ -41,7 +41,9 @@ export function electronMediaPorts(userAgent: string): MediaPorts {
         credentials: "omit",
         cache: "no-store",
         referrerPolicy: "no-referrer",
-        headers: { Accept: "image/png,image/jpeg,image/webp,image/gif;q=0.9" },
+        // Only formats nativeImage decodes. Servers that negotiate (for example to WebP) then
+        // return PNG or JPEG instead of bytes that would be refused as undecodable.
+        headers: { Accept: "image/png,image/jpeg;q=0.9,image/gif;q=0.8" },
       });
       return { status: response.status, headers: response.headers, body: response.body };
     },
