@@ -116,6 +116,45 @@ export function shapeDataset(
     return fields;
   });
 
+  // P14G: a card variant (a featured product) can wrap the same field differently, giving it a
+  // path of its own. A field moves into the more frequent path with the same markup label and
+  // role when no record has both, so two distinct fields with one label (a was and a now price)
+  // are never merged, and a record only ever keeps its own value.
+  const count = new Map<string, number>();
+  const groups = new Map<string, string[]>();
+  for (const fields of merged)
+    for (const [path, field] of fields) {
+      const n = count.get(path) ?? 0;
+      count.set(path, n + 1);
+      if (n || !field.label) continue;
+      const key = `${field.role}\u0000${field.label}`;
+      groups.set(key, [...(groups.get(key) ?? []), path]);
+    }
+  const together = (a: string, b: string) => merged.some((f) => f.has(a) && f.has(b));
+  const home = new Map<string, string>();
+  for (const paths of groups.values()) {
+    if (paths.length < 2) continue;
+    const ranked = [...paths].sort((a, b) => (count.get(b) ?? 0) - (count.get(a) ?? 0));
+    for (const path of ranked) {
+      const best = ranked.find(
+        (candidate) =>
+          candidate !== path &&
+          (count.get(candidate) ?? 0) > (count.get(path) ?? 0) &&
+          !home.has(candidate) &&
+          !together(path, candidate),
+      );
+      if (best) home.set(path, best);
+    }
+  }
+  for (const fields of merged)
+    for (const [path, target] of home) {
+      const field = fields.get(path);
+      if (field && !fields.has(target)) {
+        fields.set(target, field);
+        fields.delete(path);
+      }
+    }
+
   const order: string[] = [];
   const frequency = new Map<string, number>();
   for (const fields of merged)
