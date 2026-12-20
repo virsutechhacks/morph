@@ -191,10 +191,7 @@ test("a collection renders every captured member locally, counts what was sent a
     });
     const rows = surface.locator(".mu-RecordList .mu-cite");
     await expect(rows).toHaveCount(members.length);
-    const lastSent = pack.records.at(-1)?.reference.blockId === anchor.reference.blockId;
-    await expect(surface.locator(".mu-count")).toHaveText(
-      `${members.length} captured records · ${members.length - (lastSent ? 1 : 0)} sent to the model`,
-    );
+    await expect(surface.locator(".mu-count")).toHaveText(`Showing all ${members.length} items`);
     await rows.first().click();
     await expect(surface.getByLabel("Source inspection").locator("article small")).toContainText(
       "#1 ·",

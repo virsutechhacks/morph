@@ -744,7 +744,7 @@ export function RankingView({
       )}
       <p className="mu-scope" role="note">
         {order === "highest" ? "Highest" : "Lowest"} {ranked.length} of {data?.items.length ?? 0}{" "}
-        captured records, computed on this device.
+        items Morph read, computed on this device.
         {scope && scope.kind !== "complete" ? " The page has more than were captured." : ""}
       </p>
     </section>

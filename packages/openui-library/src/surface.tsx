@@ -481,14 +481,12 @@ export function Collection({ name, ids }: { name: string; ids: string[] }) {
     ? items
     : queryItems(items, query);
   const collection = alias ? collections.find((c) => c.alias === alias) : undefined;
-  const sent = new Set(records.map((r) => JSON.stringify(r.reference)));
-  // Every expanded collection states what is shown, held locally and sent to the model.
+  // Every expanded collection states what is shown of what Morph read from the page.
   const count = collection && (
     <p className="mu-count" role="status">
       {collectionCount({
         shown: rows.length,
         held: items.length,
-        sent: collection.records.filter((r) => sent.has(JSON.stringify(r.reference))).length,
         limited: collection.limited,
       })}
     </p>

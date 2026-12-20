@@ -201,22 +201,15 @@ export function alignComparison(
 }
 
 /**
- * The honest count line for a locally expanded collection (AD-46, AD-47). It separates what the
- * renderer shows, what it holds from the pinned snapshot and what was sent to the model.
+ * The honest count line for a locally expanded collection (AD-46, AD-47; consumer wording P14G).
+ * It says what is shown of what Morph read, and when the page holds more than was read. Which
+ * passages were sent for the plan is listed in Sources, not in the result.
  */
-export function collectionCount(counts: {
-  shown: number;
-  held: number;
-  sent: number;
-  limited: boolean;
-}) {
-  const { shown, held, sent, limited } = counts;
-  const records = held === 1 ? "record" : "records";
+export function collectionCount(counts: { shown: number; held: number; limited: boolean }) {
+  const { shown, held, limited } = counts;
+  const items = held === 1 ? "item" : "items";
   return [
-    shown === held
-      ? `${held} captured ${records}`
-      : `Showing ${shown} of ${held} captured ${records}`,
-    `${sent} sent to the model`,
-    ...(limited ? [`more were captured; the first ${held} are shown`] : []),
+    shown === held ? `Showing all ${held} ${items}` : `Showing ${shown} of ${held} ${items}`,
+    ...(limited ? [`the page has more; Morph read the first ${held}`] : []),
   ].join(" · ");
 }

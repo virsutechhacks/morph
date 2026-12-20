@@ -303,14 +303,10 @@ describe("comparison alignment from plan relationships (AD-49)", () => {
 
 describe("collection counts", () => {
   test("separate shown, held and sent records", () => {
-    expect(collectionCount({ shown: 30, held: 30, sent: 4, limited: false })).toBe(
-      "30 captured records · 4 sent to the model",
-    );
-    expect(collectionCount({ shown: 7, held: 30, sent: 4, limited: false })).toBe(
-      "Showing 7 of 30 captured records · 4 sent to the model",
-    );
-    expect(collectionCount({ shown: 100, held: 100, sent: 3, limited: true })).toBe(
-      "100 captured records · 3 sent to the model · more were captured; the first 100 are shown",
+    expect(collectionCount({ shown: 30, held: 30, limited: false })).toBe("Showing all 30 items");
+    expect(collectionCount({ shown: 7, held: 30, limited: false })).toBe("Showing 7 of 30 items");
+    expect(collectionCount({ shown: 100, held: 100, limited: true })).toBe(
+      "Showing all 100 items · the page has more; Morph read the first 100",
     );
   });
 });
