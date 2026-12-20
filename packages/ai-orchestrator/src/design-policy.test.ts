@@ -9,6 +9,26 @@ test.each([1, 2])("validate every cloud design example with %i sources", async (
   const { pack } = await fixture("Orchid flowers", n, "flowers", n === 2 ? 2 : 4, 0, 2);
   for (const collections of [[], [{ alias: "c1", source: 1, available: n === 2 ? 2 : 4 }]]) {
     const options = designPolicy(n, collections.length, false);
+    // Every structure's examples validate, whichever the plan selects (P14F).
+    for (const hints of [
+      { pattern: "collection" },
+      { pattern: "issues" },
+      { pattern: "research" },
+      { pageKind: "code" },
+      { pattern: "explainer" },
+      { pageKind: "listing" },
+    ]) {
+      const fitted = designPolicy(n, collections.length, false, null, hints);
+      expect(fitted.examples.length).toBeLessThanOrEqual(n > 1 ? 4 : 3);
+      for (const example of fitted.examples)
+        expect(
+          validateProgram(example, pack.records, true, {
+            sources: pack.sources.map((s) => s.key),
+            collections,
+          }),
+          JSON.stringify(hints),
+        ).toContain("Stack(");
+    }
     const prompt = generateSystemPrompt({
       cloud: true,
       library: promptLibrary(n),

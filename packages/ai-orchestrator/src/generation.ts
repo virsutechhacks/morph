@@ -72,7 +72,10 @@ export function generationMessages(
       content: generateSystemPrompt({
         cloud: true,
         library: promptLibrary(input.pack.sources.length),
-        promptOptions: designPolicy(input.pack.sources.length, collections.length, repair, issue),
+        promptOptions: designPolicy(input.pack.sources.length, collections.length, repair, issue, {
+          pattern: plan.intent.pattern,
+          pageKind: plan.intent.pageKind,
+        }),
       }),
     },
     {

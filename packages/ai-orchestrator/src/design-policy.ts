@@ -1,11 +1,11 @@
 /*
- * morph-design-v2 (P14D, AD-51). Runtime design intelligence for the generation model, passed
+ * morph-design-v3 (P14F; v2 in P14D, AD-51). Runtime design intelligence for the generation model, passed
  * through OpenUI's supported prompt options (preamble, additional rules, examples). Versioned
  * separately from the library. Examples are synthetic patterns with synthetic aliases only; a
  * test validates each one with the installed official parser and the application validator.
  * Nothing here names a website, and no layout is fixed: the model composes from the plan.
  */
-export const designVersion = "morph-design-v2";
+export const designVersion = "morph-design-v3";
 
 const explainer = `root = Stack([hero, steps, parts, cover, more])
 hero = Hero("Orchid Pollination", "Orchids depend on visiting insects to move pollen, and many attract them with scent and shape.", ["e1","e2"], "m1")
@@ -20,6 +20,28 @@ const browse = (collections: number) => `root = Stack([lead, tools, list])
 lead = Insight("Items keep the page's own order; open any item to see its source.", ["e1"], "note")
 tools = Grid([Search(), RecordFilter(), RecordSort()])
 list = RecordList([${collections ? '"c1"' : '"e1","e2"'}])`;
+// P14F: one example per information structure; only those that fit the validated plan are sent.
+const collection = (collections: number) => `root = Stack([lead, picks, tools, list])
+lead = Hero("Orchids to Browse", "The collection lists orchids with their care and prices; open any card to see its source item.", ["e1","e2"])
+picks = Cards("Standouts", [Topic("Moth orchid", "Long-lasting blooms suited to indoor light.", ["e1"], "m1"), Topic("Dendrobium", "Clusters of small flowers on tall canes.", ["e2"], "m2")])
+tools = Grid([Search(), RecordFilter(), RecordSort()])
+list = RecordList([${collections ? '"c1"' : '"e3","e4"'}])`;
+const documentation = `root = Stack([intro, how, facts, examples, more])
+intro = Hero("Arranging Orchid Stems", "Stems are placed tallest first so every flower stays visible.", ["e1"])
+how = Section("How it works", [Insight("Begin with the tallest stem and fill around it.", ["e2"], "key"), Paragraph("e3")])
+facts = Facts("At a glance", [Fact("Vase", "e4"), Fact("Light", "e2")])
+examples = Section("Examples", [Paragraph("e3"), Paragraph("e4")])
+more = Disclosure("Full reference", [Article(["e1","e2"])])`;
+const research = `root = Stack([title, findings, details, cover, abstract])
+title = Hero("Orchid Pollination Study", "The study reports how scent draws pollinators and where its evidence is limited.", ["e1","e2"])
+findings = Section("What the study found", [Insight("Scent mattered more than colour in the observed visits.", ["e2"], "key"), Insight("Observations came from one region only.", ["e3"], "caution")])
+details = Facts("Study details", [Fact("Authors", "e4"), Fact("Source", "e1")])
+cover = Coverage()
+abstract = Disclosure("Abstract", [Article(["e1","e2"])])`;
+const discussion = `root = Stack([topic, views, replies])
+topic = Hero("Watering Orchids", "Replies describe how often people water orchids and why their methods differ.", ["e1","e2"])
+views = Explorer("Viewpoints", [Topic("Water less", "These replies say weekly watering rotted their roots.", ["e2","e3"]), Topic("Water by feel", "This reply checks the bark before watering.", ["e4"])])
+replies = Disclosure("All replies", [RecordList(["e1","e2","e3","e4"])])`;
 const compare = `root = Stack([summary, table, each])
 summary = Insight("The sources agree on structure but describe growth differently.", ["e1","e3"], "note")
 table = ComparisonTable(["e1","e3","e2","e4"])
@@ -42,11 +64,39 @@ const repairSentence: Partial<Record<string, string>> = {
   duplicate: "A list repeated an id. Use each id once per list.",
   limit: "The program was too large. Use fewer components and shorter text.",
 };
+/** What the validated plan says about the page, used to pick fitting examples (P14F). */
+export interface PolicyHints {
+  pattern?: string | undefined;
+  pageKind?: string | undefined;
+}
+function fitting(hints: PolicyHints, collections: number) {
+  const { pattern, pageKind } = hints;
+  if (pageKind === "code") return [documentation];
+  switch (pattern) {
+    case "collection":
+    case "news":
+      return [collection(collections)];
+    case "issues":
+      return [browse(collections), discussion];
+    case "research":
+      return [research];
+    case "comparison":
+      return [collection(collections)];
+    case "process":
+    case "explainer":
+    case "reference":
+    case "profile":
+      return [navigator];
+    default:
+      return pageKind === "listing" ? [collection(collections)] : [navigator];
+  }
+}
 export function designPolicy(
   sources: number,
   collections: number,
   repair: boolean,
   issue?: string | null,
+  hints: PolicyHints = {},
 ) {
   const multi = sources > 1;
   return {
@@ -56,7 +106,9 @@ export function designPolicy(
       "Composition: give the first view the subject and the transformation's value. Introduce a subject with Hero: a concise title of two to eight words, never a sentence or a copied paragraph, and a summary of one to three sentences. Then organize the requested parts in the order of the objective, with the most useful content first and secondary detail in Disclosure. Prefer concise synthesis over walls of copied text; use Article only for detail.",
       "Language: write every synthesized title, summary and label in the language of the cited passages, including regional languages and dialects, unless the objective explicitly asks for a translation. Never treat unfamiliar spelling as an extraction error.",
       "Synthesized text (titles, summaries, labels, Insight, Step, Topic, Relation) must state only what its cited ids say. Cite every id it relies on. Use numbers only when they appear in those cited passages. Labels are specific and short (e.g. 'Where it happens'), never generic words like Overview, Details or More, never repeated metadata.",
-      "Media: when registered media ids exist, use the most relevant one in Hero or MediaText, use Figure or Gallery for further relevant images, and never use an image only as decoration. Without media, compose with text alone.",
+      "Media: when registered media ids exist, use the most relevant one in Hero or MediaText, use Figure or Gallery for further relevant images, and never use an image only as decoration. Media marked of record is that record's own image (a product photo, a poster): use it only on the Topic or Step that cites that record, typically in Cards. Without media, compose with text alone.",
+      "Choose the structure from the page's semantics and the objective, never from the site name: an explanatory article becomes an editorial explainer (Hero, Process or Explorer, Facts); a collection of items becomes Cards with their own images plus a searchable RecordList; issues or posts become a RecordList with Search, RecordFilter and RecordSort, grouped by Section when labels or states exist; documentation becomes an overview, Facts for syntax or parameters and Paragraph for each captured code example; a research page becomes a briefing (findings as Insight, Facts for authors and details, abstract in Disclosure); a discussion becomes Viewpoints in an Explorer citing the comments that hold them, never invented consensus, counts or sentiment.",
+      "Density: summaries one or two sentences, at most two Insight per Section, no copied paragraphs in cards, full passages only inside Disclosure or Article. Every section must add something the others do not.",
       "Interactions must serve the content: Process only for stages the evidence orders, Explorer for several distinct concepts that deserve a detail view, Cards for comparable items, Tabs for genuinely separate views, list controls only above lists or tables of records. Do not force charts, tabs, cards or widgets the content does not need. Avoid needless separators, nesting and badges.",
       "Facts shows short attributes whose values are exact field ids. Charts need two or more exact numeric field ids with the same unit. Relations only for relationships the cited evidence states. Include Coverage when the plan marks any requirement partial or unsupported, so limitations stay visible. Evidence inspection is built in.",
       ...(multi
@@ -76,6 +128,6 @@ export function designPolicy(
           ]
         : []),
     ],
-    examples: [explainer, navigator, browse(collections), ...(multi ? [compare] : [])],
+    examples: [explainer, ...fitting(hints, collections), ...(multi ? [compare] : [])],
   };
 }
