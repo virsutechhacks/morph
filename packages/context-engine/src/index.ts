@@ -4,6 +4,7 @@ import {
   type ContextRequest,
   contextPackSchema,
   contextRequestSchema,
+  displayableMedia,
   type Inspection,
   localCost,
   MorphError,
@@ -194,7 +195,12 @@ function packResults(
       score: relevance(hit),
       requirements: new Set(),
       lead: null,
-      media: hit.kind === "image" && !!hit.media && hit.region === "main" && !hit.instructionLike,
+      media:
+        hit.kind === "image" &&
+        !!hit.media &&
+        displayableMedia(hit.media) &&
+        hit.region === "main" &&
+        !hit.instructionLike,
       bytes: 0,
     };
     if (known && hit.lexical > known.hit.lexical) {
@@ -220,7 +226,9 @@ function packResults(
     extra?.lead.forEach((hit, order) => {
       add(index, hit, { lead: order });
     });
-    for (const hit of extra?.structure ?? []) if (hit.kind === "image") add(index, hit, {});
+    for (const hit of extra?.structure ?? [])
+      if (hit.kind === "image" || hit.kind === "code" || hit.reference.unit === "record")
+        add(index, hit, {});
   });
   // Deduplicate equal content within a source and container headers whose rows are present.
   const hosts = new Set(
@@ -316,17 +324,51 @@ function packResults(
     const reached = new Set(
       pool.filter((c) => c.requirements.size || c.hit.lexical > 0).map((c) => leaf(c.hit)),
     );
+    // P14F: relevance, then a caption that explains the image, then content-sized images.
+    const area = (c: Candidate) => {
+      const m = c.hit.media;
+      const size = (m?.naturalWidth || m?.width || 0) * (m?.naturalHeight || m?.height || 0);
+      return size >= 240 * 160 ? 1 : 0;
+    };
     const media = pool
       .filter((c) => c.media)
       .sort(
         (a, b) =>
           Number(reached.has(leaf(b.hit))) - Number(reached.has(leaf(a.hit))) ||
           Number(b.hit.lexical > 0) - Number(a.hit.lexical > 0) ||
+          Number(!!b.hit.media?.caption) - Number(!!a.hit.media?.caption) ||
+          area(b) - area(a) ||
           a.hit.order - b.hit.order,
       )
       .slice(0, single ? 6 : 3);
     const mediaLimit = (spent[index] ?? 0) + Math.floor(share * 0.15);
     for (const c of media) take(c, mediaLimit);
+    // 2b. A collection's leading records in page order (a listing's stories, products or films),
+    // when the page has one, at most 35% of the share. Records keep their own images.
+    const groups = new Map<string, Candidate[]>();
+    for (const c of pool)
+      if (c.hit.reference.unit === "record" && c.hit.kind === "dataset")
+        groups.set(c.hit.reference.blockId, [...(groups.get(c.hit.reference.blockId) ?? []), c]);
+    const weight = (g: Candidate[]) => g.length + (g.some((c) => c.hit.media) ? 8 : 0);
+    const collection = ([...groups.values()].sort((a, b) => weight(b) - weight(a))[0] ?? []).sort(
+      (a, b) => a.hit.order - b.hit.order,
+    );
+    if (collection.length >= 3) {
+      const collectionLimit = (spent[index] ?? 0) + Math.floor(share * 0.35);
+      for (const c of collection.slice(0, single ? 12 : 6)) take(c, collectionLimit, 12);
+    }
+    // 2c. The leading code examples of documentation, objective-relevant sections first, at most
+    // 20% of the share.
+    const examples = pool
+      .filter((c) => c.hit.kind === "code")
+      .sort(
+        (a, b) =>
+          Number(reached.has(leaf(b.hit))) - Number(reached.has(leaf(a.hit))) ||
+          a.hit.order - b.hit.order,
+      )
+      .slice(0, 3);
+    const exampleLimit = (spent[index] ?? 0) + Math.floor(share * 0.2);
+    for (const c of examples) take(c, exampleLimit, 3);
     // 3. Every requirement in turn, two units per section, sharing 80% of what is left.
     if (requirements.length) {
       const lists = requirements.map((_, n) =>

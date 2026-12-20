@@ -221,24 +221,46 @@ export class SnapshotDatabase {
     return { source, hits, limited: false };
   }
   /**
-   * Main-region headings and source images in document order, for section structure and the
-   * media registry (P14D). Bounded to 56 headings and 24 images, within the 80-hit result limit.
+   * Main-region structure in document order (P14D, P14F): headings for sections, images for the
+   * media registry, and the leading code examples and collection records. Bounded to 40 headings,
+   * 16 images, 8 code blocks and 16 records: the 80-hit result limit.
    */
   structure(source: SnapshotInfo): SearchResult {
     const rows = this.db
       .prepare(
-        "SELECT data FROM evidence WHERE unit='block' AND kind IN ('heading','image') ORDER BY position LIMIT 512",
+        "SELECT data FROM evidence WHERE (unit='block' AND kind IN ('heading','image','code')) OR unit='record' ORDER BY position LIMIT 768",
       )
       .all();
     const hits: SearchResult["hits"] = [];
     let headings = 0,
-      images = 0;
-    for (const row of rows) {
-      const evidence = evidenceSchema.parse(JSON.parse(String(row.data)));
+      images = 0,
+      code = 0;
+    // P14F: records come from the page's primary collection only: the dataset with the most
+    // records, preferring one whose records carry their own images (a film or product grid
+    // rather than a filter panel or navigation links).
+    const groups = new Map<string, ReturnType<typeof evidenceSchema.parse>[]>();
+    const parsed = rows.map((row) => evidenceSchema.parse(JSON.parse(String(row.data))));
+    for (const evidence of parsed)
+      if (
+        evidence.region === "main" &&
+        evidence.reference.unit === "record" &&
+        evidence.kind === "dataset"
+      ) {
+        const group = groups.get(evidence.reference.blockId) ?? [];
+        group.push(evidence);
+        groups.set(evidence.reference.blockId, group);
+      }
+    const weight = (g: ReturnType<typeof evidenceSchema.parse>[]) =>
+      g.length + (g.some((e) => e.media) ? 8 : 0);
+    const primary = [...groups.values()].sort((a, b) => weight(b) - weight(a))[0] ?? [];
+    const chosen = new Set(primary.slice(0, 16));
+    for (const evidence of parsed) {
       if (evidence.region !== "main") continue;
-      if (evidence.kind === "heading" && evidence.text.trim() && headings < 56) headings++;
-      else if (evidence.kind === "image" && evidence.media && images < 24) images++;
-      else continue;
+      if (evidence.kind === "heading" && evidence.text.trim() && headings < 40) headings++;
+      else if (evidence.kind === "image" && evidence.media && images < 16) images++;
+      // P14F: the leading examples of documentation, in page order.
+      else if (evidence.kind === "code" && evidence.text.trim() && code < 8) code++;
+      else if (!chosen.has(evidence)) continue;
       hits.push({ ...evidence, lexical: 0, headingMatches: 0 });
     }
     return { source, hits, limited: false };
