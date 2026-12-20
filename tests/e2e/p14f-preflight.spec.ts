@@ -57,8 +57,8 @@ const active = async () => {
   return s.tabs.find((t) => t.id === space?.activeTabId) ?? null;
 };
 
-for (const url of urls)
-  test(`preflight ${new URL(url).hostname}`, async () => {
+for (const [index, url] of urls.entries())
+  test(`preflight ${index + 1} ${new URL(url).hostname}`, async () => {
     test.setTimeout(150_000);
     const entry: Record<string, unknown> = { url, host: new URL(url).hostname };
     report.push(entry);
@@ -163,7 +163,7 @@ for (const url of urls)
     // Local diagnosis only: the full pack goes to a directory outside the repository.
     if (process.env.MORPH_P14F_PACK_DIR)
       writeFileSync(
-        resolve(process.env.MORPH_P14F_PACK_DIR, `${new URL(url).hostname}.json`),
+        resolve(process.env.MORPH_P14F_PACK_DIR, `${index + 1}-${new URL(url).hostname}.json`),
         JSON.stringify(pack),
       );
     if (process.env.MORPH_P14F_DEBUG === "1") {
@@ -174,6 +174,18 @@ for (const url of urls)
         head: r.text.slice(0, 70),
         media: r.media ? r.media.src.replace(/^https?:\/\//, "").split("/")[0] : null,
       }));
+      entry.debugLists = graph.blocks.flatMap((b) =>
+        b.kind === "list"
+          ? [
+              {
+                region: b.region,
+                items: b.items.length,
+                chars: b.items.reduce((n, i) => n + i.text.length, 0),
+                first: b.items[0]?.text.slice(0, 80),
+              },
+            ]
+          : [],
+      );
       entry.debugDatasets = graph.blocks.flatMap((b) =>
         b.kind === "dataset"
           ? [
