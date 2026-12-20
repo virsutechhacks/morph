@@ -854,7 +854,8 @@
   gap: 8px;
   margin-top: 20px;
 }
-.mv .mv-failure-actions .mv-primary {
+.mv .mv-failure-actions .mv-primary,
+.mv .mv-intro > .mv-primary {
   background: var(--morph-accent);
   color: var(--morph-accent-foreground);
   border-color: transparent;

@@ -355,16 +355,27 @@ function MorphView({ tab, visible }: { tab: TabSnapshot; visible: boolean }) {
   const pack = event?.pack;
   const collections = event?.collections ?? [];
   const enabled = visible && ready;
-  const err =
+  // Why Morph cannot start, in the user's words, with a title that says which case it is (P14H).
+  const unavailable: { title: string; text: string } | null =
     api?.state !== "ready"
-      ? "Morph can't reach its local service right now. Browsing still works."
+      ? {
+          title: "Morph can't start right now",
+          text: "Morph can't reach its local service right now. Browsing still works.",
+        }
       : api.health.gatewayCredential !== "configured"
-        ? "Morph isn't set up in this build, so it can't build interfaces. Continue in Original."
+        ? {
+            title: "Morph isn't set up",
+            text: "Morph isn't set up in this build, so it can't build interfaces. Continue in Original.",
+          }
         : !tab.url?.startsWith("https:")
-          ? "Only eligible public HTTPS pages can be processed."
+          ? {
+              title: "Morph works on public pages",
+              text: "Only eligible public HTTPS pages can be processed.",
+            }
           : api.health.generationPaused
-            ? "Morph is paused for now. Continue in Original."
+            ? { title: "Morph is paused", text: "Morph is paused for now. Continue in Original." }
             : null;
+  const err = unavailable?.text ?? null;
   const action = event && {
     ...identity(tab),
     generationId: event.generationId,
@@ -566,9 +577,16 @@ function MorphView({ tab, visible }: { tab: TabSnapshot; visible: boolean }) {
       </header>
       {!event ? (
         err ? (
-          <div className="mv-intro">
-            <h1>Morph is unavailable here</h1>
+          <div className="mv-intro" data-testid="morph-unavailable">
+            <h1>{unavailable?.title}</h1>
             <p>{err}</p>
+            <button
+              type="button"
+              className="mv-primary"
+              onClick={() => void switchView(tab, "original")}
+            >
+              Show Original
+            </button>
           </div>
         ) : choosing ? (
           <div className="mv-intro">
