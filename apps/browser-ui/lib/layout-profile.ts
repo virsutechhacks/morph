@@ -121,6 +121,9 @@ function focusKeys(url: string | null | undefined, focus: LayoutFocus | undefine
   return [
     page && objective ? `${page}:${hashOf(objective)}` : null,
     site && focus.task ? `${site}:${focus.task}` : null,
+    // Until the plan names a task, the page's latest structure is a provisional skeleton only;
+    // once it does, another objective's layout is never used.
+    focus.task ? null : page,
   ];
 }
 /**
@@ -145,7 +148,10 @@ export function rememberProfile(
   profile: LayoutProfile,
   focus?: LayoutFocus,
 ) {
-  const keys = focusKeys(url, focus).filter((k): k is string => !!k);
+  // The plain page key always holds the latest structure, for the provisional skeleton.
+  const keys = [...new Set([...focusKeys(url, focus), pageKey(url)])].filter(
+    (k): k is string => !!k,
+  );
   if (!keys.length || !valid(profile)) return;
   for (const key of keys) memory.set(key, profile);
   try {

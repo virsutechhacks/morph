@@ -102,7 +102,10 @@ test("layouts are remembered per objective and per task on a site (P14G)", () =>
   expect(
     rememberedProfile(url, { objective: "  understand THE districts " })?.blocks[0]?.kind,
   ).toBe("explorer");
-  expect(rememberedProfile(url, { objective: plan.objective })).toBeNull();
+  // Before its plan, a new objective may open with the page's latest shape, provisionally; once
+  // the task is known, another objective's layout is never used.
+  expect(rememberedProfile(url, { objective: plan.objective })?.blocks[0]?.kind).toBe("explorer");
+  expect(rememberedProfile(url, plan)).toBeNull();
   rememberProfile(url, { version: 1, blocks: [{ kind: "cards", count: 4 }] }, plan);
   expect(rememberedProfile(url, plan)?.blocks[0]?.kind).toBe("cards");
   expect(rememberedProfile(url, learn)?.blocks[0]?.kind).toBe("explorer");
@@ -111,7 +114,7 @@ test("layouts are remembered per objective and per task on a site (P14G)", () =>
   expect(
     rememberedProfile(other, { objective: "Plan a weekend", task: "plan" })?.blocks[0]?.kind,
   ).toBe("cards");
-  expect(rememberedProfile(other, { objective: "Plan a weekend" })).toBeNull();
+  expect(rememberedProfile(other, { objective: "Plan a weekend", task: "compare" })).toBeNull();
   expect(
     semanticProfile(undefined, intent({ task: "plan", pattern: "explainer" })).blocks.map(
       (b) => b.kind,
