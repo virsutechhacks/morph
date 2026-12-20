@@ -13,7 +13,8 @@ import { captureNative, chooseFocus, launch, snapshot, submitMorph } from "./hel
  *   C. IKEA sofas, the default automatic start.
  * No variants, no retries, no cherry-picking. A workflow starts only while at least three claims
  * remain (an analysis, its one repair and a generation). Any authentication, billing, quota or
- * promotion refusal halts the run. Opt-in: MORPH_P14G_LIVE=1.
+ * promotion refusal halts the run. Opt-in: MORPH_P14G_LIVE=1; MORPH_P14G_WORKFLOWS limits the
+ * workflows (comma-separated: a, b, c). Run alone, B opens the page itself on a fresh profile.
  */
 test.skip(!process.env.MORPH_P14G_LIVE, "set MORPH_P14G_LIVE=1 for the authorized P14G run");
 test.describe.configure({ mode: "serial" });
@@ -30,6 +31,7 @@ const ledger = resolve(import.meta.dirname, "../../apps/api/.p14g-budget");
 const out = resolve(import.meta.dirname, "../../docs/design/showcase/p14g");
 // Evidence dumps for factual review stay outside the repository.
 const review = process.env.MORPH_P14G_REVIEW_DIR;
+const only = process.env.MORPH_P14G_WORKFLOWS?.split(",").filter(Boolean);
 const claims = () => readdirSync(ledger).filter((n) => n !== "stop").length;
 const stopped = () => readdirSync(ledger).includes("stop");
 // Unsupported scheduling claims the page never makes: clock times, durations, distances.
@@ -94,29 +96,40 @@ const open = async (url: string) => {
   if (!tab) throw new Error(`${url} did not load`);
   return tab;
 };
-/** Collects the terminal event of the next generation on a tab. */
-const listen = (tabId: string) =>
-  page.evaluateHandle((id) => {
+/**
+ * Follows the next generation started on a tab. The wait reads that generation's own events,
+ * never the view's state, which still shows the previous result while a new objective runs.
+ */
+const listen = async (tabId: string) => {
+  const handle = await page.evaluateHandle((id) => {
     let last: MorphEvent | undefined;
-    const stop = window.morph?.generation.onProgress((event) => {
+    let stop: (() => void) | undefined;
+    stop = window.morph?.generation.onProgress((event) => {
       if (event.tabId !== id) return;
       if (last && last.generationId !== event.generationId) last = undefined;
       last = last ? { ...last, ...event } : event;
     });
-    return () => {
-      stop?.();
-      return last;
+    return {
+      peek: () => last?.state ?? "none",
+      read: () => {
+        stop?.();
+        return last;
+      },
     };
   }, tabId);
-const terminal = () =>
-  expect
-    .poll(() => view().getAttribute("data-state"), { timeout: 240_000 })
-    .toMatch(/^(completed|cancelled|stale|failed)$/);
+  return {
+    finished: () =>
+      expect
+        .poll(() => handle.evaluate((h) => h.peek()), { timeout: 240_000 })
+        .toMatch(/^(completed|cancelled|stale|failed)$/),
+    read: () => handle.evaluate((h) => h.read()),
+  };
+};
 
 async function record(slug: string, before: number, event: MorphEvent | undefined) {
   const dir = resolve(out, slug);
   mkdirSync(dir, { recursive: true });
-  const state = await view().getAttribute("data-state");
+  const state = event?.state ?? "none";
   const result = view().locator(".mv-result");
   const text = state === "completed" ? await result.innerText() : "";
   const entry = {
@@ -168,7 +181,8 @@ async function record(slug: string, before: number, event: MorphEvent | undefine
   console.info(`[p14g-live] ${slug}: ${state}, ${entry.claimsUsed} claims, ${claims()}/8 used`);
   return { state, dir };
 }
-const ready = () => {
+const ready = (workflow: string) => {
+  test.skip(!!only && !only.includes(workflow), "not selected");
   test.skip(!!halted, `halted: ${halted}`);
   test.skip(stopped() || ALLOWANCE - claims() < 3, `insufficient claims (${claims()}/8 used)`);
 };
@@ -177,7 +191,7 @@ let kyoto = "";
 
 test("live A: Kyoto, understand districts and sites", async () => {
   test.setTimeout(360_000);
-  ready();
+  ready("a");
   const before = claims();
   const tab = await open(KYOTO);
   kyoto = tab.id;
@@ -186,12 +200,8 @@ test("live A: Kyoto, understand districts and sites", async () => {
   // Fresh profile: the notice offers a focus, so nothing starts before the objective is typed.
   await chooseFocus(view(), UNDERSTAND);
   await submitMorph(view());
-  await terminal();
-  const { state, dir } = await record(
-    "a-kyoto-understand",
-    before,
-    await done.evaluate((f) => f()),
-  );
+  await done.finished();
+  const { state, dir } = await record("a-kyoto-understand", before, await done.read());
   if (state !== "completed") {
     await captureNative(app, resolve(dir, "failure.png"));
     return;
@@ -216,9 +226,9 @@ test("live A: Kyoto, understand districts and sites", async () => {
 
 test("live B: Kyoto, organize a two-day visit", async () => {
   test.setTimeout(360_000);
-  ready();
-  test.skip(!kyoto, "workflow A did not open the page");
+  ready("b");
   const before = claims();
+  if (!kyoto) kyoto = (await open(KYOTO)).id;
   await page.evaluate(
     (id) => window.morph?.browser.execute({ type: "tab.select", tabId: id }),
     kyoto,
@@ -235,8 +245,8 @@ test("live B: Kyoto, organize a two-day visit", async () => {
         .isVisible({ timeout: 5000 })
         .catch(() => false)
     : null;
-  await terminal();
-  const { state, dir } = await record("b-kyoto-plan", before, await done.evaluate((f) => f()));
+  await done.finished();
+  const { state, dir } = await record("b-kyoto-plan", before, await done.read());
   writeFileSync(resolve(dir, "refinement.json"), `${JSON.stringify({ kept, refining })}\n`);
   if (state !== "completed") {
     await captureNative(app, resolve(dir, "failure.png"));
@@ -251,14 +261,14 @@ test("live B: Kyoto, organize a two-day visit", async () => {
 
 test("live C: IKEA sofas, browse and compare", async () => {
   test.setTimeout(360_000);
-  ready();
+  ready("c");
   const before = claims();
   const tab = await open(IKEA);
   const done = await listen(tab.id);
   // The notice was acknowledged in A, so Morph starts by itself with the page's default objective.
   await page.getByRole("button", { name: "Morph", exact: true }).click();
-  await terminal();
-  const { state, dir } = await record("c-ikea", before, await done.evaluate((f) => f()));
+  await done.finished();
+  const { state, dir } = await record("c-ikea", before, await done.read());
   if (state !== "completed") {
     await captureNative(app, resolve(dir, "failure.png"));
     return;
