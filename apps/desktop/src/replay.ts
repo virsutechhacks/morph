@@ -6,6 +6,7 @@ import {
   type GenerationModel,
   generationModelSchema,
   intentDraftSchema,
+  libraryVersion,
   mediaRegistry,
   morphErrorPayloadSchema,
 } from "@morph/contracts";
@@ -117,7 +118,7 @@ export class ReplayApi {
       key: pack.sources[0]?.key,
       requestId: pack.requestId,
       scopeFingerprint: pack.scopeFingerprint,
-      library: "morph-v4",
+      library: libraryVersion,
     } as const;
     let sequence = 0;
     const frame = (extra: Record<string, unknown>) =>
@@ -167,7 +168,7 @@ export class ReplayApi {
       state: "review",
       plan: {
         version: 2,
-        promptVersion: "semantic-v3",
+        promptVersion: "semantic-v4",
         generationId,
         requestId: pack.requestId,
         scopeFingerprint: pack.scopeFingerprint,

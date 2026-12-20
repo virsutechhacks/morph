@@ -76,6 +76,7 @@ export function generationMessages(
         promptOptions: designPolicy(input.pack.sources.length, collections.length, repair, issue, {
           pattern: plan.intent.pattern,
           pageKind: plan.intent.pageKind,
+          task: plan.intent.task,
           detail,
         }),
       }),

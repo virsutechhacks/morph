@@ -17,6 +17,9 @@ test.each([1, 2])("validate every cloud design example with %i sources", async (
       { pageKind: "code" },
       { pattern: "explainer" },
       { pageKind: "listing" },
+      ...["understand", "follow", "compare", "prioritize", "investigate", "plan", "look-up"].map(
+        (task) => ({ task }),
+      ),
     ]) {
       const fitted = designPolicy(n, collections.length, false, null, hints);
       expect(fitted.examples.length).toBeLessThanOrEqual(n > 1 ? 4 : 3);
@@ -38,7 +41,8 @@ test.each([1, 2])("validate every cloud design example with %i sources", async (
     // morph-v3 adds the experience components and design-v2 its examples (measured in P14D).
     // P14F corrections add Stat and Ranking to every container signature and the sampling and
     // negation rules: measured 25.9 KB for one source and 27.9 KB for two, with all examples.
-    expect(Buffer.byteLength(prompt)).toBeLessThan(28500);
+    // P14G adds Planner to every container signature (morph-v5): at most 28.9 KB, two sources.
+    expect(Buffer.byteLength(prompt)).toBeLessThan(29000);
     console.info({ sources: n, collections: collections.length, bytes: Buffer.byteLength(prompt) });
     for (const example of options.examples) {
       expect(prompt).toContain(JSON.stringify(example).slice(1, -1));
@@ -66,4 +70,18 @@ test("a repair names the broken validation rule with a fixed sentence only", () 
   expect(designPolicy(1, 0, false, "number").additionalRules.join(" ")).not.toContain(
     "number that",
   );
+});
+
+test("the objective's task chooses the composition on the same page (P14G)", () => {
+  const page = { pattern: "explainer", pageKind: "article" };
+  const learn = designPolicy(1, 0, false, null, { ...page, task: "understand" });
+  const plan = designPolicy(1, 0, false, null, { ...page, task: "plan" });
+  expect(learn.examples.join()).toContain("Process(");
+  expect(learn.examples.join()).not.toContain("Planner(");
+  expect(plan.examples.join()).toContain("Planner(");
+  expect(plan.examples.join()).not.toContain('Hero("Orchid Pollination"');
+  const rules = plan.additionalRules.join(" ");
+  expect(rules).toContain("The task is to plan.");
+  expect(rules).toContain("Never state or imply times, durations, distances, opening hours");
+  expect(learn.additionalRules.join(" ")).not.toContain("The task is to plan.");
 });

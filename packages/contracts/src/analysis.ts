@@ -76,6 +76,14 @@ export const intentDraftSchema = z.strictObject({
       "profile",
     ])
     .optional(),
+  /**
+   * What the user is trying to do, read from the objective rather than the page (semantic-v4,
+   * P14G): understand, follow a process, compare, prioritize, investigate, plan, or look up.
+   * The same page can serve different tasks, and the interface follows the task.
+   */
+  task: z
+    .enum(["understand", "follow", "compare", "prioritize", "investigate", "plan", "look-up"])
+    .optional(),
   /** The evidence that answers the objective most directly, most important first. */
   primary: z.array(alias).max(8).optional(),
   /** Evidence describing ordered stages or steps, in their order. */
@@ -100,7 +108,7 @@ export type IntentDraft = z.infer<typeof intentDraftSchema>;
 
 export const semanticPlanSchema = z.strictObject({
   version: z.union([z.literal(1), z.literal(2)]),
-  promptVersion: z.enum(["semantic-v2", "semantic-v3"]),
+  promptVersion: z.enum(["semantic-v2", "semantic-v3", "semantic-v4"]),
   generationId: z.uuid(),
   requestId: digest,
   scopeFingerprint: digest,

@@ -1,5 +1,6 @@
 /*
- * morph-design-v4 (P14F corrections; v3 in P14F, v2 in P14D, AD-51). Runtime design intelligence for the generation model, passed
+ * morph-design-v5 (P14G: examples and rules follow the user's task; v4 in P14F corrections, v3 in
+ * P14F, v2 in P14D, AD-51). Runtime design intelligence for the generation model, passed
  * through OpenUI's supported prompt options (preamble, additional rules, examples). Versioned
  * separately from the library. Examples are synthetic patterns with synthetic aliases only; a
  * test validates each one with the installed official parser and the application validator.
@@ -7,7 +8,7 @@
  */
 import { repairHint } from "@morph/openui-runtime/validate";
 
-export const designVersion = "morph-design-v4";
+export const designVersion = "morph-design-v5";
 
 const explainer = `root = Stack([hero, steps, parts, cover, more])
 hero = Hero("Orchid Pollination", "Orchids depend on visiting insects to move pollen, and many attract them with scent and shape.", ["e1","e2"], "m1")
@@ -44,6 +45,13 @@ const discussion = `root = Stack([topic, views, replies])
 topic = Hero("Watering Orchids", "Replies describe how often people water orchids and why their methods differ.", ["e1","e2"])
 views = Explorer("Viewpoints", [Topic("Water less", "These replies say weekly watering rotted their roots.", ["e2","e3"]), Topic("Water by feel", "This reply checks the bark before watering.", ["e4"])])
 replies = Disclosure("All replies", [RecordList(["e1","e2","e3","e4"])])`;
+// P14G: a planning objective on an explanatory page. The page's items become things the user
+// places; constraints the page states stay as Facts; nothing is scheduled by the model.
+const planning = `root = Stack([intro, board, known, more])
+intro = Hero("Planning an Orchid Show Visit", "The page describes the show's halls and displays; place them into the days you plan.", ["e1","e2"])
+board = Planner("Your two days", "Day", 2, [Topic("Tropical hall", "A glasshouse of orchids from humid forests.", ["e2"], "m1"), Topic("Growers market", "Stalls where growers sell plants.", ["e3"]), Topic("Care talks", "Short talks on watering and light.", ["e4"])])
+known = Facts("What the page states", [Fact("Location", "e1"), Fact("Entry", "e3")])
+more = Disclosure("Source passages", [Article(["e1","e2"])])`;
 const compare = `root = Stack([summary, table, each])
 summary = Insight("The sources agree on structure but describe growth differently.", ["e1","e3"], "note")
 table = ComparisonTable(["e1","e3","e2","e4"])
@@ -70,10 +78,50 @@ const repairSentence: Partial<Record<string, string>> = {
 export interface PolicyHints {
   pattern?: string | undefined;
   pageKind?: string | undefined;
+  /** The plan's task, read from the objective (semantic-v4, P14G). */
+  task?: string | undefined;
   /** The rejected attempt's identifier-only detail, for a precise repair (P14G). */
   detail?: string | null | undefined;
 }
+/**
+ * P14G: the task decides first, so two objectives on one page get different compositions. The
+ * page's structure still decides when the task does not (understand, or no task).
+ */
+function byTask(hints: PolicyHints, collections: number): string[] | null {
+  switch (hints.task) {
+    case "plan":
+      return [planning];
+    case "compare":
+    case "prioritize":
+      return [collection(collections)];
+    case "investigate":
+      return hints.pattern === "issues" ? [discussion] : [research];
+    case "look-up":
+      return hints.pageKind === "code" ? [documentation] : [navigator];
+    case "follow":
+      return [explainer];
+    default:
+      return null;
+  }
+}
+const taskRule: Partial<Record<string, string>> = {
+  plan: "The task is to plan. Turn the page's candidate items (places, parts, options) into a Planner whose group word and count follow the objective (two days: lane Day, lanes 2), keep constraints the page states in Facts, and leave secondary explanation in Disclosure. Never state or imply times, durations, distances, opening hours, order or feasibility the cited passages do not state.",
+  compare:
+    "The task is to compare. Lead with the comparable items side by side (Cards, a DataTable or ComparisonTable), keep each item's missing values visible, and state similarities or differences only where cited ids show them.",
+  prioritize:
+    "The task is to prioritize. Lead with a shortlist the user controls (Selection, Ranking over a whole collection, or RecordSort), state the criterion only as the page states it, and never declare a winner the evidence does not.",
+  investigate:
+    "The task is to investigate. Lead with the claims and the evidence for and against them (Insight with caution where sources are limited), keep disagreement and uncertainty visible, and put full passages in Disclosure.",
+  "look-up":
+    "The task is to look up. Lead with the exact facts asked for (Facts with field ids, Paragraph for exact passages) before any explanation.",
+  follow:
+    "The task is to follow a process. Lead with Process over the ordered stages the evidence states, one Step per stage.",
+  understand:
+    "The task is to understand. Lead with an introduction, then the concepts in an Explorer or Process, then supporting detail.",
+};
 function fitting(hints: PolicyHints, collections: number) {
+  const tasked = byTask(hints, collections);
+  if (tasked) return tasked;
   const { pattern, pageKind } = hints;
   if (pageKind === "code") return [documentation];
   switch (pattern) {
@@ -115,6 +163,7 @@ export function designPolicy(
       "Density: summaries one or two sentences, at most two Insight per Section, no copied paragraphs in cards, full passages only inside Disclosure or Article. Every section must add something the others do not.",
       "Interactions must serve the content: Process only for stages the evidence orders, Explorer for several distinct concepts that deserve a detail view, Cards for comparable items, Tabs for genuinely separate views, list controls only above lists or tables of records. Do not force charts, tabs, cards or widgets the content does not need. Avoid needless separators, nesting and badges.",
       "Facts shows short attributes whose values are exact field ids. Charts need two or more exact numeric field ids with the same unit. Relations only for relationships the cited evidence states. Include Coverage when the plan marks any requirement partial or unsupported, so limitations stay visible. Evidence inspection is built in.",
+      ...(hints.task && taskRule[hints.task] ? [taskRule[hints.task] as string] : []),
       ...(multi
         ? [
             "Represent each source. SourceSection(n, [...]) takes only source n ids. Compare with ComparisonTable using both endpoints of supported compare pairs across sources. Keep each source's terminology, gaps and uncertainty. Never infer conflicts from wording.",
@@ -134,6 +183,11 @@ export function designPolicy(
           ]
         : []),
     ],
-    examples: [explainer, ...fitting(hints, collections), ...(multi ? [compare] : [])],
+    // The explainer leads only when the user wants to understand or no task was planned.
+    examples: [
+      ...(!hints.task || hints.task === "understand" ? [explainer] : []),
+      ...fitting(hints, collections),
+      ...(multi ? [compare] : []),
+    ].filter((example, i, all) => all.indexOf(example) === i),
   };
 }
