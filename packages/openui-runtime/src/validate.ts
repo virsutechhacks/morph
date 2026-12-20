@@ -65,6 +65,59 @@ function content(raw: string, final: boolean) {
   return body;
 }
 
+/**
+ * While streaming, the longest prefix that ends on a complete unit, closed (P14D amendment):
+ * complete statements, and inside a still-open root Stack only its complete top-level children.
+ * A program written as one root statement then appears block by block instead of all at once at
+ * the end, and a chunk that stops mid-statement never blanks what was already shown. Purely
+ * lexical: the result is validated exactly like any other program text.
+ */
+export function settledPrefix(body: string): string | null {
+  const stack: string[] = [];
+  let quoted = false;
+  let escaped = false;
+  let statement = 0;
+  let statementEnd = -1;
+  let cut = -1;
+  let cutDepth: string[] = [];
+  const rootStatement = (at: number) =>
+    /^\s*root\s*=\s*Stack\(\[/.test(body.slice(statement, at + 1));
+  for (let i = 0; i < body.length; i++) {
+    const c = body[i] as string;
+    if (quoted) {
+      if (escaped) escaped = false;
+      else if (c === "\\") escaped = true;
+      else if (c === '"') quoted = false;
+      continue;
+    }
+    if (c === '"') quoted = true;
+    else if (c === "(" || c === "[") stack.push(c);
+    else if (c === ")" || c === "]") stack.pop();
+    else if (c === "\n" && stack.length === 0) {
+      statementEnd = i;
+      statement = i + 1;
+    } else if (c === "," && stack.length === 2 && rootStatement(i)) {
+      cut = i;
+      cutDepth = [...stack];
+    }
+  }
+  if (!quoted && stack.length === 0) {
+    // A trailing statement that has not reached its first bracket yet is not shown either.
+    const tail = body.slice(statement).trim();
+    if (!tail || /[)\]]$/.test(tail)) return body;
+    return statementEnd >= 0 ? body.slice(0, statementEnd) : null;
+  }
+  if (cut > statementEnd)
+    return (
+      body.slice(0, cut) +
+      cutDepth
+        .reverse()
+        .map((open) => (open === "(" ? ")" : "]"))
+        .join("")
+    );
+  return statementEnd >= 0 ? body.slice(0, statementEnd) : null;
+}
+
 // Bound work before the official parser resolves the graph. Inspect every
 // declaration, even those its error recovery would hide or overwrite.
 function checkDeclarations(body: string) {
@@ -205,7 +258,8 @@ export function validateProgram(
   const sourceOf = (record: Evidence) =>
     sources.findIndex((key) => sameSnapshot(key, record.reference)) + 1;
   const assets = mediaRegistry(records);
-  const body = content(raw, final);
+  const received = content(raw, final);
+  const body = final ? received : received && settledPrefix(received);
   if (!body) return final ? reject("empty") : "";
   const count = checkDeclarations(body);
   const parsed = parser.parse(body);
