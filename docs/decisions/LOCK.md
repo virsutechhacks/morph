@@ -272,6 +272,26 @@ Under AD-54, the nine correction claims were all spent: GitHub (3) completed, an
 - **Budget.** Before the request, the ledger on disk held exactly 72 claims, with the AD-54 reserve (73) untouched. The owner authorizes a rerun ledger of 7 claims (`.p14fr-budget`, combined claims 73–79) under a combined ceiling of 80. The 80th attempt is the protected reserve. Rerun claims require every earlier ledger exactly as recorded, including correction claims 9 of 9. The same rules as AD-54 apply: every attempt counts; stop on authentication, billing, quota or promotional-eligibility refusal; no paid model, BYOK, fallback or implicit retry.
 - **Allocation.** Wikipedia Pluto, Hacker News and Reddit, two claims each, plus one repair.
 
+## AD-56 — Phase 14G judging-driven improvement sprint (owner instruction, 2026-12-20)
+
+The owner commissioned a sprint against an independent judging assessment (10/15). It authorizes product changes only. It changes no budget, so development dispatch stays as AD-55 left it.
+
+- **Result state.**
+  - Staleness is decided by the evidence a result cites, not by page activity. A newer capture of the same document carries a completed or in-flight result when every pack record has an unchanged counterpart: same content-addressed identity, the same material content, and the same document. Otherwise the result is stale.
+  - Navigation, closing a tab and edits to cited passages still invalidate. Mode switches, theme changes and unrelated DOM changes cause no inference.
+  - A refinement is atomic. The last completed result stays until the new one completes and validates. A cancelled or failed refinement restores it with a short note. A preview is labelled as unchecked.
+- **Generation reliability.** The single bounded repair names the failing prop and its limit, built from the library schema only, never from model output or page text. Retries do not change.
+- **Objective-driven composition.**
+  - The plan carries an optional `task` read from the objective (semantic-v4). The design policy (morph-design-v5) chooses examples and one rule by task before page structure.
+  - New library component `Planner` (morph-v5). The user places the page's items into 2–5 groups. It never states times, distances, opening hours, order or feasibility.
+  - Layout memory is keyed by page and objective, and by site and task. Only hashes are stored.
+  - Task words and words about the page are stopwords for requirement searches. The main objective search is unchanged: making it use content words regressed a cited Photosynthesis passage and was reverted.
+- **Fidelity.**
+  - A short inline run of visible pieces that together form one value (currency, digits, separators) is captured as one value. Hidden text is never used, and two touching digit pieces are never joined.
+  - A card variant's field joins the column with the same markup label when the two never co-occur in a record.
+- **Copy.** Collection counts, status messages and the workspace describe results in plain language. What was sent stays listed in Sources, and partial coverage, unproven pairings and failures stay visible.
+- **Live verification.** Not authorized by this decision. Any new attempt needs an explicit owner decision on a ceiling above 80 (see the P14G report, section 9).
+
 ## Change control
 
-A proposal requires an ID, problem/evidence, options, selected outcome, owner/orchestrator approval, impacted contracts and migration/test plan. Record the approved decision before implementing. Agents cannot approve their own proposal. Schedules do not amend this document. Implementation is authorized only by recorded decisions (currently AD-55 for the Phase 14F correction rerun). Phase 0 decision register: docs/decisions/OPEN_ITEMS.md. Candidate versions and the pending experiments: docs/decisions/COMPATIBILITY.md (candidates, not locked).
+A proposal requires an ID, problem/evidence, options, selected outcome, owner/orchestrator approval, impacted contracts and migration/test plan. Record the approved decision before implementing. Agents cannot approve their own proposal. Schedules do not amend this document. Implementation is authorized only by recorded decisions (currently AD-56 for the Phase 14G sprint; AD-55 still governs development dispatch). Phase 0 decision register: docs/decisions/OPEN_ITEMS.md. Candidate versions and the pending experiments: docs/decisions/COMPATIBILITY.md (candidates, not locked).
