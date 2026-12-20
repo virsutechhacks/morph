@@ -38,12 +38,13 @@ import { CredentialStore } from "./credentials.js";
 import { broadcast, handle, trustWebContents, untrustWebContents } from "./ipc.js";
 import { isTrustedUrl } from "./ipc-security.js";
 import { ObservationLeases } from "./leases.js";
-import { MediaResolver } from "./media.js";
+import { MediaResolver, mediaLimits, retrieveImage } from "./media.js";
 import { electronMediaPorts } from "./media-session.js";
 import { MorphCoordinator } from "./morph.js";
 import { APP_ORIGIN, devServerUrl, preloadPath, uiRoot } from "./paths.js";
 import { JsonPreferencesRepository, PreferencesService } from "./preferences.js";
 import { handleAppScheme, registerAppScheme } from "./protocol.js";
+import { ReplayApi } from "./replay.js";
 import { WorkspaceCoordinator } from "./workspace.js";
 
 const MIN_WIDTH = 800;
@@ -65,6 +66,9 @@ const credentials = new CredentialStore(
   app.isPackaged,
 );
 const api = new ApiSupervisor(credentials);
+// Development-only deterministic replay (P14D amendment). Never available in packaged builds.
+const replayFile = app.isPackaged ? undefined : process.env.MORPH_REPLAY_FILE;
+const morphApi = replayFile ? new ReplayApi(api, replayFile) : api;
 let mainWindow: BrowserWindow | null = null;
 let controller: BrowserController;
 let preferences: PreferencesService;
@@ -299,7 +303,7 @@ function registerIpc(): void {
   });
   handle("theme:get", () => ({ ok: true, value: preferences.themeState }));
   handle("theme:set", (preference) => ({ ok: true, value: preferences.setTheme(preference) }));
-  handle("api:get-state", () => ({ ok: true, value: api.state }));
+  handle("api:get-state", () => ({ ok: true, value: morphApi.state }));
   // Status only. A change stops running generations, then reaches the API over its parent port.
   const credentialChanged = async () => {
     morph.interrupt("The Gateway credential changed. Start again when ready.");
@@ -378,7 +382,7 @@ function registerIpc(): void {
   });
   nativeTheme.on("updated", () => broadcast("theme:changed", preferences.themeState));
   preferences.onBrowserChanged((prefs) => broadcast("preferences:changed", prefs));
-  api.onChange((state) => {
+  morphApi.onChange((state) => {
     broadcast("api:state-changed", state);
     autoMorph?.observe(controller.snapshot());
   });
@@ -439,6 +443,7 @@ void app.whenReady().then(() => {
   // Morph and workspaces share page observers through leases instead of superseding them.
   leases = new ObservationLeases(capture);
   const observe = leases.for("morph");
+  const mediaPorts = electronMediaPorts(browsingSession().getUserAgent());
   morph = new MorphCoordinator({
     browser: controller,
     context,
@@ -448,15 +453,29 @@ void app.whenReady().then(() => {
       cancel: (tabId) => capture.cancel(tabId),
       observe: observe.observe,
     },
-    api,
+    api: morphApi,
     eligible,
     emit: (event) => {
       broadcast("morph:progress", event);
       autoMorph?.progress(event);
     },
     onEligible: (tabId) => autoMorph?.eligible(tabId),
-    media: new MediaResolver(electronMediaPorts(browsingSession().getUserAgent())),
+    media: new MediaResolver(mediaPorts),
   });
+  // Development-only media trace (P14D amendment): runs the production retrieval policy on given
+  // addresses for diagnosis from a test harness. Never reachable from any renderer or package.
+  if (!app.isPackaged && process.env.MORPH_MEDIA_TRACE === "1")
+    Object.assign(globalThis, {
+      __morphMediaTrace: (sources: string[]) =>
+        Promise.all(
+          sources.map((src) =>
+            retrieveImage(src, mediaPorts, AbortSignal.timeout(mediaLimits.timeoutMs)).then(
+              (image) => ({ src, status: "ready", width: image.width, height: image.height }),
+              (error: Error) => ({ src, status: "unavailable", reason: error.message }),
+            ),
+          ),
+        ),
+    });
   autoMorph = new AutoMorph({
     load: () => preferences.autoMorph,
     save: (next) => preferences.setAutoMorph(next),

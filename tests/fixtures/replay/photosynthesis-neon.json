@@ -1,0 +1,38 @@
+{
+  "note": "Derived from the genuine Neon program of the Phase 14D live run (2026-12-20). Evidence aliases are passage anchors. Adapted for the current pack: the Hero cites the two-stage introduction in place of an unselected passage, and one Insight and one Topic whose only evidence is no longer selected are removed. The plan is a reconstruction. Replay only, never live inference.",
+  "model": "google/gemini-4-neon-free",
+  "analysisMs": 4200,
+  "firstChunkMs": 9000,
+  "chunkMs": 260,
+  "chunks": 30,
+  "intent": {
+    "pageKind": "article",
+    "presentation": "exploration",
+    "groups": [
+      {
+        "role": "topic",
+        "evidence": [
+          "@e{takes place in four stages}",
+          "@e{proteins that gather light for photosynthesis}",
+          "@e{use water as the source for electrons}"
+        ]
+      }
+    ],
+    "interactions": ["inspect-source"],
+    "relationships": [],
+    "uncertainty": [],
+    "unsupported": [],
+    "pattern": "explainer",
+    "primary": [
+      "@e{takes place in four stages}",
+      "@e{proteins that gather light for photosynthesis}"
+    ],
+    "stages": [
+      "@e{takes place in four stages}",
+      "@e{Carbon fixation and export of stable products}"
+    ],
+    "media": ["@m{global distribution of photosynthesis}", "@m{thylakoid membrane}"],
+    "coverage": []
+  },
+  "program": "root = Stack([Hero(\"How Photosynthesis Works\",\"Photosynthesis is a four-stage process with light-dependent and light-independent reactions that occurs across terrestrial vegetation and oceanic phytoplankton.\",[\"@e{takes place in four stages}\",\"@e{Photosynthesis occurs in two stages}\",\"@e{global distribution of photosynthesis}\"],\"@m{global distribution of photosynthesis}\"),Section(\"Stages of photosynthesis\",[MediaText(\"@m{thylakoid membrane}\",[Insight(\"Light-dependent reactions take place at the thylakoid membrane, while the overall process unfolds across four stages.\",[\"@e{Light-dependent reactions of photosynthesis at the thylakoid membrane}\",\"@e{takes place in four stages}\"],\"note\"),Facts(\"Final stage snapshot\",[Fact(\"Stage\",\"@e{Carbon fixation and export of stable products}.0\"),Fact(\"Event\",\"@e{Carbon fixation and export of stable products}.1\"),Fact(\"Site\",\"@e{Carbon fixation and export of stable products}.2\"),Fact(\"Time scale\",\"@e{Carbon fixation and export of stable products}.3\")])]),DataTable([\"c1\"])]),Section(\"Where it happens in the cell\",[Explorer(\"Cellular sites\",[Topic(\"Photosynthetic membranes\",\"In photosynthetic bacteria, light-gathering proteins sit in the cell membrane, folded thylakoids, or round intracytoplasmic membranes to maximize surface area for light absorption.\",[\"@e{proteins that gather light for photosynthesis}\"],\"@m{thylakoid membrane}\"),Topic(\"Stroma and cytosol\",\"Carbon fixation and the export of stable products occur in the stroma of chloroplasts and the cell cytosol.\",[\"@e{Carbon fixation and export of stable products}.1\",\"@e{Carbon fixation and export of stable products}.2\"]),Topic(\"Carboxysomes and pyrenoids\",\"Cyanobacteria use carboxysomes and algae and hornworts use pyrenoids to concentrate carbon dioxide around RuBisCO and raise the rate of photosynthesis.\",[\"@e{Cyanobacteria possess carboxysomes}\"])])]),Section(\"Why it matters on Earth\",[Cards(\"Global impact\",[Topic(\"Evolution of oxygen production\",\"Using water as an electron source evolved in an ancestor of cyanobacteria at least 2450 to 2320 million years ago, making cyanobacteria the principal oxygen producers through the Proterozoic Eon.\",[\"@e{use water as the source for electrons}\"]),Topic(\"Modern ecosystems\",\"Photosynthesis spans oceanic phytoplankton and terrestrial vegetation, and cyanobacteria remain critical in oceanic gyres for oxygen production, nitrogen fixation, and as algal plastids.\",[\"@e{global distribution of photosynthesis}\",\"@e{use water as the source for electrons}\"])])]),Coverage(),Disclosure(\"Source passages\",[Article([\"@e{takes place in four stages}\",\"@e{proteins that gather light for photosynthesis}\",\"@e{Cyanobacteria possess carboxysomes}\",\"@e{use water as the source for electrons}\"])])])"
+}
