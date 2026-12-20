@@ -234,6 +234,16 @@ export function Single({ name, id }: { name: string; id: string }) {
         </button>
       );
     default:
+      // Captured code keeps its exact text, layout and a monospaced, scrollable block (P14F).
+      if (item.record.kind === "code")
+        return (
+          <figure className="mu-code">
+            <pre>
+              <code>{item.text}</code>
+            </pre>
+            <figcaption>{cite}</figcaption>
+          </figure>
+        );
       return (
         <p>
           <Fields item={item} /> {cite}

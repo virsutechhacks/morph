@@ -1353,3 +1353,33 @@
     margin-inline: auto;
   }
 }
+
+/* P14F: captured code examples and record imagery. */
+.mu .mu-code {
+  margin: 0;
+  position: relative;
+  min-width: 0;
+}
+.mu .mu-code pre {
+  margin: 0;
+  padding: 16px 18px;
+  overflow-x: auto;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--morph-text-primary) 5%, var(--morph-canvas));
+  border: 1px solid var(--morph-border);
+  font: 400 13px / 1.6 var(--morph-font-mono);
+  white-space: pre;
+  tab-size: 2;
+}
+.mu .mu-code figcaption {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+}
+.mu .mu-topic-card .mu-media[data-fit="contain"] {
+  max-height: 340px;
+  background: color-mix(in srgb, var(--morph-text-primary) 3%, var(--morph-canvas));
+}
+.mu .mu-topic-card .mu-media:not([data-state]) {
+  max-width: 100%;
+}

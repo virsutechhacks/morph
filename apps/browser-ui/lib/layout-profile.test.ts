@@ -70,5 +70,25 @@ test("remembered profiles hold structure only and reject anything else", () => {
   const other = "https://example.org/other";
   rememberProfile(other, { version: 1, blocks: [{ kind: "script" }] } as never);
   rememberProfile(other, { version: 1, blocks: [] });
-  expect(rememberedProfile(other)).toBeNull();
+  // Neither invalid profile was stored; the page falls back to the site's valid structure.
+  expect(rememberedProfile(other)).toEqual({
+    version: 1,
+    blocks: [{ kind: "hero-media", height: 420 }],
+  });
+  expect(rememberedProfile("https://unrelated.example.net/x")).toBeNull();
+});
+
+test("a compatible page of the same site reuses the latest structure, never another site's", () => {
+  rememberProfile("https://en.example.org/wiki/Photosynthesis", {
+    version: 1,
+    blocks: [
+      { kind: "hero-media", height: 400 },
+      { kind: "process", count: 4 },
+    ],
+  });
+  expect(rememberedProfile("https://en.example.org/wiki/Pluto")?.blocks[1]).toEqual({
+    kind: "process",
+    count: 4,
+  });
+  expect(rememberedProfile("https://other.example.net/wiki/Pluto")).toBeNull();
 });

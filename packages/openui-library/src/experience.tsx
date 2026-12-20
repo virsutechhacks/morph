@@ -498,7 +498,8 @@ function Card({ topic }: { topic: Topic }) {
   const items = useItems(topic.ids);
   return (
     <article className="mu-topic-card">
-      {topic.media && <MediaFrame id={topic.media} aspect={16 / 10} />}
+      {/* The image keeps its own proportions: posters stay portrait, products square. */}
+      {topic.media && <MediaFrame id={topic.media} fit="contain" />}
       <div>
         <h4>{topic.title}</h4>
         <p>

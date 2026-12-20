@@ -59,6 +59,17 @@ export function pageKey(url: string | null | undefined) {
   } catch {
     return null;
   }
+  return hashOf(page);
+}
+/** The same for a whole site (origin only), for structure shared by compatible pages (P14F). */
+export function siteKey(url: string | null | undefined) {
+  try {
+    return `site:${hashOf(new URL(url ?? "").origin)}`;
+  } catch {
+    return null;
+  }
+}
+function hashOf(page: string) {
   let hash = 0x811c9dc5;
   for (let i = 0; i < page.length; i++) {
     hash ^= page.charCodeAt(i);
@@ -93,19 +104,30 @@ function readAll(): Record<string, LayoutProfile> {
     return {};
   }
 }
+/**
+ * The page's own remembered structure, else the latest structure from the same site, so
+ * compatible pages (two articles, two listings) open with a familiar layout. Structure only:
+ * no content, evidence or media is ever reused.
+ */
 export function rememberedProfile(url: string | null | undefined): LayoutProfile | null {
-  const key = pageKey(url);
-  if (!key) return null;
-  return memory.get(key) ?? readAll()[key] ?? null;
+  const all = readAll();
+  for (const key of [pageKey(url), siteKey(url)])
+    if (key) {
+      const found = memory.get(key) ?? all[key];
+      if (found) return found;
+    }
+  return null;
 }
 export function rememberProfile(url: string | null | undefined, profile: LayoutProfile) {
-  const key = pageKey(url);
-  if (!key || !valid(profile)) return;
-  memory.set(key, profile);
+  const keys = [pageKey(url), siteKey(url)].filter((k): k is string => !!k);
+  if (!keys.length || !valid(profile)) return;
+  for (const key of keys) memory.set(key, profile);
   try {
     const all = readAll();
-    delete all[key];
-    const entries = [...Object.entries(all), [key, profile] as const].slice(-MAX_PAGES);
+    for (const key of keys) delete all[key];
+    const entries = [...Object.entries(all), ...keys.map((k) => [k, profile] as const)].slice(
+      -MAX_PAGES,
+    );
     localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(entries)));
   } catch {
     // Storage is a convenience only; the in-memory profile still serves this session.
