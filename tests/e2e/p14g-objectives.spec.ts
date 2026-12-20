@@ -88,6 +88,28 @@ test("objective B on the same page builds a planner the user arranges", async ()
   await expect(planner.locator(".mu-plan-lane").first().locator(".mu-plan-item")).toHaveCount(1);
   await expect(planner.locator(".mu-plan-lane").last().locator(".mu-plan-item")).toHaveCount(1);
   await expect(planner.locator(".mu-plan-pool .mu-plan-item")).toHaveCount(2);
+  // A category is a note beside the board, never a placeable item (P14H).
+  const notes = planner.getByRole("region", { name: "Good to know" });
+  await expect(notes).toContainText("Temples and parks");
+  await expect(planner.getByRole("group", { name: "Place Temples and parks" })).toHaveCount(0);
+  // The user's own order within a day, with every item keeping its citations (P14H).
+  await planner
+    .getByRole("group", { name: "Place Kinkaku-ji" })
+    .getByRole("radio", { name: "Day 1" })
+    .check();
+  const day1 = planner.getByRole("region", { name: "Day 1" });
+  await expect(day1.locator(".mu-plan-body b")).toHaveText(["Kiyomizu-dera", "Kinkaku-ji"]);
+  await expect(day1.getByRole("button", { name: "Move Kiyomizu-dera up" })).toBeDisabled();
+  await day1.getByRole("button", { name: "Move Kinkaku-ji up" }).click();
+  await expect(day1.locator(".mu-plan-body b")).toHaveText(["Kinkaku-ji", "Kiyomizu-dera"]);
+  for (const entry of await day1.locator(".mu-plan-item").all())
+    expect(await entry.locator(".mu-cite").count()).toBeGreaterThan(0);
+  await planner.getByRole("button", { name: "Clear plan" }).click();
+  await expect(planner.locator(".mu-plan-pool .mu-plan-item")).toHaveCount(4);
+  await planner
+    .getByRole("group", { name: "Place Kiyomizu-dera" })
+    .getByRole("radio", { name: "Day 1" })
+    .check();
   // No time, distance or opening hour appears anywhere in the composition.
   const text = (await view.locator(".mv-result").textContent()) ?? "";
   expect(text).not.toMatch(

@@ -67,7 +67,7 @@ test("statistics and rankings are computed locally over the whole captured colle
       navigationEpoch: tab.navigationEpoch,
       generationId: crypto.randomUUID(),
       captureRevision: pack.sources[0]?.key.captureRevision ?? 1,
-      library: "morph-v5" as const,
+      library: "morph-v6" as const,
       message: "",
     };
     const send = (frame: MorphEvent) =>
