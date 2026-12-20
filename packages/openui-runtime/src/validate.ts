@@ -4,6 +4,7 @@ import {
   type GatewayAttempt,
   maxProgram,
   mediaRegistry,
+  type ParserDetailLabel,
   type SnapshotKey,
   sameSnapshot,
 } from "@morph/contracts";
@@ -27,12 +28,12 @@ export class ProgramError extends Error {
   constructor(
     readonly issue: NonNullable<GatewayAttempt["parserError"]>,
     /** Identifier-only: library component names or a fixed label, never program text (P14F). */
-    readonly detail: string | null = null,
+    readonly detail: ParserDetailLabel | "SourceSection" | `${string}>${string}` | null = null,
   ) {
     super("Invalid OpenUI program");
   }
 }
-function reject(issue: ProgramError["issue"], detail: string | null = null): never {
+function reject(issue: ProgramError["issue"], detail: ProgramError["detail"] = null): never {
   throw new ProgramError(issue, detail);
 }
 /** A component name for diagnostics only when the library defines it. */

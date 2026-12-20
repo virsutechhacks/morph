@@ -1,3 +1,4 @@
+import { isParserDetail } from "@morph/contracts";
 import { library } from "@morph/openui-library";
 import {
   buildMessage,
@@ -425,6 +426,14 @@ test("an image whose caption reads as instructions never enters the media regist
  * P14F corrections: regression tests for the two factual errors found in the live benchmark.
  * Fixture text mirrors the captured passages; no live data is stored.
  */
+function detailOf(run: () => unknown): string {
+  try {
+    run();
+  } catch (error) {
+    return String((error as { detail?: unknown }).detail);
+  }
+  throw new Error("Expected a rejection");
+}
 async function storyCollection() {
   const { pack } = await fixture("Story", 1, "stories", 1, 4);
   const stories = [
@@ -484,6 +493,9 @@ test("a sample of a collection may not be described as the whole page (P14F, Hac
   expect(() => ok(reported)).toThrow(
     expect.objectContaining({ issue: "text", detail: "sample-scope" }),
   );
+  // The detail travels in generation frames: it must pass the frame contract (a live P14F run
+  // lost a valid repaired program when it did not).
+  expect(detailOf(() => ok(reported))).toSatisfy(isParserDetail);
   // Scoped to the shown items, the same comparison is allowed.
   expect(
     ok(
@@ -526,6 +538,15 @@ test("a distinction the source negates may not be asserted (P14F, Pluto)", async
       ),
     ),
   ).toThrow(expect.objectContaining({ issue: "text", detail: "negation" }));
+  expect(
+    detailOf(() =>
+      ok(
+        topic(
+          "Astronomers found other objects large enough to challenge dynamical ideas of planethood.",
+        ),
+      ),
+    ),
+  ).toSatisfy(isParserDetail);
   // The faithful summary keeps the contrast.
   expect(
     ok(

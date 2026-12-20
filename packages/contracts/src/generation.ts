@@ -19,6 +19,31 @@ import { analysisModelSchema, generationModelSchema } from "./env.js";
 import { morphErrorPayloadSchema } from "./errors.js";
 import { evidenceIdSchema } from "./page-graph.js";
 
+/**
+ * Identifier-only labels a rejected program may report (P14F). The validator and the frame
+ * contract share this list, so a new rule can never produce a detail its frames refuse.
+ */
+export const parserDetailLabels = [
+  "root",
+  "no-evidence",
+  "query-target",
+  "length",
+  "control",
+  "character",
+  "address",
+  "instruction",
+  "secret",
+  "sample-scope",
+  "negation",
+] as const;
+export type ParserDetailLabel = (typeof parserDetailLabels)[number];
+/** A fixed label, or library component names such as "Stack>Step" or "Cards>empty". */
+export function isParserDetail(value: string) {
+  return (
+    (parserDetailLabels as readonly string[]).includes(value) ||
+    /^[A-Z][A-Za-z]{0,31}(?:>(?:[A-Z][A-Za-z]{0,31}|empty))?$/.test(value)
+  );
+}
 export const libraryVersion = "morph-v4";
 export const maxProgram = 16384;
 export const evidenceAlias = z.string().regex(/^e[1-9]\d?(?:\.(?:0|[1-9]\d?))?$/);
@@ -216,13 +241,7 @@ export const gatewayAttemptSchema = z.strictObject({
   ]),
   previewErrors: count,
   /** Identifier-only detail of a structure or text rejection: component names or a rule label (P14F). */
-  parserDetail: z
-    .string()
-    .regex(
-      /^(?:root|no-evidence|query-target|length|control|character|address|instruction|secret|[A-Z][A-Za-z]{0,31}(?:>(?:[A-Z][A-Za-z]{0,31}|empty))?)$/,
-    )
-    .nullable()
-    .optional(),
+  parserDetail: z.string().refine(isParserDetail).nullable().optional(),
   parserError: z
     .enum([
       "syntax",
