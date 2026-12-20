@@ -7,6 +7,7 @@ Recorded on 2026-12-20 under AD-52 (owner instruction). The trusted browser chro
 The installed Apple design skill (`~/.claude/skills/apple-design`, release 1.2.3) was loaded, and its review and design-improvement workflow was followed. The before state was captured first, then audited through the five lenses, then implemented and captured again.
 
 The HIG pages actually opened, in focused batches:
+
 - `designing-for-macos.md`, `accessibility.md`, `layout.md`, `typography.md`, `color.md`;
 - `sidebars.md`, `toolbars.md`, `windows.md`, `search-fields.md`;
 - `materials.md`, `motion.md`, `icons.md`, `settings.md`, `popovers.md`;
@@ -47,24 +48,24 @@ The example stylesheet was not imported. Guidance was translated into the existi
 
 ### Contrast, computed from the implemented token values
 
-| Palette | Scheme | Chrome | Label | Secondary | Accent vs canvas | Focus vs chrome |
-|---|---|---|---|---|---|---|
-| Neutral (0%) | light | #EDEDEA | #1A1A19 14.85:1 | #5C5C58 5.73:1 | #3A3A3A 11.37:1 | 4.41:1 |
-| Mist 55% | light | #DCE2E7 | #1A1A19 13.33:1 | #5C5C58 5.14:1 | #3D6189 6.42:1 | 3.96:1 |
-| Lavender 55% | light | #E2DEED | #1A1A19 13.19:1 | #5C5C58 5.09:1 | #6247B3 6.84:1 | 3.91:1 |
-| Sage 55% | light | #DDE6DA | #1A1A19 13.61:1 | #5C5C58 5.25:1 | #3F7349 5.59:1 | 4.04:1 |
-| Ocean 55% | light | #D9E6EA | #1A1A19 13.65:1 | #5C5C58 5.26:1 | #176F8E 5.67:1 | 4.05:1 |
-| Sand 55% | light | #EBE4D6 | #1A1A19 13.77:1 | #5C5C58 5.31:1 | #85622A 5.56:1 | 4.09:1 |
-| Rose 55% | light | #EDDEDF | #1A1A19 13.37:1 | #5C5C58 5.15:1 | #A3405A 6.11:1 | 3.97:1 |
-| Graphite 55% | light | #E1E1DF | #1A1A19 13.30:1 | #5C5C58 5.13:1 | #3A3A3A 11.37:1 | 3.95:1 |
-| Neutral (0%) | dark | #171717 | #F2F2F0 15.99:1 | #A6A6A2 7.34:1 | #D6D6D6 11.21:1 | 7.05:1 |
-| Mist 55% | dark | #242B31 | #F2F2F0 12.79:1 | #A6A6A2 5.87:1 | #9EC1E6 8.71:1 | 5.64:1 |
-| Lavender 55% | dark | #292535 | #F2F2F0 13.28:1 | #A6A6A2 6.10:1 | #BBA9F5 7.84:1 | 5.86:1 |
-| Sage 55% | dark | #222D24 | #F2F2F0 12.75:1 | #A6A6A2 5.85:1 | #9BD2A6 9.44:1 | 5.62:1 |
-| Ocean 55% | dark | #1E2D33 | #F2F2F0 12.67:1 | #A6A6A2 5.82:1 | #7FCBE6 8.99:1 | 5.59:1 |
-| Sand 55% | dark | #312B21 | #F2F2F0 12.51:1 | #A6A6A2 5.74:1 | #E0BE7E 9.18:1 | 5.51:1 |
-| Rose 55% | dark | #322327 | #F2F2F0 13.33:1 | #A6A6A2 6.12:1 | #F0A3B4 8.23:1 | 5.88:1 |
-| Graphite 55% | dark | #242424 | #F2F2F0 13.85:1 | #A6A6A2 6.36:1 | #D6D6D6 11.21:1 | 6.11:1 |
+| Palette      | Scheme | Chrome  | Label           | Secondary      | Accent vs canvas | Focus vs chrome |
+| ------------ | ------ | ------- | --------------- | -------------- | ---------------- | --------------- |
+| Neutral (0%) | light  | #EDEDEA | #1A1A19 14.85:1 | #5C5C58 5.73:1 | #3A3A3A 11.37:1  | 4.41:1          |
+| Mist 55%     | light  | #DCE2E7 | #1A1A19 13.33:1 | #5C5C58 5.14:1 | #3D6189 6.42:1   | 3.96:1          |
+| Lavender 55% | light  | #E2DEED | #1A1A19 13.19:1 | #5C5C58 5.09:1 | #6247B3 6.84:1   | 3.91:1          |
+| Sage 55%     | light  | #DDE6DA | #1A1A19 13.61:1 | #5C5C58 5.25:1 | #3F7349 5.59:1   | 4.04:1          |
+| Ocean 55%    | light  | #D9E6EA | #1A1A19 13.65:1 | #5C5C58 5.26:1 | #176F8E 5.67:1   | 4.05:1          |
+| Sand 55%     | light  | #EBE4D6 | #1A1A19 13.77:1 | #5C5C58 5.31:1 | #85622A 5.56:1   | 4.09:1          |
+| Rose 55%     | light  | #EDDEDF | #1A1A19 13.37:1 | #5C5C58 5.15:1 | #A3405A 6.11:1   | 3.97:1          |
+| Graphite 55% | light  | #E1E1DF | #1A1A19 13.30:1 | #5C5C58 5.13:1 | #3A3A3A 11.37:1  | 3.95:1          |
+| Neutral (0%) | dark   | #171717 | #F2F2F0 15.99:1 | #A6A6A2 7.34:1 | #D6D6D6 11.21:1  | 7.05:1          |
+| Mist 55%     | dark   | #242B31 | #F2F2F0 12.79:1 | #A6A6A2 5.87:1 | #9EC1E6 8.71:1   | 5.64:1          |
+| Lavender 55% | dark   | #292535 | #F2F2F0 13.28:1 | #A6A6A2 6.10:1 | #BBA9F5 7.84:1   | 5.86:1          |
+| Sage 55%     | dark   | #222D24 | #F2F2F0 12.75:1 | #A6A6A2 5.85:1 | #9BD2A6 9.44:1   | 5.62:1          |
+| Ocean 55%    | dark   | #1E2D33 | #F2F2F0 12.67:1 | #A6A6A2 5.82:1 | #7FCBE6 8.99:1   | 5.59:1          |
+| Sand 55%     | dark   | #312B21 | #F2F2F0 12.51:1 | #A6A6A2 5.74:1 | #E0BE7E 9.18:1   | 5.51:1          |
+| Rose 55%     | dark   | #322327 | #F2F2F0 13.33:1 | #A6A6A2 6.12:1 | #F0A3B4 8.23:1   | 5.88:1          |
+| Graphite 55% | dark   | #242424 | #F2F2F0 13.85:1 | #A6A6A2 6.36:1 | #D6D6D6 11.21:1  | 6.11:1          |
 
 All palettes are additionally checked by the unit tests at intensities 0, 25, 55, 80 and 100, solid and gradient. The same tests cover the selected, hover and pressed surfaces, and seven extreme custom colours (`appearance.test.ts`, 52 tests).
 

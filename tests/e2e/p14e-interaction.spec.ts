@@ -158,14 +158,18 @@ test("reduced motion removes chrome transitions and animations", async () => {
 
 test("Increase Contrast makes secondary labels primary and drops translucency", async () => {
   await page.emulateMedia({ contrast: "more" });
-  const [secondary, label] = await page.locator("[data-sidebar]").evaluate((e) => {
-    const style = getComputedStyle(e);
-    return [
-      style.getPropertyValue("--shell-label-secondary"),
-      style.getPropertyValue("--shell-label"),
-    ];
-  });
-  expect(secondary.trim()).toBe(label.trim());
+  // The media listener updates the chrome on the next render.
+  await expect
+    .poll(() =>
+      page.locator("[data-sidebar]").evaluate((e) => {
+        const style = getComputedStyle(e);
+        return (
+          style.getPropertyValue("--shell-label-secondary").trim() ===
+          style.getPropertyValue("--shell-label").trim()
+        );
+      }),
+    )
+    .toBe(true);
   await page.emulateMedia({ contrast: "no-preference" });
 });
 
