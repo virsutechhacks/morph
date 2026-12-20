@@ -41,7 +41,8 @@ const sites = [
 ];
 const corrections = process.env.MORPH_P14F_CORRECTIONS === "1";
 const only = process.env.MORPH_P14F_SITES?.split(",").filter(Boolean);
-const chosen = only ? sites.filter((s) => only.includes(s.slug)) : sites;
+// Sites run in the order requested.
+const chosen = only ? only.flatMap((slug) => sites.filter((s) => s.slug === slug)) : sites;
 const showcase = resolve(import.meta.dirname, "../../docs/design/showcase");
 const ledger = resolve(
   import.meta.dirname,
