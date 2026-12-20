@@ -29,3 +29,14 @@ test.each([1, 2])("validate every cloud design example with %i sources", async (
     }
   }
 });
+
+test("a repair names the broken validation rule with a fixed sentence only", () => {
+  const rules = designPolicy(1, 0, true, "number").additionalRules.join(" ");
+  expect(rules).toContain("number that its cited ids do not contain");
+  expect(designPolicy(1, 0, true, "unknown-category").additionalRules.join(" ")).not.toContain(
+    "number that",
+  );
+  expect(designPolicy(1, 0, false, "number").additionalRules.join(" ")).not.toContain(
+    "number that",
+  );
+});

@@ -58,7 +58,12 @@ export function promptLibrary(sources: number): Spec {
   };
   return prune(specification) as Spec;
 }
-export function generationMessages(plan: SemanticPlan, input: Input, repair: boolean) {
+export function generationMessages(
+  plan: SemanticPlan,
+  input: Input,
+  repair: boolean,
+  issue?: string | null,
+) {
   const collections = input.collections ?? [];
   const view = project(input.pack, collections);
   return [
@@ -67,7 +72,7 @@ export function generationMessages(plan: SemanticPlan, input: Input, repair: boo
       content: generateSystemPrompt({
         cloud: true,
         library: promptLibrary(input.pack.sources.length),
-        promptOptions: designPolicy(input.pack.sources.length, collections.length, repair),
+        promptOptions: designPolicy(input.pack.sources.length, collections.length, repair, issue),
       }),
     },
     {
@@ -210,8 +215,9 @@ export class GenerationService {
             )
           : undefined;
       let usage: TokenUsage | null = { prompt: 0, completion: 0, total: 0 };
+      let issue: string | null = null;
       for (;;) {
-        const messages = generationMessages(result.plan, input, repair);
+        const messages = generationMessages(result.plan, input, repair, issue);
         let raw = "",
           last = "",
           line = 0;
@@ -275,6 +281,7 @@ export class GenerationService {
         } catch (error) {
           trace.parserError = error instanceof ProgramError ? error.issue : "syntax";
           trace.termination = "parser";
+          issue = trace.parserError;
           if (repair || consumed >= (this.budget.limit ?? 6))
             throw failure(
               "generation.invalid",
