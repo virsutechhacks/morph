@@ -1,0 +1,31 @@
+{
+  "model": "google/gemini-4-neon-free",
+  "analysisMs": 300,
+  "firstChunkMs": 300,
+  "chunkMs": 60,
+  "chunks": 10,
+  "note": "P14G objective A on Wikivoyage Kyoto. A hand-written composition for the understanding task over passages captured from the live page (2026-12-20). The model field only labels the metrics; no model produced this script. Replay only, never live inference.",
+  "intent": {
+    "pageKind": "article",
+    "presentation": "exploration",
+    "task": "understand",
+    "pattern": "explainer",
+    "groups": [
+      {
+        "role": "topic",
+        "evidence": [
+          "@e{Nestled between the Kamo River}",
+          "@e{Graced with scores of centuries-old shrines}"
+        ]
+      }
+    ],
+    "interactions": ["inspect-source"],
+    "relationships": [],
+    "uncertainty": [],
+    "unsupported": [],
+    "primary": ["@e{capital of Japan for over a millennium}", "@e{Nestled between the Kamo River}"],
+    "media": ["@m{Golden Pavilion of Kinkaku-ji}", "@m{Tatezuna at Kamigamo Shrine}"],
+    "coverage": []
+  },
+  "program": "root = Stack([intro, districts, heritage, more])\nintro = Hero(\"Kyoto's Districts and Cultural Sites\", \"Kyoto was Japan's capital for over a millennium, and its temples and parks ring the city center.\", [\"@e{capital of Japan for over a millennium}\",\"@e{hidden beauty in the temples and parks}\"], \"@m{Golden Pavilion of Kinkaku-ji}\")\ndistricts = Explorer(\"Districts\", [Topic(\"Higashiyama\", \"Between the Kamo River and the temple-studded mountains, with the geisha district of Gion.\", [\"@e{Nestled between the Kamo River}\"]), Topic(\"North\", \"Centuries-old shrines and temples, including the gilded pavilion of Kinkaku-ji.\", [\"@e{Graced with scores of centuries-old shrines}\"], \"@m{Golden Pavilion of Kinkaku-ji}\")])\nheritage = Section(\"World Heritage Sites\", [MediaText(\"@m{Tatezuna at Kamigamo Shrine}\", [Insight(\"The city's World Heritage Sites are listed by location, from Kinkaku-ji in the north to Kiyomizu-dera in the east.\", [\"@e{Listed by location}\",\"@e{Kinkaku-ji, Ryōan-ji}\"], \"key\"), Paragraph(\"@e{Kinkaku-ji, Ryōan-ji}\")])])\nmore = Disclosure(\"Source passages\", [Article([\"@e{capital of Japan for over a millennium}\",\"@e{Kyoto Walks}\"])])"
+}

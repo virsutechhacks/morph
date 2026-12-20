@@ -1,0 +1,32 @@
+{
+  "model": "google/gemini-4-neon-free",
+  "analysisMs": 300,
+  "firstChunkMs": 300,
+  "chunkMs": 60,
+  "chunks": 10,
+  "note": "P14G objective B on Wikivoyage Kyoto. A hand-written composition for the planning task over passages captured from the live page (2026-12-20). It states no times, distances, opening hours or feasibility. The model field only labels the metrics; no model produced this script. Replay only, never live inference.",
+  "intent": {
+    "pageKind": "article",
+    "presentation": "sequence",
+    "task": "plan",
+    "pattern": "explainer",
+    "groups": [
+      {
+        "role": "entity",
+        "evidence": [
+          "@e{northern section of the Imperial Park}",
+          "@e{plum blossom viewing}",
+          "@e{visit Teramachi Street}"
+        ]
+      }
+    ],
+    "interactions": ["select", "inspect-source"],
+    "relationships": [],
+    "uncertainty": [],
+    "unsupported": [],
+    "primary": ["@e{plan an itinerary in advance}", "@e{northern section of the Imperial Park}"],
+    "media": ["@m{Tatezuna at Kamigamo Shrine}"],
+    "coverage": []
+  },
+  "program": "root = Stack([intro, board, known, more])\nintro = Hero(\"Planning Your Kyoto Visit\", \"Kyoto has many attractions, and the page suggests planning an itinerary in advance; place what interests you into your days.\", [\"@e{plan an itinerary in advance}\",\"@e{hidden beauty in the temples and parks}\"], \"@m{Tatezuna at Kamigamo Shrine}\")\nboard = Planner(\"Arrange your visit\", \"Day\", 2, [Topic(\"Imperial Park blossoms\", \"The northern section of the Imperial Park has many kinds of cherry blossom.\", [\"@e{northern section of the Imperial Park}\"]), Topic(\"Nijo Castle Light-Up\", \"Visitors can walk the castle grounds at night during the Light-Up.\", [\"@e{northern section of the Imperial Park}\"]), Topic(\"Plum blossom viewing\", \"The page recommends plum blossoms for visits from mid-February through mid-March.\", [\"@e{plum blossom viewing}\"]), Topic(\"Teramachi Street\", \"A covered shopping street off Shijo-dori with large manga and anime stores.\", [\"@e{visit Teramachi Street}\"])])\nknown = Facts(\"What the page states\", [Fact(\"Getting around\", \"@e{Kyoto Sightseeing Card}\"), Fact(\"Planning\", \"@e{plan an itinerary in advance}\")])\nmore = Disclosure(\"Source passages\", [Article([\"@e{plan an itinerary in advance}\",\"@e{hidden beauty in the temples and parks}\"])])"
+}
