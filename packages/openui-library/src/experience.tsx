@@ -25,10 +25,18 @@ function useItems(ids: readonly string[]) {
     [ids, records, collections],
   );
 }
+/** One chip per cited record: fields of the same record share its evidence number. */
 function Cites({ items }: { items: readonly Item[] }) {
+  const seen = new Set<string>();
+  const unique = items.filter((item) => {
+    const record = item.alias.split(".")[0] ?? item.alias;
+    if (seen.has(record)) return false;
+    seen.add(record);
+    return true;
+  });
   return (
     <span className="mu-cites">
-      {items.map((item) => (
+      {unique.map((item) => (
         <Cite key={item.alias} item={item} />
       ))}
     </span>

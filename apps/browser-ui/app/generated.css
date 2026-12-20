@@ -517,6 +517,12 @@
 .mu-hero-media {
   order: -1;
 }
+/* Stacked hero: keep the subject and introduction inside the first view. */
+@container generated (max-width: 759px) {
+  .mu .mu-hero-media .mu-media {
+    max-height: 320px;
+  }
+}
 @container generated (min-width: 760px) {
   .mu-hero[data-media] {
     grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
