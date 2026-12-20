@@ -247,6 +247,14 @@ The owner authorizes Phase 14E only, on `phase-7-context`: redesign the trusted 
 - Implemented and verified offline and by deterministic replay in the real application. No Gateway request was made: combined usage remains 42/43, with the reserve intact.
 - Before and after captures are in `docs/design/screenshots/p14e/` (after: native windows). See the [Phase 14E report](../engineering/P14E_REPORT.md). Awaiting architect visual acceptance.
 
+## AD-53 — Phase 14F real-world benchmark (owner instruction and authorization, 2026-12-20)
+
+The owner authorizes Phase 14F only, on `phase-7-context`: validate and optimize MORPH on eight to ten real public websites, through shared pipeline improvements rather than site-specific shortcuts, and collect genuine before-and-after evidence. Architecture, frameworks and security controls are unchanged.
+
+- **Budget.** The ledger on disk was inspected before the request: exactly 42 claims (P8 3, P9 11, P10 3, P12 7, P12V 3, P13 2, P14 7, P14D 6), with no stop marker. The owner authorizes a P14F ledger of 22 claims (`.p14f-budget`) under a combined ceiling of 65; the 65th attempt is the protected reserve. P14F claims require every earlier ledger exactly as recorded. Every attempt counts. Stop on authentication, billing, quota or promotional-eligibility refusal. No paid models, BYOK, provider switch or implicit retries.
+- **Models.** Analysis: `google/gemini-3.6-flash-free`. Generation, fixed for the whole benchmark: `google/gemini-4-neon-free` (the owner adopts the P14D recommendation; OPEN_ITEMS 39). Both are process-scoped (`MORPH_P14F_AUTHORIZED`, `MORPH_P14F_GENERATION_MODEL`) and never written beside a key. No benchmark candidate runs.
+- **Not authorized:** landing page, video, push, merge, amendment, history rewrite, remote changes or Phase 15.
+
 ## Change control
 
-A proposal requires an ID, problem/evidence, options, selected outcome, owner/orchestrator approval, impacted contracts and migration/test plan. Record the approved decision before implementing. Agents cannot approve their own proposal. Schedules do not amend this document. Implementation is authorized only by recorded decisions (currently AD-52 for Phase 14E). Phase 0 decision register: docs/decisions/OPEN_ITEMS.md. Candidate versions and the pending experiments: docs/decisions/COMPATIBILITY.md (candidates, not locked).
+A proposal requires an ID, problem/evidence, options, selected outcome, owner/orchestrator approval, impacted contracts and migration/test plan. Record the approved decision before implementing. Agents cannot approve their own proposal. Schedules do not amend this document. Implementation is authorized only by recorded decisions (currently AD-53 for Phase 14F). Phase 0 decision register: docs/decisions/OPEN_ITEMS.md. Candidate versions and the pending experiments: docs/decisions/COMPATIBILITY.md (candidates, not locked).
