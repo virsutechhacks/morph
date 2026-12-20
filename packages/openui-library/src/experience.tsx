@@ -291,12 +291,12 @@ export function InsightView({
 }) {
   const items = useItems(ids);
   return (
-    <aside className="mu-insight" data-tone={tone}>
+    <div className="mu-insight" data-tone={tone} role="note">
       <small>{toneLabel[tone]}</small>
       <p>
         {text} <Cites items={items} />
       </p>
-    </aside>
+    </div>
   );
 }
 export function FactsView({
