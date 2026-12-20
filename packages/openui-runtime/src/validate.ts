@@ -2,9 +2,9 @@ import { numeric, resolveItem } from "@morph/action-engine";
 import {
   type Evidence,
   type GatewayAttempt,
+  isParserDetail,
   maxProgram,
   mediaRegistry,
-  type ParserDetailLabel,
   type SnapshotKey,
   sameSnapshot,
 } from "@morph/contracts";
@@ -28,13 +28,15 @@ export class ProgramError extends Error {
   constructor(
     readonly issue: NonNullable<GatewayAttempt["parserError"]>,
     /** Identifier-only: library component names or a fixed label, never program text (P14F). */
-    readonly detail: ParserDetailLabel | "SourceSection" | `${string}>${string}` | null = null,
+    readonly detail: string | null = null,
   ) {
     super("Invalid OpenUI program");
   }
 }
-function reject(issue: ProgramError["issue"], detail: ProgramError["detail"] = null): never {
-  throw new ProgramError(issue, detail);
+function reject(issue: ProgramError["issue"], detail: string | null = null): never {
+  // A detail the frame contract would refuse is dropped, never sent: a rejection must not turn
+  // into an unreadable frame (P14F corrections).
+  throw new ProgramError(issue, detail && isParserDetail(detail) ? detail : null);
 }
 /** A component name for diagnostics only when the library defines it. */
 const known = (name: unknown) =>
@@ -276,9 +278,11 @@ export function checkText(
   value: unknown,
   schema: Schema,
   cited: readonly ReturnType<typeof resolveItem>[],
-  context: { sampled?: boolean } = {},
+  context: { sampled?: boolean; where?: string } = {},
 ): string {
-  if (typeof value !== "string") return reject("argument");
+  // Rule label and, when known, the component and prop it fired on, e.g. length@Topic.summary.
+  const at = (label: string) => (context.where ? `${label}@${context.where}` : label);
+  if (typeof value !== "string") return reject("argument", context.where ?? null);
   // The same rules as before, each named for identifier-only diagnostics (P14F).
   if (
     !value.trim() ||
@@ -286,21 +290,21 @@ export function checkText(
     value.length > (schema.maxLength ?? 360) ||
     value.length < (schema.minLength ?? 1)
   )
-    return reject("text", "length");
+    return reject("text", at("length"));
   if ([...value].some((c) => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127))
-    return reject("text", "control");
-  if (/[\u2028\u2029"\\<>`{}[\]|]/.test(value)) return reject("text", "character");
+    return reject("text", at("control"));
+  if (/[\u2028\u2029"\\<>`{}[\]|]/.test(value)) return reject("text", at("character"));
   if (
     /https?:|www\.|:\/\/|\]\(|[\w.+-]+@[\w-]+\.[a-z]{2,}|\b[\w-]+\.(?:com|org|net|io|dev|gov|edu)\b/i.test(
       value,
     )
   )
-    return reject("text", "address");
-  if (INSTRUCTION.test(value)) return reject("text", "instruction");
-  if (SECRET.test(value)) return reject("text", "secret");
+    return reject("text", at("address"));
+  if (INSTRUCTION.test(value)) return reject("text", at("instruction"));
+  if (SECRET.test(value)) return reject("text", at("secret"));
   if (context.sampled && GLOBAL.test(value) && !SCOPED.test(value))
-    return reject("text", "sample-scope");
-  if (reversesNegation(value, evidenceText(cited))) return reject("text", "negation");
+    return reject("text", at("sample-scope"));
+  if (reversesNegation(value, evidenceText(cited))) return reject("text", at("negation"));
   const allowed = new Set(numbers(evidenceText(cited)));
   if (numbers(value).some((n) => !allowed.has(n))) reject("number");
   return value;
@@ -338,7 +342,9 @@ export function validateProgram(
   if (error) {
     if (!final && !root) return "";
     if (error.component === "Section" && error.path === "/label") reject("section-label");
-    reject("lang-core");
+    // The SDK names the component and the prop path; only those identifiers are kept.
+    const prop = /^\/([a-z][A-Za-z]{0,31})(?:\/|$)/.exec(error.path ?? "")?.[1];
+    reject("lang-core", error.component && prop ? `${known(error.component)}.${prop}` : null);
   }
   if (!root) return final ? reject("structure", "root") : "";
   let facts = 0,
@@ -408,14 +414,14 @@ export function validateProgram(
       if (i > last) break;
       const schema = properties[key] as Schema;
       const v = props[key];
-      if (v === undefined) reject("argument"); // Only trailing optional values may be omitted.
+      if (v === undefined) reject("argument", `${name}.${key}`); // Only trailing optional values may be omitted.
       if (elementProps.has(key)) {
         if (
           !Array.isArray(v) ||
           v.length > (schema.maxItems ?? 0) ||
           v.length < (schema.minItems ?? 1)
         )
-          reject("argument");
+          reject("argument", `${name}.${key}`);
         const allowed = admitted(schema);
         const rendered: string[] = [];
         for (const child of v) {
@@ -442,7 +448,7 @@ export function validateProgram(
           list.length > (key === "ids" ? (schema.maxItems ?? 24) : 1) ||
           !list.every((id) => typeof id === "string")
         )
-          reject("argument");
+          reject("argument", `${name}.${key}`);
         unique(list);
         if (list.some((id) => /^c/.test(id))) {
           // One collection replaces an explicit list. Its records stay local to the renderer.
@@ -472,7 +478,8 @@ export function validateProgram(
         args.push(JSON.stringify(key === "ids" ? list : list[0]));
       } else if (key === "media") {
         const list = schema.type === "array" ? v : [v];
-        if (!Array.isArray(list) || list.length > (schema.maxItems ?? 1)) reject("argument");
+        if (!Array.isArray(list) || list.length > (schema.maxItems ?? 1))
+          reject("argument", `${name}.${key}`);
         unique(list as string[]);
         for (const id of list) {
           const found = asset(id, source);
@@ -485,7 +492,8 @@ export function validateProgram(
       } else if (key === "source") {
         args.push(String(source));
       } else if (key === "tone" || key === "measure" || key === "order") {
-        if (typeof v !== "string" || !schema.enum?.includes(v)) reject("argument");
+        if (typeof v !== "string" || !schema.enum?.includes(v))
+          reject("argument", `${name}.${key}`);
         args.push(JSON.stringify(v));
       } else if (key === "limit") {
         if (
@@ -494,7 +502,7 @@ export function validateProgram(
           v < (schema.minimum ?? 1) ||
           v > (schema.maximum ?? 10)
         )
-          reject("argument");
+          reject("argument", `${name}.${key}`);
         args.push(String(v));
       } else if (key === "collection") {
         // A whole captured collection for a locally computed statistic (P14F corrections).
@@ -505,7 +513,7 @@ export function validateProgram(
         args.push(JSON.stringify(v));
       } else if (key === "field") {
         // One numeric field of a sampled member names the column the statistic reads.
-        if (typeof v !== "string" || !v.includes(".")) reject("argument");
+        if (typeof v !== "string" || !v.includes(".")) reject("argument", `${name}.${key}`);
         const item = resolve(v);
         const host = statCollection?.host;
         if (
@@ -526,12 +534,13 @@ export function validateProgram(
       } else if (textProps.has(key)) {
         texts.push([key, schema]);
         args.push(""); // Filled after every citation in this subtree is known.
-      } else reject("argument");
+      } else reject("argument", `${name}.${key}`);
     }
     if (name === "Stat" || name === "Ranking") {
       if (!statCollection) reject("evidence");
       const measure = props.measure;
-      if ((name === "Ranking" || measure !== "count") && !statField) reject("argument");
+      if ((name === "Ranking" || measure !== "count") && !statField)
+        reject("argument", `${name}.field`);
       // Totals and averages only where they mean something: never over ranks, ids or dates.
       if (
         (measure === "total" || measure === "average") &&
@@ -546,7 +555,9 @@ export function validateProgram(
     const sampled = name !== "Stat" && name !== "Ranking" && sampleOf(cited);
     for (const [key, schema] of texts) {
       const index = order.indexOf(key);
-      args[index] = JSON.stringify(checkText(props[key], schema, cited, { sampled }));
+      args[index] = JSON.stringify(
+        checkText(props[key], schema, cited, { sampled, where: `${name}.${key}` }),
+      );
     }
     if (collectionCall && args.length !== 1) reject("evidence");
     // A record's own image (a product photo, a poster) may only illustrate that record: a

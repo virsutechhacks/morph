@@ -335,7 +335,7 @@ test("synthesized text is plain, cited and numerically grounded; media resolves 
   // The rule that fired is named, never the text (P14F).
   expect(() =>
     ok('root = Stack([Insight("Visit orchids.com today please.", ["e1"], "note")])'),
-  ).toThrow(expect.objectContaining({ issue: "text", detail: "address" }));
+  ).toThrow(expect.objectContaining({ issue: "text", detail: "address@Insight.text" }));
   fails('root = Stack([Insight("Orchids grow tall.", ["e1"], "loud")])', "lang-core");
   fails('root = Stack([Figure("m3")])', "media");
   fails('root = Stack([Gallery(["m1","m1"])])', "duplicate");
@@ -491,7 +491,7 @@ test("a sample of a collection may not be described as the whole page (P14F, Hac
   const reported =
     'root = Stack([Insight("City Wikis leads with 255 points, while the Birch and Swinnerton-Dyer paper draws the most discussion.", ["e1.1","e4.1"], "key")])';
   expect(() => ok(reported)).toThrow(
-    expect.objectContaining({ issue: "text", detail: "sample-scope" }),
+    expect.objectContaining({ issue: "text", detail: "sample-scope@Insight.text" }),
   );
   // The detail travels in generation frames: it must pass the frame contract (a live P14F run
   // lost a valid repaired program when it did not).
@@ -515,8 +515,12 @@ test("a sample of a collection may not be described as the whole page (P14F, Hac
   expect(() => ok('root = Stack([Stat("Highest score", "c2", "max", "e1.1")])')).toThrow(
     expect.objectContaining({ issue: "evidence" }),
   );
+  // Argument rejections name the component prop, an identifier the frame contract accepts.
   expect(() => ok('root = Stack([Ranking("Most points", "c1", "e1.1", "highest", 40)])')).toThrow(
-    expect.objectContaining({ issue: "argument" }),
+    expect.objectContaining({ issue: "argument", detail: "Ranking.limit" }),
+  );
+  expect(() => ok('root = Stack([Ranking("Most points", "c1", "e1.1", "descending", 5)])')).toThrow(
+    expect.objectContaining({ issue: "lang-core", detail: "Ranking.order" }),
   );
 });
 
@@ -537,7 +541,7 @@ test("a distinction the source negates may not be asserted (P14F, Pluto)", async
         "Astronomers found other objects large enough to challenge dynamical ideas of planethood.",
       ),
     ),
-  ).toThrow(expect.objectContaining({ issue: "text", detail: "negation" }));
+  ).toThrow(expect.objectContaining({ issue: "text", detail: "negation@Topic.summary" }));
   expect(
     detailOf(() =>
       ok(

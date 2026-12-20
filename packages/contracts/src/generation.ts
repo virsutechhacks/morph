@@ -37,11 +37,17 @@ export const parserDetailLabels = [
   "negation",
 ] as const;
 export type ParserDetailLabel = (typeof parserDetailLabels)[number];
-/** A fixed label, or library component names such as "Stack>Step" or "Cards>empty". */
+/**
+ * A fixed label, library component names such as "Stack>Step" or "Cards>empty", a component and
+ * prop such as "Ranking.order", or a label at a component prop such as "length@Topic.summary".
+ */
 export function isParserDetail(value: string) {
+  const [label, where] = value.includes("@") ? value.split("@", 2) : [null, value];
+  if (label !== null && !(parserDetailLabels as readonly string[]).includes(label)) return false;
+  if (where === undefined) return false;
   return (
-    (parserDetailLabels as readonly string[]).includes(value) ||
-    /^[A-Z][A-Za-z]{0,31}(?:>(?:[A-Z][A-Za-z]{0,31}|empty))?$/.test(value)
+    (label === null && (parserDetailLabels as readonly string[]).includes(where)) ||
+    /^[A-Z][A-Za-z]{0,31}(?:>(?:[A-Z][A-Za-z]{0,31}|empty)|\.[a-z][A-Za-z]{0,31})?$/.test(where)
   );
 }
 export const libraryVersion = "morph-v4";
