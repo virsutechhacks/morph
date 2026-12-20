@@ -114,6 +114,8 @@ test("P14D live Morph acceptance", async () => {
     await theme(page, "light");
     const tab = await open(page, chosen.url);
     await page.waitForTimeout(1500);
+    // The intended language edition: a redirect to another edition stops the run before any claim.
+    expect(new URL(tab.url ?? "").hostname).toBe(new URL(chosen.url).hostname);
     const capture = (file: string) => captureWindow(app, resolve(shots, `${target}-${file}.png`));
     if (mode === "probe") {
       const pack = await page.evaluate(

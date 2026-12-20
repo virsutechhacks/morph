@@ -30,6 +30,11 @@ test.each([1, 2])("validate every cloud design example with %i sources", async (
   }
 });
 
+test("synthesized text keeps the source language unless translation is requested", () => {
+  const rules = designPolicy(1, 0, false).additionalRules.join(" ");
+  expect(rules).toContain("in the language of the cited passages");
+  expect(rules).toContain("unless the objective explicitly asks for a translation");
+});
 test("a repair names the broken validation rule with a fixed sentence only", () => {
   const rules = designPolicy(1, 0, true, "number").additionalRules.join(" ");
   expect(rules).toContain("number that its cited ids do not contain");

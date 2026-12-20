@@ -351,6 +351,21 @@ test("synthesized text is plain, cited and numerically grounded; media resolves 
   ).toThrow();
 });
 
+test("source-language text is legitimate: Scots and accented prose validate like English", async () => {
+  // Scots Wikipedia style evidence stays in its own language; nothing treats it as corruption.
+  const { pack } = await fixture("Fotosynthesis is the process that plants uise tae mak 2 sugars");
+  const ok = (program: string) => validateProgram(program, pack.records);
+  expect(
+    ok(
+      'root = Stack([Hero("Hou fotosynthesis warks", "Plants uise licht tae mak 2 sugars.", ["e1"])])',
+    ),
+  ).toContain("Hou fotosynthesis warks");
+  expect(
+    ok(
+      'root = Stack([Hero("Photosynthèse végétale", "Les plantes fabriquent 2 sucres.", ["e1"])])',
+    ),
+  ).toContain("Photosynthèse");
+});
 test("an image whose caption reads as instructions never enters the media registry", async () => {
   const { pack } = await fixture("Orchids grow 30 cm tall", 1, "flowers", 3, 0, 2);
   const first = pack.records.findIndex((r) => r.kind === "image");
