@@ -136,6 +136,7 @@ export class GenerationService {
         program = validateProgram(raw, records, true, scope);
       } catch (error) {
         trace.parserError = error instanceof ProgramError ? error.issue : "syntax";
+        if (error instanceof ProgramError && error.detail) trace.parserDetail = error.detail;
         trace.termination = "parser";
       }
       return {
@@ -283,6 +284,7 @@ export class GenerationService {
           program = validateProgram(raw, pack.records, true, scope);
         } catch (error) {
           trace.parserError = error instanceof ProgramError ? error.issue : "syntax";
+          if (error instanceof ProgramError && error.detail) trace.parserDetail = error.detail;
           trace.termination = "parser";
           issue = trace.parserError;
           if (repair || consumed >= (this.budget.limit ?? 6))

@@ -346,6 +346,10 @@ test("synthesized text is plain, cited and numerically grounded; media resolves 
   ).toContain("Process(");
   // Structure stays schema-bound: items only inside their container, no Hero below the root.
   fails('root = Stack([Step("Sprouting", "Orchids grow tall.", ["e1"])])', "structure");
+  // Diagnostics name only library components, never program text (P14F).
+  expect(() => ok('root = Stack([Step("Sprouting", "Orchids grow tall.", ["e1"])])')).toThrow(
+    expect.objectContaining({ issue: "structure", detail: "Stack>Step" }),
+  );
   expect(() =>
     ok('root = Stack([Section("Growth", [Hero("Orchid Growth", "Orchids grow tall.", ["e1"])])])'),
   ).toThrow();

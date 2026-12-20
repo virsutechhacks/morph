@@ -24,13 +24,20 @@ const parser = createParser(generated.schema, generated.root);
 const defs = generated.schema.$defs;
 
 export class ProgramError extends Error {
-  constructor(readonly issue: NonNullable<GatewayAttempt["parserError"]>) {
+  constructor(
+    readonly issue: NonNullable<GatewayAttempt["parserError"]>,
+    /** Identifier-only: library component names or a fixed label, never program text (P14F). */
+    readonly detail: string | null = null,
+  ) {
     super("Invalid OpenUI program");
   }
 }
-function reject(issue: ProgramError["issue"]): never {
-  throw new ProgramError(issue);
+function reject(issue: ProgramError["issue"], detail: string | null = null): never {
+  throw new ProgramError(issue, detail);
 }
+/** A component name for diagnostics only when the library defines it. */
+const known = (name: unknown) =>
+  typeof name === "string" && Object.hasOwn(defs, name) ? name : "Unknown";
 
 // Accept one program only. OpenUI normally selects the last content section and
 // can restore context. Neither replacement nor model-supplied state is a Morph action.
@@ -282,7 +289,7 @@ export function validateProgram(
     if (error.component === "Section" && error.path === "/label") reject("section-label");
     reject("lang-core");
   }
-  if (!root) return final ? reject("structure") : "";
+  if (!root) return final ? reject("structure", "root") : "";
   let facts = 0,
     query = false,
     queryTarget = false;
@@ -333,7 +340,8 @@ export function validateProgram(
     let source = within;
     if (name === "SourceSection") {
       source = props.source as number;
-      if (!Number.isInteger(source) || source < 1 || source > sources.length) reject("structure");
+      if (!Number.isInteger(source) || source < 1 || source > sources.length)
+        reject("structure", "SourceSection");
     }
     const cited: ReturnType<typeof resolveItem>[] = [];
     const args: string[] = [];
@@ -358,14 +366,18 @@ export function validateProgram(
         const allowed = admitted(schema);
         const rendered: string[] = [];
         for (const child of v) {
-          if (!isElementNode(child) || !allowed.has(child.typeName)) reject("structure");
+          if (!isElementNode(child) || !allowed.has(child.typeName))
+            reject(
+              "structure",
+              `${name}>${isElementNode(child) ? known(child.typeName) : "Value"}`,
+            );
           const out = emit(child, name, level + 1, source);
           if (out) {
             rendered.push(out.program);
             cited.push(...out.cited);
           }
         }
-        if (!rendered.length) return final ? reject("structure") : null;
+        if (!rendered.length) return final ? reject("structure", `${name}>empty`) : null;
         if (name === "Tabs")
           unique(v.map((child) => String(child.props.label ?? `source ${child.props.source}`)));
         args.push(`[${rendered.join(",")}]`);
@@ -445,9 +457,10 @@ export function validateProgram(
     return { program: `${name}(${args.join(",")})`, cited };
   }
   const out = emit(root, "", 0);
-  if (!out) return final ? reject("structure") : "";
+  if (!out) return final ? reject("structure", "root") : "";
   const program = `root = ${out.program}`;
-  if (!facts || (query && !queryTarget)) return final ? reject("structure") : "";
+  if (!facts || (query && !queryTarget))
+    return final ? reject("structure", facts ? "query-target" : "no-evidence") : "";
   if (program.length > maxProgram) reject("limit");
   return program;
 }
