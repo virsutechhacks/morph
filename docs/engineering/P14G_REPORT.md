@@ -1,6 +1,6 @@
 # Phase 14G · judging-driven product improvement sprint
 
-**Status: implemented and verified offline and by replay on real pages. No Gateway request was made in this sprint. Live verification is pending an owner decision on the ledger (section 9).** The work ran under AD-56 on `phase-7-context`, with 20 code and test commits after `ecff1e9`. Nothing was pushed or merged.
+**Status: implemented and verified offline and by replay on real pages. No Gateway request was made in this sprint. Live verification is pending an owner decision on the ledger (section 9).** The work ran under AD-56 on `phase-7-context`, with 19 code and test commits after `ecff1e9`. Nothing was pushed or merged.
 
 [Decision AD-56](../decisions/LOCK.md) · [Registry](../tasks/REGISTRY.md) · [Handoff](../handoffs/CURRENT.md)
 
