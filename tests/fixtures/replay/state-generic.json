@@ -1,0 +1,21 @@
+{
+  "note": "P14H state regressions. A minimal hand-written composition that cites the first passages of whatever pack retrieval selects, so any objective on any page replays. Content is irrelevant here: the tests prove state handling, not composition. The model field only labels metrics. Replay only, never live inference.",
+  "model": "google/gemini-4-neon-free",
+  "analysisMs": 300,
+  "firstChunkMs": 300,
+  "chunkMs": 50,
+  "chunks": 6,
+  "intent": {
+    "pageKind": "article",
+    "presentation": "overview",
+    "groups": [{ "role": "topic", "evidence": ["e1", "e2"] }],
+    "interactions": ["inspect-source"],
+    "relationships": [],
+    "uncertainty": [],
+    "unsupported": [],
+    "primary": ["e1"],
+    "media": [],
+    "coverage": []
+  },
+  "program": "root = Stack([Hero(\"About this page\", \"An overview built from the first passages this page offers.\", [\"e1\",\"e2\"]), Disclosure(\"Source passages\", [Article([\"e1\",\"e2\",\"e3\"])])])"
+}
