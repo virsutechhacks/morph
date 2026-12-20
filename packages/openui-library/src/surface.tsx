@@ -16,7 +16,7 @@ import {
   sameSnapshot,
 } from "@morph/contracts";
 import { createContext, type ReactNode, useContext, useState } from "react";
-import { alignComparison, type ComparePair, collectionCount } from "./comparison.js";
+import { alignComparison, type ComparePair, collectionCount, sourceName } from "./comparison.js";
 import { fieldsOf, measureOf, titleOf } from "./presentation.js";
 import { collectionScope } from "./statistics.js";
 
@@ -380,8 +380,8 @@ function Comparison({ rows }: { rows: Item[] }) {
           <tr>
             {aligned.length > 0 && <th scope="col">Topic</th>}
             {columns.map((n) => (
-              <th key={n} scope="col">
-                S{n} · {sources[n - 1]?.host}
+              <th key={n} scope="col" title={sources[n - 1]?.host}>
+                S{n} · {sourceName(sources, n)}
               </th>
             ))}
           </tr>
@@ -424,8 +424,8 @@ function Comparison({ rows }: { rows: Item[] }) {
                 <div className="mu-separate">
                   {Array.from(separate, ([n, items]) => (
                     <section key={n}>
-                      <h4>
-                        Only in S{n} · {sources[n - 1]?.host}
+                      <h4 title={sources[n - 1]?.host}>
+                        Only in S{n} · {sourceName(sources, n)}
                       </h4>
                       {items.map((item) => cite(item, true))}
                     </section>
@@ -676,7 +676,7 @@ export function Panels({ panels }: { panels: { label: string | number; body: Rea
             onClick={() => setIndex(i)}
           >
             {typeof p.label === "number"
-              ? `S${p.label} · ${sources[p.label - 1]?.host ?? "source"}`
+              ? `S${p.label} · ${sourceName(sources, p.label)}`
               : p.label}
           </button>
         ))}

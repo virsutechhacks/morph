@@ -213,3 +213,21 @@ export function collectionCount(counts: { shown: number; held: number; limited: 
     ...(limited ? [`the page has more; Morph read the first ${held}`] : []),
   ].join(" · ");
 }
+
+/**
+ * A source's short name for comparison headings (P14H): its page title without the site suffix
+ * ("Pluto - Wikipedia" is "Pluto"), else its host. Two pages from one site stay distinguishable.
+ */
+export function sourceName(sources: readonly { title: string; host: string }[], n: number) {
+  const short = (title: string) => {
+    const parts = title.split(/\s+[-–—|]\s+/);
+    return (parts.length > 1 ? parts.slice(0, -1).join(" - ") : title).trim();
+  };
+  const source = sources[n - 1];
+  if (!source) return "source";
+  let name = short(source.title);
+  // Never let shortening make two sources look the same.
+  if (sources.some((other, i) => i !== n - 1 && short(other.title) === name)) name = source.title;
+  if (name.trim().length < 2) name = source.host;
+  return name.length > 40 ? `${name.slice(0, 39).trimEnd()}…` : name;
+}

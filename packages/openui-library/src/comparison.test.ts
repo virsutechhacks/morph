@@ -5,6 +5,7 @@ import {
   alignComparison,
   collectionCount,
   normalizeLabel,
+  sourceName,
   terms,
 } from "./comparison.js";
 
@@ -309,4 +310,27 @@ describe("collection counts", () => {
       "Showing all 100 items · the page has more; Morph read the first 100",
     );
   });
+});
+
+test("comparison sources are named by their page titles, so two pages of one site differ (P14H)", () => {
+  const sources = [
+    { title: "Pluto - Wikipedia", host: "en.wikipedia.org" },
+    { title: "Eris (dwarf planet) - Wikipedia", host: "en.wikipedia.org" },
+    { title: "", host: "example.org" },
+  ];
+  expect(sourceName(sources, 1)).toBe("Pluto");
+  expect(sourceName(sources, 2)).toBe("Eris (dwarf planet)");
+  expect(sourceName(sources, 3)).toBe("example.org");
+  expect(sourceName(sources, 4)).toBe("source");
+  // A middle dot is part of a title, and shortening never makes two sources look alike.
+  const runtimes = [
+    { title: "Process Model · Runtime A", host: "127.0.0.1" },
+    { title: "Process Model · Runtime B", host: "127.0.0.1" },
+  ];
+  expect(sourceName(runtimes, 1)).toBe("Process Model · Runtime A");
+  const same = [
+    { title: "Guide - Site A", host: "a.example" },
+    { title: "Guide - Site B", host: "b.example" },
+  ];
+  expect(sourceName(same, 1)).toBe("Guide - Site A");
 });
