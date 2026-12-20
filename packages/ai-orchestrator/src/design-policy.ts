@@ -1,5 +1,6 @@
 /*
- * morph-design-v5 (P14G: examples and rules follow the user's task; v4 in P14F corrections, v3 in
+ * morph-design-v6 (P14H: planning items are named things, categories are notes), morph-design-v5
+ * (P14G: examples and rules follow the user's task; v4 in P14F corrections, v3 in
  * P14F, v2 in P14D, AD-51). Runtime design intelligence for the generation model, passed
  * through OpenUI's supported prompt options (preamble, additional rules, examples). Versioned
  * separately from the library. Examples are synthetic patterns with synthetic aliases only; a
@@ -8,7 +9,7 @@
  */
 import { repairHint } from "@morph/openui-runtime/validate";
 
-export const designVersion = "morph-design-v5";
+export const designVersion = "morph-design-v6";
 
 const explainer = `root = Stack([hero, steps, parts, cover, more])
 hero = Hero("Orchid Pollination", "Orchids depend on visiting insects to move pollen, and many attract them with scent and shape.", ["e1","e2"], "m1")
@@ -49,7 +50,7 @@ replies = Disclosure("All replies", [RecordList(["e1","e2","e3","e4"])])`;
 // places; constraints the page states stay as Facts; nothing is scheduled by the model.
 const planning = `root = Stack([intro, board, known, more])
 intro = Hero("Planning an Orchid Show Visit", "The page describes the show's halls and displays; place them into the days you plan.", ["e1","e2"])
-board = Planner("Your two days", "Day", 2, [Topic("Tropical hall", "A glasshouse of orchids from humid forests.", ["e2"], "m1"), Topic("Growers market", "Stalls where growers sell plants.", ["e3"]), Topic("Care talks", "Short talks on watering and light.", ["e4"])])
+board = Planner("Your two days", "Day", 2, [Topic("Orchid Hall", "A glasshouse of orchids from humid forests.", ["e2"], "m1"), Topic("Orchid Growers Market", "Stalls where growers sell plants.", ["e3"])], [Topic("Care talks", "Short talks on watering and light run through the show.", ["e4"])])
 known = Facts("What the page states", [Fact("Location", "e1"), Fact("Entry", "e3")])
 more = Disclosure("Source passages", [Article(["e1","e2"])])`;
 const compare = `root = Stack([summary, table, each])
@@ -105,7 +106,7 @@ function byTask(hints: PolicyHints, collections: number): string[] | null {
   }
 }
 const taskRule: Partial<Record<string, string>> = {
-  plan: "The task is to plan. Turn the page's candidate items (places, parts, options) into a Planner whose group word and count follow the objective (two days: lane Day, lanes 2), keep constraints the page states in Facts, and leave secondary explanation in Disclosure. Never state or imply times, durations, distances, opening hours, order or feasibility the cited passages do not state.",
+  plan: "The task is to plan. Turn the page's candidate items into a Planner whose group word and count follow the objective (two days: lane Day, lanes 2). Each placeable Topic is one specific thing the page names (a named place, event, product or activity), titled with that name; put groups, categories and general tips in the Planner's notes. Keep constraints the page states in Facts, and leave secondary explanation in Disclosure. Never state or imply times, durations, distances, opening hours, order or feasibility the cited passages do not state.",
   compare:
     "The task is to compare. Lead with the comparable items side by side (Cards, a DataTable or ComparisonTable), keep each item's missing values visible, and state similarities or differences only where cited ids show them.",
   prioritize:

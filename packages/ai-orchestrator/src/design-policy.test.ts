@@ -42,7 +42,8 @@ test.each([1, 2])("validate every cloud design example with %i sources", async (
     // P14F corrections add Stat and Ranking to every container signature and the sampling and
     // negation rules: measured 25.9 KB for one source and 27.9 KB for two, with all examples.
     // P14G adds Planner to every container signature (morph-v5): at most 28.9 KB, two sources.
-    expect(Buffer.byteLength(prompt)).toBeLessThan(29000);
+    // P14H adds the Planner's notes and the named-item rule (morph-v6): measured 29,117 bytes.
+    expect(Buffer.byteLength(prompt)).toBeLessThan(29200);
     console.info({ sources: n, collections: collections.length, bytes: Buffer.byteLength(prompt) });
     for (const example of options.examples) {
       expect(prompt).toContain(JSON.stringify(example).slice(1, -1));

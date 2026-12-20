@@ -312,7 +312,7 @@ test("redacts provider details and stops on an authentication refusal", async ()
 test("ordered Gateway envelope deltas emit only independently valid canonical previews", async () => {
   const parts = [
     "]]>open",
-    "ui:content?thesys=true&libraryVersion=morph-v5\n",
+    "ui:content?thesys=true&libraryVersion=morph-v6\n",
     "```openui-lang\nroot=Stack([a,b])\na=Paragraph('e1')\n",
     'b=RecordList(["e',
     '2"])\n```\n',
