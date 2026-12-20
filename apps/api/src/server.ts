@@ -63,12 +63,15 @@ export function buildServer({
   // session, shared by Morph and workspaces, and never retain responses.
   // AD-51 supersedes AD-50: development dispatch spends only the six P14D claims.
   // AD-53 supersedes AD-51: development dispatch spends only the 22 P14F claims.
-  const paused = !!devEnvFile && config.MORPH_P14F_AUTHORIZED !== "yes";
+  // AD-54 supersedes AD-53: development dispatch spends only the nine correction claims.
+  const paused = !!devEnvFile && config.MORPH_P14FC_AUTHORIZED !== "yes";
   const generationPaused = paused;
   const workspacePaused = paused;
   const ledger = devEnvFile ? dirname(devEnvFile) : benchmarkLedger;
   if (!paused) {
-    const budget = ledger ? new Budget(join(ledger, ".p14f-budget"), "p14f") : new SessionBudget();
+    const budget = ledger
+      ? new Budget(join(ledger, ".p14fc-budget"), "p14fc")
+      : new SessionBudget();
     const rejections = ledger ? planningLog(join(ledger, ".planning-diagnostics")) : undefined;
     registerGeneration(app, config, budget, credential, rejections);
     registerWorkspace(app, config, budget, credential, rejections);

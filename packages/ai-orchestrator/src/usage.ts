@@ -59,12 +59,22 @@ export class Budget {
       | "p13"
       | "p14"
       | "p14d"
-      | "p14f" = "p8",
+      | "p14f"
+      | "p14fc" = "p8",
   ) {}
   get limit() {
-    return { p8: 6, p9: 12, p10: 3, p12: 7, p12v: 3, p13: 3, p14: 8, p14d: 6, p14f: 22 }[
-      this.phase
-    ];
+    return {
+      p8: 6,
+      p9: 12,
+      p10: 3,
+      p12: 7,
+      p12v: 3,
+      p13: 3,
+      p14: 8,
+      p14d: 6,
+      p14f: 22,
+      p14fc: 9,
+    }[this.phase];
   }
   #files() {
     if (this.phase === "p8") mkdirSync(this.directory, { recursive: true, mode: 0o700 });
@@ -73,7 +83,8 @@ export class Budget {
     // AD-50 froze 29 prior claims for P14. AD-51 freezes 36 (P14 used 7 of 8) and allows six
     // P14D claims under a ceiling of 43, leaving the 43rd attempt as the protected reserve.
     // AD-53 freezes 42 (P14D used 6 of 6) and allows 22 P14F claims under a ceiling of 65,
-    // leaving the 65th attempt as the protected reserve.
+    // leaving the 65th attempt as the protected reserve. AD-54 freezes 63 (P14F used 21 of 22,
+    // the last one closed) and allows nine correction claims under a ceiling of 73.
     const history = [
       ["p8", 3],
       ["p9", 11],
@@ -83,7 +94,8 @@ export class Budget {
       ["p13", 2],
       ["p14", 7],
       ["p14d", 6],
-      ["p14f", 0],
+      ["p14f", 21],
+      ["p14fc", 0],
     ] as const;
     const index = history.findIndex(([phase]) => phase === this.phase);
     if (

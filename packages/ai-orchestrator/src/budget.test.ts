@@ -253,4 +253,14 @@ test("P14D allows six attempts only after all 36 earlier claims, keeping the 43r
   expect(next().consumed).toBe(22);
   // 42 + 22 = 64 of 65 combined: the 65th attempt stays the protected reserve.
   expect([...all, p14f].reduce((n, d) => n + readdirSync(d).length, 0)).toBe(64);
+  // AD-54: the correction ledger requires P14F exactly as recorded (21 claims, the 22nd closed).
+  const p14fc = join(p9, "..", ".p14fc-budget");
+  const fix = () => new Budget(p14fc, "p14fc");
+  mkdirSync(p14fc, { mode: 0o700 });
+  expect(() => fix().claim()).toThrow(); // 22 P14F claims are not the recorded 21.
+  rmSync(join(p14f, "22"));
+  expect(Array.from({ length: 9 }, () => fix().claim())).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  expect(() => fix().claim()).toThrow();
+  // 63 + 9 = 72 of 73 combined: the 73rd attempt stays the protected reserve.
+  expect([...all, p14f, p14fc].reduce((n, d) => n + readdirSync(d).length, 0)).toBe(72);
 });
