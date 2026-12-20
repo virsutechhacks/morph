@@ -219,6 +219,13 @@ The backend composes `morph-design-v1` with the existing OpenUI Cloud library sp
 
 One outer JSON fence is accepted at the planning boundary. All validation follows normalization. Development and packaged benchmarks now share the P14 ledger under the [P14 contracts](../contracts/BOUNDARIES.md). The desktop package ships compiled application code, a static UI and the native arm64 binding. Inspect the actual package and an independent extraction with `apps/desktop/scripts/verify-package.mjs`. See the [verification report](../engineering/P14_REPORT.md).
 
+### Generative experience engine (P14D, AD-51)
+
+- **Media path.** Capture records content images (sources from `srcset`, `picture` and declared lazy attributes, intrinsic size, linked page, on-page credit) and excludes advertising, tracking and hidden images. Image evidence carries validated `media` in SQLite. The registry (`mediaRegistry`, ids `m1`–`m12`) is derived from the pinned pack in pack order, identically in API, validator, main and renderer. `morph:media` asks main for one registered asset of the requesting live generation. Main fetches it through the dedicated in-memory `morph-media` partition under public-HTTPS, DNS, peer, redirect, type, size and decode checks. It re-encodes the image and returns a data URL. There is no URL in any renderer request and no proxy.
+- **Context.** The objective is decomposed into at most five requirements. Each source runs the objective search, one content-word search per requirement, a leading-content read and a bounded `structure` read. Pack v2 selects the substantive introduction, up to six captioned images, a round-robin over requirements with two units per section, a breadth pass, then rank order, and reports per-requirement matches and `requirement-unmatched`. The 12,000/24,000 budgets count model-visible bytes (`modelView`); the local pack is bounded at 96/192 KiB.
+- **Plan and generation.** Plan v2 (`semantic-v3`) adds pattern, primary, stages, media and coverage, grounded by API and verified again by main. Generation uses `morph-v3` and `morph-design-v2`. Synthesized text is validated (plain prose, cited, numbers present in cited evidence); faithfulness still needs human review. A single repair names the broken rule.
+- **Benchmark.** Under the process flag `MORPH_P14D_AUTHORIZED`, `MORPH_P14D_CANDIDATE` runs a second free generation model concurrently from the identical messages after one validated plan. Its validated program is attached to the completed event for side-by-side display. `MORPH_P14D_GENERATION_MODEL` selects the primary for that process. See the [Phase 14D report](../engineering/P14D_REPORT.md).
+
 ## Repository plan (future, not created by this pack)
 
 morph/

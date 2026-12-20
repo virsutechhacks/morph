@@ -218,6 +218,14 @@ The owner accepts Phase 14A–C engineering with product experience acceptance p
 - **Models and budget.** Flash 3.6 free for analysis. Compare Hydrogen 4 free with the newly authorized experimental `google/gemini-4-neon-free` on the same snapshot, plan, media registry, library and instructions, after offline work is complete. The combined ceiling becomes 43 with at most six Phase 14D attempts and one protected reserve. Stop on authentication, quota, billing or promotion refusal. No paid models, BYOK, direct provider API, hidden fallback or repeated Neon probing.
 - **Not authorized:** new dependencies, framework or architecture changes, site-specific shortcuts, authenticated pages, push, merge, amendment, history rewrite, remote changes or Phase 15.
 
+### AD-51 verification outcome
+
+- Implementation verified offline. All six P14D claims are spent; combined usage is 42/43 with the protected reserve intact.
+- Photosynthesis passed live on claims 2–4. Hydrogen and Neon generated from one validated plan, and both were valid. Neon was recommended on fidelity, latency and tokens.
+- Claim 1 exposed a main plan-verification defect, since fixed. Claims 5–6 (Pluto with Neon) failed in generation with an uncaptured cause.
+- Post-run fixes are verified offline only.
+- No further dispatch or Phase 15 is authorized. See the [Phase 14D report](../engineering/P14D_REPORT.md).
+
 ## Change control
 
 A proposal requires an ID, problem/evidence, options, selected outcome, owner/orchestrator approval, impacted contracts and migration/test plan. Record the approved decision before implementing. Agents cannot approve their own proposal. Schedules do not amend this document. Implementation is authorized only by recorded decisions (currently AD-51 for Phase 14D). Phase 0 decision register: docs/decisions/OPEN_ITEMS.md. Candidate versions and the pending experiments: docs/decisions/COMPATIBILITY.md (candidates, not locked).

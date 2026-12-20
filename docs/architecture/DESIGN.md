@@ -194,3 +194,15 @@ Use the existing locally bundled Inter and Geist Mono, neutral tokens, native me
 - Show only observed stages, with cancellation, concise recovery and separate technical detail. No percentage estimates. Preserve browsing and keyboard access throughout.
 
 See the [verification gallery and limitations](../engineering/P14_REPORT.md).
+
+## 11. Generative experience (AD-51, morph-design-v2)
+
+The browser chrome stays neutral; the generated content may be expressive within the design system. The model composes from registered components and never supplies styles.
+
+- **First view.** A `Hero` gives the subject a short title (two to eight words, never a copied paragraph), a one-to-three-sentence summary bound to cited evidence and, when relevant source media exists, the lead image. On narrow canvases the image stacks first and is bounded so the title and introduction stay in view.
+- **Media.** Registered source images only, with verbatim captions, credit when present, a citation and an inspector (Escape closes and returns focus). Diagrams sit on a white plate in both themes. An image that cannot be retrieved says so and offers View in source. Images are never decoration.
+- **Structure follows content.** `Process` only for stages the evidence orders (a rail of stages with a detail panel, arrow-key navigation, Previous/Next). `Explorer` for several concepts that deserve detail (list beside a panel, chips at narrow widths). `Cards` for comparable items. `Facts` for short attributes with exact values. `Relations` only for stated relationships. `Disclosure` for secondary detail. `Coverage` shows the user's own requirement wording with covered, partly covered or "Not in the captured page".
+- **Text.** Synthesized text is plain prose: specific section labels, no generic words, no repeated metadata, numbers only from cited passages. Citations are compact numbered chips matching the Sources panel (S-prefixed in workspaces), one per record.
+- **Colour.** Semantic tones only: note (info), key (chart-3), caution (warning). Stage accents cycle the chart palette (chart-2 to chart-6). Every accent has light and dark values from the existing tokens.
+
+See the [Phase 14D report](../engineering/P14D_REPORT.md).
