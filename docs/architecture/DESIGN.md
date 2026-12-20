@@ -205,4 +205,17 @@ The browser chrome stays neutral; the generated content may be expressive within
 - **Text.** Synthesized text is plain prose: specific section labels, no generic words, no repeated metadata, numbers only from cited passages. Citations are compact numbered chips matching the Sources panel (S-prefixed in workspaces), one per record.
 - **Colour.** Semantic tones only: note (info), key (chart-3), caution (warning). Stage accents cycle the chart palette (chart-2 to chart-6). Every accent has light and dark values from the existing tokens.
 
+- **Loading (amendment).**
+  - Loading is a content-aware skeleton shaped like the interface to come, never a pipeline dashboard: no stage list, timer, status copy or capture metadata in the reading area.
+  - Geometry comes from the page's remembered structure, otherwise from the plan and pack. Validated blocks replace placeholders in place.
+  - Stop is a compact toolbar pill (Esc).
+  - Failure, cancellation and staleness are calm statements with Try again or Refresh, and Back to original.
+  - Shimmer is subtle in both themes and off under reduced motion.
+- **Editorial restraint (amendment).**
+  - Insight is a pull statement with a hairline, never a labelled card.
+  - Citations are muted superscript numerals.
+  - Frames follow the image's proportions and never letterbox; an unavailable image costs one quiet line.
+  - Grids fill their row.
+  - Synthesized text keeps the source's language.
+
 See the [Phase 14D report](../engineering/P14D_REPORT.md).

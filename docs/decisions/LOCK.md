@@ -225,6 +225,14 @@ The owner accepts Phase 14A–C engineering with product experience acceptance p
 - Claim 1 exposed a main plan-verification defect, since fixed. Claims 5–6 (Pluto with Neon) failed in generation with an uncaptured cause.
 - Post-run fixes are verified offline only.
 - No further dispatch or Phase 15 is authorized. See the [Phase 14D report](../engineering/P14D_REPORT.md).
+- Owner amendment, premium loading and experience quality (2026-12-20, no new allowance):
+  - implemented within AD-51 contracts;
+  - skeleton loading and toolbar cancellation;
+  - streaming prefix settling, with final validation unchanged;
+  - transient media failures are not cached;
+  - an editorial pass and a source-language rule;
+  - development-only deterministic replay behind the API port (`MORPH_REPLAY_FILE`, unpackaged builds only);
+  - verified by replay in the real application. See report section 11.
 
 ## Change control
 

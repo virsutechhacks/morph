@@ -225,6 +225,11 @@ One outer JSON fence is accepted at the planning boundary. All validation follow
 - **Context.** The objective is decomposed into at most five requirements. Each source runs the objective search, one content-word search per requirement, a leading-content read and a bounded `structure` read. Pack v2 selects the substantive introduction, up to six captioned images, a round-robin over requirements with two units per section, a breadth pass, then rank order, and reports per-requirement matches and `requirement-unmatched`. The 12,000/24,000 budgets count model-visible bytes (`modelView`); the local pack is bounded at 96/192 KiB.
 - **Plan and generation.** Plan v2 (`semantic-v3`) adds pattern, primary, stages, media and coverage, grounded by API and verified again by main. Generation uses `morph-v3` and `morph-design-v2`. Synthesized text is validated (plain prose, cited, numbers present in cited evidence); faithfulness still needs human review. A single repair names the broken rule.
 - **Benchmark.** Under the process flag `MORPH_P14D_AUTHORIZED`, `MORPH_P14D_CANDIDATE` runs a second free generation model concurrently from the identical messages after one validated plan. Its validated program is attached to the completed event for side-by-side display. `MORPH_P14D_GENERATION_MODEL` selects the primary for that process. See the [Phase 14D report](../engineering/P14D_REPORT.md).
+- **Loading and replay (amendment).**
+  - The renderer shows a content-aware skeleton, never pipeline stages. Its geometry comes from a remembered, structure-only layout profile (hashed per page, renderer storage) or from the pack and plan.
+  - While streaming, `settledPrefix` validates only complete statements and complete root children; final validation is unchanged.
+  - In unpackaged builds only, `MORPH_REPLAY_FILE` substitutes a deterministic replay for the Gateway behind the API port. Everything else runs for real, and metrics report zero consumption.
+  - `MORPH_MEDIA_TRACE` exposes the production media policy to a test harness in main only.
 
 ## Repository plan (future, not created by this pack)
 

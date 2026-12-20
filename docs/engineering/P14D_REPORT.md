@@ -174,3 +174,78 @@ Rebuilt the unsigned, unnotarized arm64 package from the final source. `verify-p
 - Lexical retrieval still misses sections that never use the requirement's words (the Calvin cycle was not selected at 12,000 bytes).
 - The generation system prompt roughly doubled. First component arrived at 29 s in the benchmark run, with two generations running concurrently.
 - Attribution and licence are captured only when the page shows them beside the image; Wikipedia shows them on the file page, which is not fetched.
+
+## 11. Amendment: premium loading and experience quality (2026-12-20)
+
+The owner rejected the Phase 14D screenshots for visual acceptance and issued the Phase 14D amendment. It grants no new Gateway allowance. Every result in this section comes from deterministic replay and fixture runs in the real Electron application, with no inference. The ledger is unchanged at P14D 6/6, combined 42/43, with the reserve intact.
+
+### Root causes
+
+- **Loading looked like a pipeline dashboard.** The Morph view rendered a stage tracker, checkmarks, an elapsed-time counter, status copy, capture metadata and a standalone Stop button in the reading area.
+- **No progressive rendering of live output.** Both live programs were a single `root = Stack([...])` statement. While streaming, the validator returned nothing for an incomplete statement, and the API emitted previews only at a closing call or a line break. Single-statement programs therefore produced no preview: the interface appeared at once when generation completed, and a chunk that stopped mid-statement blanked what was already shown.
+- **"Image unavailable here."** The image was traced end to end on `en.wikipedia.org/wiki/Photosynthesis` with `tests/e2e/p14d-media-trace.spec.ts`:
+  - DOM discovery found 14 image blocks, with source URL, natural size and caption intact.
+  - Today's pack registers 4 images as `m1`–`m4`; the thylakoid diagram is `m2`.
+  - Through the production policy and partition, all 4 retrieve and re-encode: 960×614, 500×286, 500×688 and 250×324.
+  - The cause in the live screenshot was content negotiation. `thumb.wikimedia.org` answers a browser-style `Accept` header with WebP (verified with curl), which `nativeImage` does not decode. Commit `3553924`, which requests PNG and JPEG only, was correct but had been verified offline only. It is now verified against the real host and Electron session.
+  - A second weakness was found: transient failures (network, timeout, status) were cached for the life of the snapshot in main and for the surface in the renderer, so one slow fetch could leave a placeholder permanently.
+- **Visual noise.** Insight rendered as a labelled, coloured card ("NOTE", "KEY POINT"). Citations were bordered monospace chips. Collection tables showed generic "Captured records" captions and repeated the page's header row as data with a duplicated column. Cards used `auto-fill`, leaving empty columns. Height-capped image frames letterboxed images, with white bars in dark mode.
+- **Language.** The benchmark harnesses used `en.wikipedia.org` throughout; no committed capture shows `sco.wikipedia.org`. Validation never treated non-English text as invalid, but nothing told generation to keep the source language.
+
+### Changes
+
+- **Skeleton loading** (`morph-skeleton.tsx`, `lib/layout-profile.ts`):
+  - The skeleton renders on the first frame, with no stage tracker, timer, status copy or capture metadata. Pipeline states remain in `data-state` and as `performance` marks (`morph.<state>`), and the visually hidden live region announces one calm phrase per stage.
+  - Geometry comes from a remembered layout profile for the same page when one exists. The profile records only block kinds, heights and item counts, under an FNV hash of origin and path, in renderer storage with an in-memory fallback.
+  - Otherwise geometry follows what is known: a default editorial outline, then the pack's registered images, then the plan's pattern, stages, media and coverage.
+  - Shimmer runs in both themes and is disabled under reduced motion. Validated blocks replace placeholders from the front with stable keys, so there is no reflow or flash.
+  - Stop is a compact toolbar control and also works with Escape when no overlay owns it.
+  - Failed, cancelled and stale states are calm and actionable (Try again or Refresh, and Back to original, with technical details collapsed). A busy view that hears nothing from main for 100 seconds fails visibly instead of showing an endless skeleton.
+- **Streaming** (`settledPrefix` in `openui-runtime/validate.ts`):
+  - While streaming, the validator settles the prefix lexically on complete statements and, inside an open root `Stack`, on its complete top-level children, then closes it. Quoted commas and escaped quotes are respected.
+  - The result is validated exactly like any program, and final validation is unchanged and strict.
+  - The live API's existing boundary rule now yields block-by-block previews for single-statement programs.
+- **Media robustness:** transient failures are no longer cached in main (`MediaResolver`) or in the renderer, so the next request retries. Policy refusals (blocked, type, size, decode) stay cached per snapshot. There is no change to the CSP, network policy, validation or snapshot isolation.
+- **Editorial pass:**
+  - Insight is a pull statement with a hairline tone and an accessible (visually hidden) tone label.
+  - Citations are muted superscript numerals with unchanged accessible names.
+  - Sections get more space and a short accent rule.
+  - The eyebrow uses the sans typeface, and hero captions are clamped to two lines (full text in the inspector).
+  - Media beside text is balanced. An unavailable image collapses to one quiet line and its column folds away.
+  - Frames take the decoded image's own proportions and cap their width, so they never letterbox.
+  - Cards fill the row (`auto-fit`). Explorer and process panels use one quiet surface.
+  - Table columns are keyed by label, a header row captured as data is not repeated, and the generic caption is visually hidden. Collection counts read as footnotes below their collection.
+- **Language:**
+  - `morph-design-v2` now instructs that synthesized text keep the language of the cited passages, including regional languages and dialects, unless the objective asks for translation, and never treat unfamiliar spelling as an extraction error.
+  - A validator test proves Scots and French text validate like English.
+  - The live harness and the media trace stop before any claim if the page is not on the intended language edition.
+- **Deterministic replay** (`apps/desktop/src/replay.ts`):
+  - It is development-only: unpackaged builds with `MORPH_REPLAY_FILE`.
+  - It stands in for the Gateway behind the API port, so capture, context assembly, the coordinator, main-side media, validation and the renderer all run for real.
+  - Scripts cite evidence by passage text and images by caption. Anchors resolve against the live pack, and a script that no longer matches fails visibly.
+  - Previews are built with the API's exact boundary rule from token-sized deltas. Metrics report zero consumption.
+  - `tests/fixtures/replay/photosynthesis-neon.json` is the genuine Neon program from the live run, with aliases expressed as anchors. It is adapted transparently: two passages it cited (the temperature experiments and the origin of chloroplasts) are no longer selected since the introduction fix. The Hero cites the "occurs in two stages" introduction in their place, and the one Insight and one Topic that relied only on them are removed. The plan is a reconstruction, because the live plan was not retained.
+
+### Verification
+
+- Replay in the real application on the real English article (`tests/e2e/p14d-replay.spec.ts`, 3/3) checked:
+  - the immediate skeleton, with no dashboard, timer or metadata;
+  - toolbar Stop;
+  - plan-informed geometry;
+  - block-by-block streaming with placeholders below;
+  - completion with no skeleton left;
+  - the world map and the thylakoid diagram rendered from main, with zero unavailable frames;
+  - no horizontal scroll at 1440 and 820 px, in both themes;
+  - the remembered profile on a refresh;
+  - Escape cancellation to a calm Stopped state;
+  - a replayed failure showing Try again and Back to original.
+- Screenshots: `docs/design/screenshots/p14d-replay/` (13, labelled replay, never live).
+- Unit tests: 528 in 47 files, including new streaming-settle, transient-media, language and layout-profile tests.
+- Offline Electron: 74 passed. Public smoke: 11 passed. The P14D fixture gallery was regenerated. Typecheck and lint are clean (warnings only).
+
+### Honest limits
+
+- Final acceptance of generated quality still needs live generation, which needs a new owner allowance. A replay proves the renderer, loading and media path, not a model's composition.
+- The replay program is a Neon output adapted to today's pack, and its plan is reconstructed.
+- The remembered profile is per viewer and per device by design, and the first visit to a page uses semantic geometry.
+- The packaged archive from the main Phase 14D run predates the amendment.

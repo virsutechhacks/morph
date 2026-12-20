@@ -96,3 +96,4 @@ ADR-001 to ADR-008 and AD-01 to AD-25 in LOCK.md, plus the architect-specified b
     - Whether pack budgets should keep measuring model-visible bytes (the change AD-51 implemented).
     - Media for workspaces (`morph:media` is single-tab only).
     - Whether to rasterize SVG-only and WebP-only sources. This needs an approved decoder; they currently fall back honestly.
+    - Amendment (premium loading and experience quality): implemented and verified by deterministic replay only. A bounded live allowance is needed for the architect's acceptance of real generated quality. See report section 11.
