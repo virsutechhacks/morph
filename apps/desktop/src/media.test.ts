@@ -210,6 +210,24 @@ describe("media resolver", () => {
       reason: "blocked",
     });
   });
+  test("transient failures are retried on the next request; policy refusals stay cached", async () => {
+    let online = false;
+    const { port, fetched } = ports((url) => {
+      if (!online) throw new Error("offline");
+      return png();
+    });
+    const resolver = new MediaResolver(port);
+    const a = asset("m1", "https://upload.example.org/a.png");
+    expect((await resolver.resolve("s", a)).status).toBe("unavailable");
+    await Promise.resolve();
+    online = true;
+    expect((await resolver.resolve("s", a)).status).toBe("ready");
+    expect(fetched).toHaveLength(2);
+    const blocked = asset("m2", "http://upload.example.org/b.png");
+    expect(await resolver.resolve("s", blocked)).toMatchObject({ reason: "blocked" });
+    expect(await resolver.resolve("s", blocked)).toMatchObject({ reason: "blocked" });
+    expect(fetched).toHaveLength(2);
+  });
   test("network failures become an unavailable result, never an exception", async () => {
     const resolver = new MediaResolver(
       ports(() => {

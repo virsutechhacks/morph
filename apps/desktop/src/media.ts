@@ -173,6 +173,13 @@ export async function retrieveImage(
   }
 }
 
+/** Failures that may succeed on a later attempt; policy refusals are final for a snapshot. */
+export const transient: ReadonlySet<MediaFailure> = new Set<MediaFailure>([
+  "network",
+  "timeout",
+  "status",
+]);
+
 /**
  * Bounded resolver shared by Morph surfaces: per-snapshot cache, three concurrent retrievals
  * and an eight-second deadline each. Forgetting a snapshot drops its cached images.
@@ -218,6 +225,11 @@ export class MediaResolver {
       }
     })();
     this.#cache.set(key, pending);
+    // Transient failures are not remembered: the next request for the image tries again.
+    void pending.then((result) => {
+      if (result.status === "unavailable" && transient.has(result.reason))
+        if (this.#cache.get(key) === pending) this.#cache.delete(key);
+    });
     while (this.#cache.size > mediaLimits.maxCached) {
       const oldest = this.#cache.keys().next().value;
       if (oldest === undefined) break;

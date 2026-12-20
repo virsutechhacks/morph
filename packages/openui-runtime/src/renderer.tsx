@@ -28,8 +28,18 @@ export function Generated({ program, enabled, streaming, media, ...surface }: Pr
         });
       let pending = cache.current.get(asset);
       if (!pending) {
-        pending = media(asset);
-        cache.current.set(asset, pending);
+        const request = media(asset);
+        pending = request;
+        cache.current.set(asset, request);
+        // A transient failure is not kept for this surface: a later mount asks main again.
+        void request.then((result) => {
+          if (
+            result.status === "unavailable" &&
+            ["network", "timeout", "status"].includes(result.reason) &&
+            cache.current.get(asset) === request
+          )
+            cache.current.delete(asset);
+        });
       }
       return pending;
     },
