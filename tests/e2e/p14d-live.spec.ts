@@ -174,7 +174,10 @@ test("P14D live Morph acceptance", async () => {
     const completed = await page.evaluateHandle((id) => {
       let last: MorphEvent | undefined;
       const stop = window.morph?.generation.onProgress((event) => {
-        if (event.tabId === id && event.state === "completed" && event.program) last = event;
+        // The completed event, or the terminal failure with its bounded diagnostics.
+        if (event.tabId !== id) return;
+        if ((event.state === "completed" && event.program) || event.state === "failed")
+          last = event;
       });
       return () => {
         stop?.();
@@ -189,6 +192,22 @@ test("P14D live Morph acceptance", async () => {
     const state = await surface.getAttribute("data-state");
     const report = await finish();
     if (state !== "completed") {
+      // Persist the terminal diagnostics before anything else can truncate them.
+      const terminal = await completed.evaluate((read) => read());
+      writeFileSync(
+        resolve(records, `${target}-failure.json`),
+        JSON.stringify(
+          {
+            state,
+            message: terminal?.message,
+            diagnostics: terminal?.diagnostics,
+            claims: generated - startClaims,
+            report,
+          },
+          null,
+          2,
+        ),
+      );
       console.info(
         "Terminal state",
         state,
