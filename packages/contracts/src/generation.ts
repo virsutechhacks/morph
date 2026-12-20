@@ -35,6 +35,7 @@ export const parserDetailLabels = [
   "secret",
   "sample-scope",
   "negation",
+  "planner-entity",
 ] as const;
 export type ParserDetailLabel = (typeof parserDetailLabels)[number];
 /**
@@ -50,7 +51,7 @@ export function isParserDetail(value: string) {
     /^[A-Z][A-Za-z]{0,31}(?:>(?:[A-Z][A-Za-z]{0,31}|empty)|\.[a-z][A-Za-z]{0,31})?$/.test(where)
   );
 }
-export const libraryVersion = "morph-v5";
+export const libraryVersion = "morph-v6";
 export const maxProgram = 16384;
 export const evidenceAlias = z.string().regex(/^e[1-9]\d?(?:\.(?:0|[1-9]\d?))?$/);
 /** A whole dataset or table of one pinned snapshot. Only list-like components accept it. */

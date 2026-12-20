@@ -8,7 +8,13 @@ import {
 } from "@openuidev/lang-core";
 import { expect, test } from "vitest";
 import { fixture } from "../../ai-orchestrator/test/fixture.js";
-import { repairHint, settledPrefix, specification, validateProgram } from "./validate.js";
+import {
+  namesEntity,
+  repairHint,
+  settledPrefix,
+  specification,
+  validateProgram,
+} from "./validate.js";
 
 test("CLI spec is identical to the registered library", () => {
   expect(specification).toEqual(JSON.parse(JSON.stringify(library.toSpec())));
@@ -223,7 +229,7 @@ test("a split content marker, fenced statements and end marker survive chunked d
     message.slice(0, -1),
     `${message}\nignored`,
     `${message}\n${message}`,
-    message.replace("morph-v5", "other"),
+    message.replace("morph-v6", "other"),
     message.replace("e1", "e99"),
     buildMessage({ content: example, context: { formState: {} }, end: true }),
     buildMessage({ content: example, end: false }),
@@ -586,7 +592,7 @@ test("repair hints come from the library schema and identifier-only details (P14
 test("Planner groups are named by a word and a count, never by invented numbers (P14G)", async () => {
   const { pack } = await fixture("Orchid flowers", 1, "flowers", 3);
   const plan = (lane: string, lanes: number) =>
-    `root = Stack([p])\np = Planner("Plan the visit", "${lane}", ${lanes}, [Topic("Orchids", "Orchid flowers are described here.", ["e1"]), Topic("Petals", "Petals are described here.", ["e2"])])`;
+    `root = Stack([p])\np = Planner("Plan the visit", "${lane}", ${lanes}, [Topic("Orchid House", "Orchid flowers are described here.", ["e1"]), Topic("Orchid Market", "More orchid flowers are described here.", ["e2"])])`;
   expect(validateProgram(plan("Day", 2), pack.records)).toContain(
     'Planner("Plan the visit","Day",2,[',
   );
@@ -606,4 +612,46 @@ test("Planner groups are named by a word and a count, never by invented numbers 
     }
     expect(caught).toMatchObject({ detail });
   }
+});
+
+test("a Planner places only named things; categories and tips are notes (P14H)", async () => {
+  const { pack } = await fixture("Orchid flowers", 1, "flowers", 3);
+  const board = (items: string, notes = "") =>
+    `root = Stack([p])\np = Planner("Plan the visit", "Day", 2, [${items}]${notes ? `, [${notes}]` : ""})`;
+  const named = 'Topic("Orchid House", "A glasshouse of orchids.", ["e1"])';
+  // A title the cited passage names with a capital is placeable, ignoring case and possessives.
+  expect(
+    validateProgram(
+      board(`${named}, Topic("The orchid's hall", "A hall with more orchids.", ["e2"])`),
+      pack.records,
+    ),
+  ).toContain("Planner(");
+  // A category the evidence never capitalizes is rejected with an identifier-only detail...
+  let caught: unknown;
+  try {
+    validateProgram(
+      board(`${named}, Topic("Flowers and gardens", "Many kinds are described.", ["e2"])`),
+      pack.records,
+    );
+  } catch (error) {
+    caught = error;
+  }
+  expect(caught).toMatchObject({ issue: "text", detail: "planner-entity@Topic.title" });
+  expect(repairHint("text", "planner-entity@Topic.title")).toContain("notes");
+  // ...and belongs in the notes, which are never placed.
+  const ok = validateProgram(
+    board(
+      `${named}, Topic("Orchid Market", "Stalls that sell orchids.", ["e2"])`,
+      'Topic("Flowers and gardens", "Many kinds are described.", ["e3"])',
+    ),
+    pack.records,
+  );
+  expect(ok).toContain('[Topic("Flowers and gardens"');
+});
+
+test("named items match across diacritics and hyphenated names (P14H)", () => {
+  expect(namesEntity("Sento Palace", "the Sentō Imperial Palace in Central Kyoto")).toBe(true);
+  expect(namesEntity("Kinkaku-ji", "The Golden Pavilion of Kinkaku-ji")).toBe(true);
+  expect(namesEntity("Temples and Parks", "hidden beauty in the temples and parks")).toBe(false);
+  expect(namesEntity("Kyoto", "Kyoto's hidden beauty")).toBe(true);
 });

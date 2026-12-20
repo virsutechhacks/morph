@@ -244,6 +244,7 @@ export function repairHint(issue: string | null | undefined, detail: string | nu
       secret: `${field} looked like a credential. Remove it.`,
       "sample-scope": `${field} made a page-wide claim from sampled records. Say among these, or use Stat or Ranking for page-wide figures.`,
       negation: `${field} turned a negated or qualified statement into an assertion. Keep the source's negation, or show the passage with Paragraph.`,
+      "planner-entity": `${field} must name one specific place, event, product or activity exactly as its cited passage names it, such as a named temple or street. Move groups, categories and general advice into the Planner's notes.`,
     };
     return (label && text[label]) || null;
   }
@@ -263,7 +264,7 @@ export function repairHint(issue: string | null | undefined, detail: string | nu
 }
 
 const textProps = new Set(["title", "summary", "text", "label", "from", "link", "to", "lane"]);
-const elementProps = new Set(["children", "steps", "topics", "facts", "relations"]);
+const elementProps = new Set(["children", "steps", "topics", "facts", "relations", "notes"]);
 
 /*
  * Synthesized text policy (P14D, AD-51). Short titles, summaries and labels may be written by the
@@ -320,6 +321,28 @@ function negatedUses(text: string, word: string) {
       ? "negated"
       : "plain";
   });
+}
+/*
+ * planner-entity (P14H): a Planner item the user places must be one specific, named thing. Its
+ * title must share a word with its cited evidence that the evidence itself capitalizes (a proper
+ * name such as a temple, street, product or event), ignoring diacritics. A category the evidence
+ * only mentions in lower case ("the temples and parks") belongs in the Planner's notes. A guard
+ * against one observed failure shape, not proof that an item is visitable.
+ */
+const plain = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "");
+const FUNCTION_WORDS = new Set(["the", "and", "for", "with", "from", "this", "that", "its", "our"]);
+const word = (w: string) =>
+  w
+    .toLowerCase()
+    .replace(/['’]s$/, "")
+    .replace(/^-+|-+$/g, "");
+export function namesEntity(title: string, evidence: string) {
+  const named = new Set(
+    [...plain(evidence).matchAll(/\p{Lu}[\p{L}\p{N}'’-]{2,}/gu)].map((m) => word(m[0])),
+  );
+  return [...plain(title).matchAll(/[\p{L}\p{N}'’-]{3,}/gu)]
+    .map((m) => word(m[0]))
+    .some((w) => w.length >= 3 && !FUNCTION_WORDS.has(w) && named.has(w));
 }
 function reversesNegation(value: string, evidence: string) {
   for (const [word] of value.matchAll(/\b[A-Za-z][a-z]{5,}\b/g)) {
@@ -488,7 +511,8 @@ export function validateProgram(
               "structure",
               `${name}>${isElementNode(child) ? known(child.typeName) : "Value"}`,
             );
-          const out = emit(child, name, level + 1, source);
+          // A Planner's placeable topics and its notes are held to different rules.
+          const out = emit(child, name === "Planner" ? `Planner.${key}` : name, level + 1, source);
           if (out) {
             rendered.push(out.program);
             cited.push(...out.cited);
@@ -617,6 +641,12 @@ export function validateProgram(
         checkText(props[key], schema, cited, { sampled, where: `${name}.${key}` }),
       );
     }
+    if (
+      name === "Topic" &&
+      parent === "Planner.topics" &&
+      !namesEntity(String(props.title ?? ""), evidenceText(cited))
+    )
+      reject("text", "planner-entity@Topic.title");
     if (collectionCall && args.length !== 1) reject("evidence");
     // A record's own image (a product photo, a poster) may only illustrate that record: a
     // component that cites evidence must cite the record its image belongs to (P14F).
