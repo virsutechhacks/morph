@@ -1,0 +1,130 @@
+{
+  "workflow": "a-kyoto-understand",
+  "origin": "live",
+  "batch": "AD-57",
+  "model": {
+    "analysis": "google/gemini-3.6-flash-free",
+    "generation": "google/gemini-4-neon-free"
+  },
+  "finishedAt": "2026-12-20T13:03:33.158Z",
+  "claimsBefore": 0,
+  "claimsUsed": 3,
+  "state": "completed",
+  "objective": "Help me understand Kyoto's districts, attractions and important cultural sites.",
+  "task": "understand",
+  "presentation": "overview",
+  "metrics": {
+    "analysis": {
+      "model": "google/gemini-3.6-flash-free",
+      "cache": "miss",
+      "evidence": "verified",
+      "attempts": 1,
+      "consumed": 1,
+      "durationMs": 3266.8467919999994,
+      "estimated": {
+        "evidence": 10795,
+        "overhead": 8106,
+        "output": 2048
+      },
+      "usage": [
+        {
+          "prompt": 4325,
+          "completion": 201,
+          "total": 4526
+        }
+      ]
+    },
+    "model": "google/gemini-4-neon-free",
+    "usage": {
+      "prompt": 15578,
+      "completion": 4125,
+      "total": 19703
+    },
+    "consumed": 3,
+    "durationMs": 39581.19975
+  },
+  "diagnostics": [
+    {
+      "stage": "analysis",
+      "requested": "google/gemini-3.6-flash-free",
+      "returned": "google/gemini-3.6-flash-free",
+      "status": 201,
+      "providerCode": null,
+      "finish": "stop",
+      "interimChoices": 0,
+      "chunks": 0,
+      "characters": 656,
+      "maxTokens": 2048,
+      "promptBytes": 18901,
+      "firstContentMs": 3251.110584000001,
+      "durationMs": 3251.1247919999996,
+      "termination": "stop",
+      "previewErrors": 0,
+      "parserError": null,
+      "usage": {
+        "prompt": 4325,
+        "completion": 201,
+        "total": 4526
+      }
+    },
+    {
+      "stage": "generation",
+      "requested": "google/gemini-4-neon-free",
+      "returned": "google/gemini-4-neon-free",
+      "status": 200,
+      "providerCode": null,
+      "finish": "stop",
+      "interimChoices": 23,
+      "chunks": 24,
+      "characters": 2344,
+      "maxTokens": 8192,
+      "promptBytes": 43945,
+      "firstContentMs": 13932.520749999998,
+      "durationMs": 17334.916082999996,
+      "termination": "parser",
+      "previewErrors": 6,
+      "parserError": "number",
+      "usage": {
+        "prompt": 7763,
+        "completion": 2188,
+        "total": 9951
+      }
+    },
+    {
+      "stage": "generation",
+      "requested": "google/gemini-4-neon-free",
+      "returned": "google/gemini-4-neon-free",
+      "status": 200,
+      "providerCode": null,
+      "finish": "stop",
+      "interimChoices": 22,
+      "chunks": 23,
+      "characters": 1976,
+      "maxTokens": 8192,
+      "promptBytes": 44189,
+      "firstContentMs": 16314.548332999999,
+      "durationMs": 18910.406333,
+      "termination": "stop",
+      "previewErrors": 1,
+      "parserError": null,
+      "usage": {
+        "prompt": 7815,
+        "completion": 1937,
+        "total": 9752
+      }
+    }
+  ],
+  "records": 30,
+  "limitations": [
+    "partial-capture",
+    "missing-values"
+  ],
+  "components": {
+    "planner": 0,
+    "explorer": 1,
+    "citations": 18,
+    "images": 1
+  },
+  "scheduleClaims": null,
+  "program": "root = Stack([Hero(\"Kyoto Districts and Cultural Sites\",\"Kyoto was Japan's capital for over a millennium and remains its cultural capital, with temples and parks ringing the modern city center.\",[\"e1\",\"e2\"],\"m2\"),Explorer(\"Kyoto Districts\",[Topic(\"Higashiyama (Eastern Kyoto)\",\"Set between the Kamo River and temple-studded mountains, this district includes the geisha district of Gion and historic sites along the Philosopher's Path.\",[\"e5\"]),Topic(\"Northern Kyoto\",\"Home to scores of centuries-old shrines and temples, including World Heritage Sites and the gilded pavilion of Kinkaku-ji.\",[\"e6\"],\"m2\"),Topic(\"City Core Orientation\",\"Planned in 794 on a grid pattern modeled after Chang'an, the core has numbered west-east streets from First Street in the north to Tenth Street in the south.\",[\"e8\"],\"m1\")]),Section(\"Important Cultural Sites\",[Cards(\"Key Heritage and Imperial Sites\",[Topic(\"UNESCO World Heritage Sites\",\"Inscribed in 1994 as Historic Monuments of Ancient Kyoto, with fourteen of the 17 sites located in Kyoto itself, two in Uji, and one in Otsu.\",[\"e24\"]),Topic(\"Imperial Palaces and Villas\",\"Four sites across Central, Western, and Northern Kyoto are open by reservation through the Imperial Household Agency, featuring gardens most scenic in spring and autumn.\",[\"e26\"]),Topic(\"Daimonji Gozan Okuribi\",\"Held on August 16, this festival lights the hillside in Northwestern Kyoto aflame to honor ancestors and floats candle lanterns in Hirosawa Pond.\",[\"e28\"])])]),Section(\"Navigating the Attractions\",[Insight(\"Attractions are spread around the city periphery, making public transport and self-guided walking routes useful for visitors.\",[\"e18\",\"e22\"],\"note\")]),Disclosure(\"Source passages\",[Article([\"e1\",\"e2\",\"e5\",\"e6\",\"e8\",\"e24\",\"e26\",\"e28\"])])])"
+}
