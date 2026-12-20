@@ -354,6 +354,11 @@ The owner approved the P14H proposal ("Approve 8 attempts") and chose the third 
   - Every attempt counts, including the one bounded repair. There is no paid model, BYOK, provider switch, fallback or implicit retry.
   - Stop on any authentication, billing, quota or promotional-eligibility refusal.
   - Results are reported as they are, including failures.
+- **Outcome.** All 8 claims were spent; the ledger is at 93 of 94, with the reserve untouched.
+  - Compare completed (3 claims).
+  - IKEA was lost to a harness defect (2 claims, no result recorded).
+  - The recipe failed validation, with no claim left for its generation repair (3 claims).
+  - There were no provider refusals. The P14H ledger is closed, and no further dispatch is authorized.
 
 ## Change control
 

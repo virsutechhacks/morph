@@ -1,0 +1,103 @@
+{
+  "workflow": "recipe-bbc-pancakes",
+  "origin": "live",
+  "batch": "AD-59",
+  "model": {
+    "analysis": "google/gemini-3.6-flash-free",
+    "generation": "google/gemini-4-neon-free"
+  },
+  "finishedAt": "2026-12-20T19:47:27.236Z",
+  "claimsBefore": 5,
+  "claimsUsed": 3,
+  "state": "failed",
+  "message": "The generated layout or its sources could not be verified.",
+  "objective": "Help me make these pancakes: ingredients, steps and tips.",
+  "task": "follow",
+  "presentation": "overview",
+  "diagnostics": [
+    {
+      "stage": "analysis",
+      "requested": "google/gemini-3.6-flash-free",
+      "returned": "google/gemini-3.6-flash-free",
+      "status": 201,
+      "providerCode": null,
+      "finish": "stop",
+      "interimChoices": 0,
+      "chunks": 0,
+      "characters": 1433,
+      "maxTokens": 2048,
+      "promptBytes": 19404,
+      "firstContentMs": 3728.1508749999994,
+      "durationMs": 3728.1573339999995,
+      "termination": "parser",
+      "previewErrors": 0,
+      "parserError": "semantic",
+      "usage": {
+        "prompt": 4395,
+        "completion": 577,
+        "total": 4972
+      }
+    },
+    {
+      "stage": "analysis",
+      "requested": "google/gemini-3.6-flash-free",
+      "returned": "google/gemini-3.6-flash-free",
+      "status": 201,
+      "providerCode": null,
+      "finish": "stop",
+      "interimChoices": 0,
+      "chunks": 0,
+      "characters": 789,
+      "maxTokens": 2048,
+      "promptBytes": 19579,
+      "firstContentMs": 1850.7601249999989,
+      "durationMs": 1850.7632080000003,
+      "termination": "stop",
+      "previewErrors": 0,
+      "parserError": null,
+      "usage": {
+        "prompt": 4433,
+        "completion": 256,
+        "total": 4689
+      }
+    },
+    {
+      "stage": "generation",
+      "requested": "google/gemini-4-neon-free",
+      "returned": "google/gemini-4-neon-free",
+      "status": 200,
+      "providerCode": null,
+      "finish": "stop",
+      "interimChoices": 19,
+      "chunks": 20,
+      "characters": 1759,
+      "maxTokens": 8192,
+      "promptBytes": 44530,
+      "firstContentMs": 15086.365999999998,
+      "durationMs": 18684.519292,
+      "termination": "parser",
+      "previewErrors": 4,
+      "parserDetail": "negation@Topic.title",
+      "parserError": "text",
+      "usage": {
+        "prompt": 7825,
+        "completion": 1873,
+        "total": 9698
+      }
+    }
+  ],
+  "records": 27,
+  "limitations": ["partial-capture", "missing-values", "requirement-unmatched"],
+  "components": {
+    "planner": 0,
+    "explorer": 0,
+    "citations": 0,
+    "images": 0,
+    "stats": [],
+    "tables": 0
+  },
+  "prices": [],
+  "fragments": [],
+  "scheduleClaims": null,
+  "program": "root = Stack([Hero(\"Easy Crêpe Pancakes\",\"A foolproof easy crêpe recipe with ingredients, cooking steps, and practical tips.\",[\"e1\"]),Section(\"Ingredients\",[Paragraph(\"e2\")]),Process(\"Cooking and serving steps\",[Step(\"Step 4: Cook the pancakes\",\"Cook each pancake for 1 min on each side until golden using around half a ladleful of batter, keeping finished ones warm in a low oven.\",[\"e3.0\",\"e3.1\"]),Step(\"Step 5: Serve or freeze\",\"Serve with lemon wedges and caster sugar or your favourite filling, or layer cold pancakes between baking parchment, wrap in cling film, and freeze for up to two months.\",[\"e4.0\",\"e4.1\"])]),Section(\"All method steps\",[RecordList([\"c1\"])])])"
+}

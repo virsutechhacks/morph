@@ -1,0 +1,132 @@
+{
+  "workflow": "compare-jupiter-saturn",
+  "origin": "live",
+  "batch": "AD-59",
+  "model": {
+    "analysis": "google/gemini-3.6-flash-free",
+    "generation": "google/gemini-4-neon-free"
+  },
+  "finishedAt": "2026-12-20T19:42:47.298Z",
+  "claimsBefore": 0,
+  "claimsUsed": 3,
+  "state": "completed",
+  "objective": "Compare Jupiter and Saturn: size, mass, composition, rings and moons.",
+  "task": "compare",
+  "presentation": "comparison",
+  "metrics": {
+    "analysis": {
+      "model": "google/gemini-3.6-flash-free",
+      "cache": "miss",
+      "evidence": "verified",
+      "attempts": 1,
+      "consumed": 1,
+      "durationMs": 4012.9027910000004,
+      "estimated": {
+        "evidence": 22389,
+        "overhead": 8398,
+        "output": 2048
+      },
+      "usage": [
+        {
+          "prompt": 6906,
+          "completion": 507,
+          "total": 7413
+        }
+      ]
+    },
+    "model": "google/gemini-4-neon-free",
+    "usage": {
+      "prompt": 21599,
+      "completion": 5139,
+      "total": 26738
+    },
+    "consumed": 3,
+    "durationMs": 52326.510958
+  },
+  "diagnostics": [
+    {
+      "stage": "analysis",
+      "requested": "google/gemini-3.6-flash-free",
+      "returned": "google/gemini-3.6-flash-free",
+      "status": 201,
+      "providerCode": null,
+      "finish": "stop",
+      "interimChoices": 0,
+      "chunks": 0,
+      "characters": 1395,
+      "maxTokens": 2048,
+      "promptBytes": 30787,
+      "firstContentMs": 3986.531499999999,
+      "durationMs": 3986.542207999999,
+      "termination": "stop",
+      "previewErrors": 0,
+      "parserError": null,
+      "usage": {
+        "prompt": 6906,
+        "completion": 507,
+        "total": 7413
+      }
+    },
+    {
+      "stage": "generation",
+      "requested": "google/gemini-4-neon-free",
+      "returned": "google/gemini-4-neon-free",
+      "status": 200,
+      "providerCode": null,
+      "finish": "stop",
+      "interimChoices": 33,
+      "chunks": 34,
+      "characters": 2716,
+      "maxTokens": 8192,
+      "promptBytes": 58190,
+      "firstContentMs": 17074.740875000003,
+      "durationMs": 22717.401000000005,
+      "termination": "parser",
+      "previewErrors": 10,
+      "parserDetail": "Section>Disclosure",
+      "parserError": "structure",
+      "usage": {
+        "prompt": 10724,
+        "completion": 2557,
+        "total": 13281
+      }
+    },
+    {
+      "stage": "generation",
+      "requested": "google/gemini-4-neon-free",
+      "returned": "google/gemini-4-neon-free",
+      "status": 200,
+      "providerCode": null,
+      "finish": "stop",
+      "interimChoices": 49,
+      "chunks": 50,
+      "characters": 4020,
+      "maxTokens": 8192,
+      "promptBytes": 58875,
+      "firstContentMs": 14638.251459,
+      "durationMs": 25508.683709000004,
+      "termination": "stop",
+      "previewErrors": 6,
+      "parserError": null,
+      "usage": {
+        "prompt": 10875,
+        "completion": 2582,
+        "total": 13457
+      }
+    }
+  ],
+  "records": 47,
+  "limitations": [],
+  "components": {
+    "planner": 0,
+    "explorer": 0,
+    "citations": 49,
+    "images": 0,
+    "stats": [],
+    "tables": 2
+  },
+  "prices": [],
+  "fragments": [],
+  "scheduleClaims": "700 kilometers",
+  "program": "root = Stack([Hero(\"Jupiter and Saturn Compared\",\"Both gas giants share hydrogen-and-helium compositions, planetary rings, and extensive moon systems, yet they differ sharply in interior concentration, ring brightness, and satellite counts.\",[\"e4\",\"e17\",\"e18\",\"e28\",\"e35\",\"e39\"]),Section(\"Side-by-Side Comparison\",[ComparisonTable([\"e8\",\"e26\",\"e4\",\"e28\",\"e17\",\"e39\",\"e18\",\"e35\"])]),Section(\"Size and Mass\",[Insight(\"Theoretical models indicate Jupiter is near the maximum diameter for a planet of its composition and history, while Saturn's core is estimated at 9 to 22 Earth masses or about 17 Earth masses in a diffuse model.\",[\"e9\",\"e29\"],\"key\"),Cards(\"Scale and Mass Profiles\",[Topic(\"Jupiter\",\"If Jupiter had over 40% more mass, compression would shrink its volume. It would need about 75 times more mass to fuse hydrogen into a star.\",[\"e8\",\"e9\"],\"m1\"),Topic(\"Saturn\",\"Compared to Earth and its Moon in scale, Saturn has a dense or diffuse core estimated at roughly 17 Earth masses and up to 60% of the planet's radius.\",[\"e26\",\"e29\"],\"m7\")])]),Section(\"Composition and Interior\",[Insight(\"Spectroscopy and models suggest similar hydrogen-helium compositions, but Saturn is more centrally condensed: its central regions are about 50% hydrogen by mass versus about 67% for Jupiter.\",[\"e5\",\"e28\"],\"key\"),Cards(\"Atmospheric and Interior Makeup\",[Topic(\"Jupiter Composition\",\"Its atmosphere is about 76% hydrogen and 24% helium by mass, while its denser interior is roughly 71% hydrogen, 24% helium, and 5% other elements.\",[\"e4\",\"e11\"],\"m2\"),Topic(\"Saturn Composition\",\"A rocky core is surrounded by liquid metallic hydrogen, helium-saturated molecular hydrogen, and an outer gas layer spanning about 1,000 km.\",[\"e27\",\"e28\",\"e29\"],\"m8\")])]),Section(\"Rings and Moons\",[Insight(\"Jupiter's faint rings are made of dust across three main segments, whereas Saturn's prominent rings are predominantly water ice extending 6,630 to 120,700 km from its equator.\",[\"e17\",\"e39\"],\"key\"),Insight(\"Jupiter has four large Galilean moons plus over a hundred smaller satellites, while Saturn has 293 known moons, with Titan holding more than 90% of orbiting mass.\",[\"e18\",\"e35\"],\"note\"),Cards(\"Ring Systems and Major Moons\",[Topic(\"Jupiter Rings\",\"Composed of an inner halo, a main ring fed by Adrastea and Metis, and a gossamer ring from Thebe and Amalthea, with evidence of a fourth ring.\",[\"e16\",\"e17\"],\"m5\"),Topic(\"Saturn Rings\",\"The largest and most visible in the Solar System, averaging about 20 meters thick with particles from dust specks up to 10 meters.\",[\"e38\",\"e39\"],\"m11\"),Topic(\"Jupiter Moons\",\"Ganymede, Callisto, Io, and Europa are visible with binoculars, alongside 12 other moons over 10 km wide and nearly a hundred more.\",[\"e18\",\"e21\"],\"m6\"),Topic(\"Saturn Moons\",\"Of 293 known moons, 63 have formal names. Rhea may have its own tenuous rings, and Enceladus expels salt-rich ice from liquid salt water.\",[\"e35\",\"e36\"])])]),Tabs([SourceSection(1,[Paragraph(\"e4\"),Paragraph(\"e9\"),Paragraph(\"e17\"),Paragraph(\"e18\"),DataTable([\"c1\"])]),SourceSection(2,[Paragraph(\"e28\"),Paragraph(\"e29\"),Paragraph(\"e39\"),Paragraph(\"e35\"),Paragraph(\"e36\")])])])"
+}

@@ -1,6 +1,6 @@
 # Phase 14H handoff · 21 December 2026
 
-**Phase 14H (AD-58) completed one audit-and-correction cycle, verified offline and by replay on real public pages. No Gateway request was made; the ledger stands at 85 of 87 with the reserve intact. The defensible score is **13/15**, up from a baseline of 12/15: Usefulness 4, Interface fit 4, Polish 5. Final live acceptance is proposed in the report and is not approved. Next authorized action: none until the owner reviews. Phase 15 does not begin until then.**
+**Phase 14H (AD-58, AD-59) is complete: one audit-and-correction cycle, then final live acceptance. The ledger is at 93 of 94, with the protected reserve untouched; no further Gateway request is authorized. The defensible score is **13/15**, up from a baseline of 12/15: Usefulness 4, Interface fit 4, Polish 5. Live, the Jupiter and Saturn comparison completed; the IKEA result was lost to a harness defect, since fixed; the owner-chosen recipe page failed validation. Next authorized action: none. Phase 15 waits for owner review.**
 
 Remain on `phase-7-context`. No push, merge, amendment, dependency change or Phase 15 work.
 
@@ -19,16 +19,24 @@ Remain on `phase-7-context`. No push, merge, amendment, dependency change or Pha
 - **Workspace.** Comparison columns, "Only in" headings and tabs are named by page title, not host.
 - **State regressions F–J** are covered on real pages by replay (`p14h-state`). Regressions A–E were covered in P14G and still pass.
 - **Performance** is measured in report section 5. No local bottleneck exists; the wait is model time.
+- **Live (AD-59):**
+  - The comparison completed after one repair, with title-named columns, cited figures that check out, and a "similar, not proven the same" table.
+  - It exposed that workspaces never showed cited images. A shared, policy-checked `workspace:media` route now fixes that offline; it is not verified live.
 - **Gates:** build, typecheck, lint (0 errors), 601 unit tests, E2E 83 passed with 0 failed, 17 opt-in replay tests, package, 4 packaged tests, and the production audit (no vulnerabilities).
 
 ## Open
 
-- The live success rate after these changes is unmeasured.
+- The live success rate is low on unfamiliar pages: 1 of 3 P14H live workflows produced a result. Rejected generation text is not retained, so such failures can't be diagnosed.
+- Workspace images and the IKEA price/ranking path are not verified live.
 - The planner-entity rule, the number hint and the Stat guidance are not verified live.
 - Results do not survive a restart.
 - Most automatic article starts give similar explainers.
 - The toolbar shows Original while a workspace is open.
 
-## Next, if approved
+## Next, if the owner wants it
 
-The owner must approve, then AD-59 is recorded and a P14H ledger is created. The allowance is at most 8 attempts under ceiling 94, with 94 as the reserve. Use them for a multi-tab comparison with images, IKEA sofas live, and an unfamiliar page. The Kyoto pair is reused.
+Any further live run needs a new approval and its own decision. Candidates:
+
+- Rerun IKEA (lost to the harness defect).
+- Re-record the comparison to verify workspace images.
+- Retain rejected generation text, so unfamiliar-page failures can be diagnosed.
