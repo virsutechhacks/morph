@@ -207,6 +207,61 @@ function admitted(schema: Schema | undefined, out = new Set<string>()): Set<stri
   return out;
 }
 const collectionTargets = new Set(["RecordList", "CardCollection", "DataTable", "Selection"]);
+/**
+ * P14G: precise guidance for the one bounded repair, built only from the rejection's
+ * identifier-only detail and this library's own schema (component and prop names, enums and
+ * bounds). It never contains program or page text, so it is safe to send with the repair.
+ */
+export function repairHint(issue: string | null | undefined, detail: string | null | undefined) {
+  if (!issue || !detail || !isParserDetail(detail)) return null;
+  const [label, where = ""] = detail.includes("@") ? detail.split("@", 2) : [null, detail];
+  if (issue === "structure" && where.includes(">")) {
+    const [parent = "", child = ""] = where.split(">");
+    const def = definitions[parent];
+    if (!def) return null;
+    if (child === "empty")
+      return `${parent} rendered nothing. Give it at least one valid child or remove it.`;
+    const accepts = new Set<string>();
+    for (const key of Object.keys(def.properties))
+      if (elementProps.has(key)) admitted(def.properties[key], accepts);
+    const list = [...accepts].filter((n) => Object.hasOwn(definitions, n)).sort();
+    return list.length
+      ? `${child === "Unknown" ? "That component" : child} cannot be placed in ${parent}. ${parent} accepts only ${list.join(", ")}.`
+      : null;
+  }
+  const [component = "", prop = ""] = where.split(".");
+  const schema = definitions[component]?.properties[prop];
+  if (!schema) return null;
+  const field = `${component}.${prop}`;
+  if (issue === "text") {
+    const bounds = `${schema.minLength ?? 1} to ${schema.maxLength ?? 360} characters`;
+    const text: Record<string, string> = {
+      length: `${field} must be plain text of ${bounds} with no leading or trailing spaces. Shorten it, split the idea across components, or show the passage itself with Paragraph.`,
+      control: `${field} contained a line break or control character. Write it on one line.`,
+      character: `${field} contained a quote, backslash, angle bracket, brace, square bracket, pipe or backtick. Rephrase it without them.`,
+      address: `${field} contained a web address, an email address or a domain name. Describe the source in words and cite its record instead.`,
+      instruction: `${field} read like an instruction. Describe the content instead.`,
+      secret: `${field} looked like a credential. Remove it.`,
+      "sample-scope": `${field} made a page-wide claim from sampled records. Say among these, or use Stat or Ranking for page-wide figures.`,
+      negation: `${field} turned a negated or qualified statement into an assertion. Keep the source's negation, or show the passage with Paragraph.`,
+    };
+    return (label && text[label]) || null;
+  }
+  if (issue !== "argument" && issue !== "lang-core") return null;
+  const required = definitions[component]?.required ?? [];
+  const order = Object.keys(definitions[component]?.properties ?? {});
+  const shape = schema.enum
+    ? `one of ${schema.enum.join(", ")}`
+    : schema.type === "integer"
+      ? `a whole number from ${schema.minimum ?? 0} to ${schema.maximum ?? 100}`
+      : schema.type === "array"
+        ? `a list of ${schema.minItems ?? 0} to ${schema.maxItems ?? 24} items`
+        : schema.type === "string"
+          ? "a double-quoted string"
+          : "a value matching its signature";
+  return `${field} must be ${shape}. ${component} takes its arguments in this order: ${order.join(", ")}; ${required.length === order.length ? "all are required" : `only ${order.filter((k) => !required.includes(k)).join(", ")} may be omitted, and only at the end`}.`;
+}
+
 const textProps = new Set(["title", "summary", "text", "label", "from", "link", "to"]);
 const elementProps = new Set(["children", "steps", "topics", "facts", "relations"]);
 

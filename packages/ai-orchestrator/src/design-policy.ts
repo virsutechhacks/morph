@@ -5,6 +5,8 @@
  * test validates each one with the installed official parser and the application validator.
  * Nothing here names a website, and no layout is fixed: the model composes from the plan.
  */
+import { repairHint } from "@morph/openui-runtime/validate";
+
 export const designVersion = "morph-design-v4";
 
 const explainer = `root = Stack([hero, steps, parts, cover, more])
@@ -68,6 +70,8 @@ const repairSentence: Partial<Record<string, string>> = {
 export interface PolicyHints {
   pattern?: string | undefined;
   pageKind?: string | undefined;
+  /** The rejected attempt's identifier-only detail, for a precise repair (P14G). */
+  detail?: string | null | undefined;
 }
 function fitting(hints: PolicyHints, collections: number) {
   const { pattern, pageKind } = hints;
@@ -126,6 +130,7 @@ export function designPolicy(
         ? [
             "Correct the invalid structure: keep text short and plain, cite every id, use only supplied ids and simpler components.",
             ...(issue && repairSentence[issue] ? [repairSentence[issue] as string] : []),
+            ...[repairHint(issue, hints.detail)].filter((h): h is string => !!h),
           ]
         : []),
     ],

@@ -434,3 +434,29 @@ test("an invalid or refused candidate never affects the primary result", async (
     expect(ledger.stop).toHaveBeenCalledTimes(outcome === "refused" ? 1 : 0);
   }
 });
+
+test("the one repair names the rejected prop and its limit from the library (P14G)", async () => {
+  const prompts: string[] = [];
+  const long = "Orchid flowers are described in this passage at very great length. "
+    .repeat(6)
+    .trim();
+  const { frames, ledger } = await run(async (_m, messages, _s, delta) => {
+    prompts.push(String(messages[0]?.content ?? ""));
+    delta(
+      prompts.length === 1
+        ? `root = Stack([c])\nc = Cards("Flowers", [Topic("Orchids", "${long}", ["e1"]), Topic("Petals", "Petals are part of the flower.", ["e2"])])`
+        : response,
+    );
+    return { prompt: 10, completion: 2, total: 12 };
+  });
+  // Exactly one repair: the bound is unchanged.
+  expect(ledger.consumed).toBe(3);
+  expect(frames.filter((f) => f.state === "repair")).toHaveLength(1);
+  expect(frames.at(-1)?.state).toBe("completed");
+  expect(prompts[0]).not.toContain("Topic.summary must be");
+  expect(prompts[1]).toContain(
+    "Topic.summary must be plain text of 8 to 280 characters with no leading or trailing spaces.",
+  );
+  // The guidance carries identifiers and limits only, never the rejected text.
+  expect(prompts[1]).not.toContain("at very great length");
+});

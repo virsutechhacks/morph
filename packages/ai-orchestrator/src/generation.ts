@@ -63,6 +63,7 @@ export function generationMessages(
   input: Input,
   repair: boolean,
   issue?: string | null,
+  detail?: string | null,
 ) {
   const collections = input.collections ?? [];
   const view = project(input.pack, collections);
@@ -75,6 +76,7 @@ export function generationMessages(
         promptOptions: designPolicy(input.pack.sources.length, collections.length, repair, issue, {
           pattern: plan.intent.pattern,
           pageKind: plan.intent.pageKind,
+          detail,
         }),
       }),
     },
@@ -220,8 +222,9 @@ export class GenerationService {
           : undefined;
       let usage: TokenUsage | null = { prompt: 0, completion: 0, total: 0 };
       let issue: string | null = null;
+      let detail: string | null = null;
       for (;;) {
-        const messages = generationMessages(result.plan, input, repair, issue);
+        const messages = generationMessages(result.plan, input, repair, issue, detail);
         let raw = "",
           last = "",
           line = 0;
@@ -287,6 +290,7 @@ export class GenerationService {
           if (error instanceof ProgramError && error.detail) trace.parserDetail = error.detail;
           trace.termination = "parser";
           issue = trace.parserError;
+          detail = trace.parserDetail ?? null;
           if (repair || consumed >= (this.budget.limit ?? 6))
             throw failure(
               "generation.invalid",

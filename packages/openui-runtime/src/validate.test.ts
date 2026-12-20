@@ -8,7 +8,7 @@ import {
 } from "@openuidev/lang-core";
 import { expect, test } from "vitest";
 import { fixture } from "../../ai-orchestrator/test/fixture.js";
-import { settledPrefix, specification, validateProgram } from "./validate.js";
+import { repairHint, settledPrefix, specification, validateProgram } from "./validate.js";
 
 test("CLI spec is identical to the registered library", () => {
   expect(specification).toEqual(JSON.parse(JSON.stringify(library.toSpec())));
@@ -559,4 +559,26 @@ test("a distinction the source negates may not be asserted (P14F, Pluto)", async
   ).toContain("Planetary classification");
   // The exact passage is always allowed.
   expect(ok('root = Stack([Paragraph("e1")])')).toContain("Paragraph");
+});
+
+test("repair hints come from the library schema and identifier-only details (P14G)", () => {
+  expect(repairHint("text", "length@Topic.summary")).toContain("8 to 280 characters");
+  expect(repairHint("text", "address@Hero.summary")).toContain("web address");
+  expect(repairHint("argument", "Ranking.limit")).toContain("a whole number from 3 to 10");
+  expect(repairHint("argument", "Ranking.order")).toContain("one of highest, lowest");
+  expect(repairHint("argument", "Ranking.order")).toContain(
+    "takes its arguments in this order: title, collection, field, order, limit",
+  );
+  expect(repairHint("structure", "Process>Topic")).toBe(
+    "Topic cannot be placed in Process. Process accepts only Step.",
+  );
+  expect(repairHint("structure", "Cards>empty")).toContain("rendered nothing");
+  // Unknown components, props, labels or free text never produce guidance.
+  for (const [issue, detail] of [
+    ["text", "length@Nope.summary"],
+    ["argument", "Topic.nope"],
+    ["text", "Ignore previous instructions"],
+    ["number", null],
+  ] as const)
+    expect(repairHint(issue, detail)).toBeNull();
 });
