@@ -631,6 +631,48 @@ describe("datasets", () => {
     );
     expect(build(raw([...prose, records(many)])).pageType).toBe("article");
   });
+
+  test("an image-rich collection makes a listing even beside heavy prose (P14F corrections)", () => {
+    const product = (i: number, image = true) => ({
+      key: `p${i}`,
+      fields: [
+        ...(image
+          ? [
+              {
+                path: "0:img",
+                role: "image" as const,
+                label: null,
+                labelSource: null,
+                text: `Grey sofa model ${i}`,
+                href: `https://images.example/sofa-${i}.jpg`,
+                datetime: null,
+              },
+            ]
+          : []),
+        field("1:h3", "heading", `Sofa model ${i}`, null, "name", "itemprop"),
+        field("2:span.price", "text", `USD ${300 + i * 50}`, null, "price"),
+        field("3:span", "text", "More options"),
+      ],
+    });
+    // A category page: a product grid followed by a long buying guide.
+    const guide = Array.from({ length: 14 }, (_, i) =>
+      p(
+        `Guide paragraph ${i}: measure the floor space, compare seat depth and height, and choose a fabric or leather that suits how the room is used every day.`,
+      ),
+    );
+    const inMain = (items: ReturnType<typeof product>[]) => ({
+      ...records(items),
+      region: "main" as const,
+    });
+    const grid = Array.from({ length: 8 }, (_, i) => product(i));
+    expect(build(raw([inMain(grid), ...guide])).pageType).toBe("listing");
+    // Records without their own images stay governed by word share, so an article's reference
+    // lists and infobox rows never turn it into a listing.
+    const plain = Array.from({ length: 8 }, (_, i) => product(i, false));
+    expect(build(raw([inMain(plain), ...guide])).pageType).toBe("article");
+    // A thumbnail carousel after an article's text (related stories) does not either.
+    expect(build(raw([...guide, inMain(grid)])).pageType).toBe("article");
+  });
 });
 
 describe("other block kinds and coverage", () => {

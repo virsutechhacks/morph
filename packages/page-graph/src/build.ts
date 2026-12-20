@@ -816,6 +816,24 @@ export function countBlocks(
 }
 
 /**
+ * Records in datasets where most records have their own image and at least two other fields,
+ * counting only collections that come before most of the page's paragraphs.
+ */
+function imageCollection(blocks: GraphBlock[]) {
+  let count = 0;
+  const paragraphs = blocks.flatMap((b, i) => (b.kind === "paragraph" ? [i] : []));
+  for (const [index, block] of blocks.entries()) {
+    if (paragraphs.filter((i) => i < index).length > paragraphs.length / 2) continue;
+    if (block.kind !== "dataset" || block.records.length < 6) continue;
+    const images = block.fields.flatMap((f, i) => (f.role === "image" ? [i] : []));
+    const attributes = block.fields.filter((f) => f.role !== "image").length;
+    if (!images.length || attributes < 2) continue;
+    const pictured = block.records.filter((r) => images.some((i) => r.values[i])).length;
+    if (pictured >= block.records.length * 0.6) count += block.records.length;
+  }
+  return count;
+}
+/**
  * Page type from the composition of the primary content: the main landmark when the page has
  * one, otherwise everything outside page chrome.
  */
@@ -846,6 +864,10 @@ export function classifyPage(blocks: GraphBlock[]): PageType {
   }
   if (total < 20 && records === 0) return "empty";
   if (records >= 5 && recordWords >= total * 0.4 && recordWords >= prose) return "listing";
+  // Structure, not word share (P14F corrections): a repeated collection whose records each carry
+  // their own image and several attributes, placed before most of the prose (a product or poster
+  // grid, not a trailing related-stories carousel), is browsed even when prose outweighs it.
+  if (imageCollection(primary) >= 6 && recordWords >= total * 0.05) return "listing";
   if (codeWords >= total * 0.3) return "code";
   if (tableWords >= total * 0.5) return "data";
   if (prose >= total * 0.5 && paragraphs >= 3) return "article";
