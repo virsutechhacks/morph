@@ -36,6 +36,7 @@ export const parserDetailLabels = [
   "sample-scope",
   "negation",
   "planner-entity",
+  "number",
 ] as const;
 export type ParserDetailLabel = (typeof parserDetailLabels)[number];
 /**

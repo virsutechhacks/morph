@@ -233,6 +233,8 @@ export function repairHint(issue: string | null | undefined, detail: string | nu
   const schema = definitions[component]?.properties[prop];
   if (!schema) return null;
   const field = `${component}.${prop}`;
+  if (issue === "number" && label === "number")
+    return `${field} states a number that its cited passages do not contain. Cite the passage that states it in that component's ids, write the number exactly as the passage does, or leave the number out.`;
   if (issue === "text") {
     const bounds = `${schema.minLength ?? 1} to ${schema.maxLength ?? 360} characters`;
     const text: Record<string, string> = {
@@ -387,7 +389,9 @@ export function checkText(
     return reject("text", at("sample-scope"));
   if (reversesNegation(value, evidenceText(cited))) return reject("text", at("negation"));
   const allowed = new Set(numbers(evidenceText(cited)));
-  if (numbers(value).some((n) => !allowed.has(n))) reject("number");
+  // Named for the bounded repair (P14H): the commonest live rejection carried no location.
+  if (numbers(value).some((n) => !allowed.has(n)))
+    reject("number", context.where ? `number@${context.where}` : null);
   return value;
 }
 

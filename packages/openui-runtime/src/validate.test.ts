@@ -579,6 +579,10 @@ test("repair hints come from the library schema and identifier-only details (P14
     "Topic cannot be placed in Process. Process accepts only Step.",
   );
   expect(repairHint("structure", "Cards>empty")).toContain("rendered nothing");
+  // P14H: an unsupported number names its component prop, and the repair is told where.
+  expect(repairHint("number", "number@Topic.summary")).toContain(
+    "Topic.summary states a number that its cited passages do not contain",
+  );
   // Unknown components, props, labels or free text never produce guidance.
   for (const [issue, detail] of [
     ["text", "length@Nope.summary"],
@@ -654,4 +658,18 @@ test("named items match across diacritics and hyphenated names (P14H)", () => {
   expect(namesEntity("Kinkaku-ji", "The Golden Pavilion of Kinkaku-ji")).toBe(true);
   expect(namesEntity("Temples and Parks", "hidden beauty in the temples and parks")).toBe(false);
   expect(namesEntity("Kyoto", "Kyoto's hidden beauty")).toBe(true);
+});
+
+test("an unsupported number names the component prop it appeared in (P14H)", async () => {
+  const { pack } = await fixture("Orchid flowers", 1, "flowers", 3);
+  let caught: unknown;
+  try {
+    validateProgram(
+      'root = Stack([c])\nc = Cards("Orchids", [Topic("Orchid House", "Built in 1887 for orchids.", ["e1"]), Topic("Orchid Market", "Stalls that sell orchids.", ["e2"])])',
+      pack.records,
+    );
+  } catch (error) {
+    caught = error;
+  }
+  expect(caught).toMatchObject({ issue: "number", detail: "number@Topic.summary" });
 });
