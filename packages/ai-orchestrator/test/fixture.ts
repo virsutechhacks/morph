@@ -23,7 +23,7 @@ export function rawFixture(
   rows: number,
   table = 0,
   images = 0,
-  extra: { kind: "paragraph"; region: "main" | "aside"; text: string }[] = [],
+  extra: { kind: "paragraph"; region: "main" | "complementary"; text: string }[] = [],
 ) {
   const cell = (text: string, header = false) => ({
     text,

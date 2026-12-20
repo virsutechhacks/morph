@@ -120,7 +120,9 @@ async function setup(images = 0) {
   const recapture = (
     revision: number,
     text = "Orchid flowers",
-    extra = [{ kind: "paragraph" as const, region: "aside" as const, text: "Donate today" }],
+    extra = [
+      { kind: "paragraph" as const, region: "complementary" as const, text: "Donate today" },
+    ],
     rows = 2,
   ) => {
     const captureId = `cap_${String(revision).repeat(32)}`;
