@@ -859,3 +859,189 @@
   color: var(--morph-accent-foreground);
   border-color: transparent;
 }
+
+/* P14E: compact source identity, a one-row refinement composer, and the source inspector. */
+.mv .mv-head {
+  height: 44px;
+  padding: 0 12px 0 18px;
+  gap: 10px;
+  border-bottom: 1px solid var(--morph-border);
+  font-family: var(--morph-font-system);
+}
+.mv .mv-head .mv-title b {
+  font: 500 13px / 18px var(--morph-font-system);
+}
+.mv .mv-head > button,
+.mv .mv-head .mv-variant button {
+  height: 28px;
+  min-height: 28px;
+  padding: 0 10px;
+  border-color: transparent;
+  background: transparent;
+  font: 500 13px / 18px var(--morph-font-system);
+  color: var(--morph-text-secondary-chrome);
+}
+.mv .mv-head > button:hover {
+  background: var(--morph-hover);
+  color: var(--morph-text-primary);
+}
+.mv footer.mv-refine {
+  padding: 8px 12px 10px;
+  border-top: 0;
+}
+.mv footer.mv-refine > * {
+  max-width: 760px;
+}
+.mv .mv-refine button {
+  display: flex;
+  justify-content: flex-start;
+  gap: 10px;
+  width: 100%;
+  height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--morph-border);
+  border-radius: 12px;
+  background: var(--morph-elevated);
+  color: var(--morph-text-secondary-chrome);
+  font: 400 13px / 18px var(--morph-font-system);
+  transition:
+    background-color var(--morph-duration-hover) var(--morph-ease-out),
+    border-color var(--morph-duration-hover) var(--morph-ease-out);
+}
+.mv .mv-refine button:hover {
+  background: var(--morph-hover);
+  color: var(--morph-text-primary);
+}
+.mv .mv-refine svg:first-child {
+  color: var(--space-accent);
+}
+.mv-refine-label {
+  font-weight: 600;
+  color: var(--morph-text-primary);
+}
+.mv-refine-goal {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
+.mv footer.mv-composer {
+  padding: 12px 16px 14px;
+  border-top: 1px solid var(--morph-border);
+  background: var(--morph-canvas);
+  animation: composer-in var(--morph-duration-popover) var(--morph-ease-out);
+}
+.mv .mv-query textarea {
+  flex: 1;
+  min-width: 0;
+  min-height: 36px;
+  max-height: 140px;
+  padding: 8px 12px;
+  border: 1px solid var(--morph-border);
+  border-radius: 10px;
+  background: var(--morph-canvas);
+  color: var(--morph-text-primary);
+  font: 400 14px / 20px var(--morph-font-system);
+  resize: vertical;
+}
+.mv .mv-query textarea:focus-visible {
+  outline: 2px solid var(--morph-focus-ring);
+  outline-offset: 0;
+}
+.mv-query {
+  align-items: flex-start;
+}
+.mv .mv-query button.mv-primary {
+  height: 36px;
+  border-radius: 10px;
+  padding: 0 16px;
+}
+.mv .mv-collapse {
+  margin-top: 8px;
+  min-height: 28px;
+  padding: 0 10px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--morph-text-secondary-chrome);
+}
+.mv-intro .mv-query textarea {
+  resize: none;
+}
+@keyframes composer-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+/* Source inspector: compact cards in the same geometry as the chrome surfaces. */
+.mv .mv-body > aside {
+  width: min(360px, 42%);
+  padding: 14px;
+  border-left: 1px solid var(--morph-border);
+  background: var(--morph-elevated);
+  font-family: var(--morph-font-system);
+}
+.mv .mv-body > aside article {
+  margin-top: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--morph-border);
+  border-top: 1px solid var(--morph-border);
+  border-radius: 10px;
+  background: var(--morph-canvas);
+}
+.mv .mv-body > aside article p {
+  font-size: 13px;
+  line-height: 1.6;
+}
+.mv .mv-body > aside article button {
+  min-height: 26px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mv footer.mv-composer {
+    animation: none;
+  }
+}
+/* One-time disclosure (P14E): a single calm statement, never a form. */
+.mv-consent {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 14px;
+  align-items: start;
+  width: min(560px, calc(100% - 48px));
+  margin: auto;
+  padding: 18px 20px;
+  border: 1px solid var(--morph-border);
+  border-radius: 14px;
+  background: var(--morph-elevated);
+  font-family: var(--morph-font-system);
+  animation: composer-in var(--morph-duration-popover) var(--morph-ease-out);
+}
+.mv-consent > svg {
+  margin-top: 2px;
+  color: var(--space-accent);
+}
+.mv-consent p {
+  font-size: 14px;
+  line-height: 21px;
+  color: var(--morph-text-primary);
+}
+.mv-consent-actions {
+  grid-column: 2;
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+.mv .mv-consent-actions .mv-primary {
+  background: var(--morph-accent);
+  color: var(--morph-accent-foreground);
+  border-color: transparent;
+}
+.mv-disclosure {
+  margin: 6px 0 0;
+  font: 400 12px / 17px var(--morph-font-system);
+  color: var(--morph-text-secondary-chrome);
+}

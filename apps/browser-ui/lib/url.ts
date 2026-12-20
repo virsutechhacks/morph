@@ -23,3 +23,17 @@ export function tabLabel(tab: { title: string; url: string | null }): string {
 export function isCertificateError(code: number): boolean {
   return code <= -200 && code >= -299;
 }
+
+/**
+ * The objective Morph uses when it starts without asking (P14E): the page's own subject, from
+ * its title (site suffixes removed) or host. Public page metadata only; editable through Refine.
+ */
+export function automaticObjective(title: string | null | undefined, url: string | null): string {
+  const subject =
+    (title ?? "")
+      .split(/\s+[-–—|·:]\s+/)[0]
+      ?.replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 120) || hostOf(url);
+  return `Understand ${subject || "this page"}: the main ideas, how it works, and why it matters.`;
+}

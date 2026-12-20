@@ -9,7 +9,7 @@ import {
   type TabSnapshot,
 } from "@morph/contracts";
 import { Generated } from "@morph/openui-runtime";
-import { ArrowUpRight, BookOpen, RefreshCw, Square, X } from "lucide-react";
+import { ArrowUpRight, BookOpen, ChevronDown, RefreshCw, Sparkles, X } from "lucide-react";
 import {
   Component,
   type ReactNode,
@@ -26,7 +26,8 @@ import {
   rememberProfile,
   semanticProfile,
 } from "../../lib/layout-profile";
-import { autoMorphCommand, useShell } from "../../lib/store";
+import { autoMorphCommand, updatePreferences, useShell } from "../../lib/store";
+import { automaticObjective } from "../../lib/url";
 import { Favicon } from "./favicon";
 import { MorphSkeleton } from "./morph-skeleton";
 import { Failure } from "./progress";
@@ -127,7 +128,17 @@ function MorphView({ tab, visible }: { tab: TabSnapshot; visible: boolean }) {
   const [inspect, setInspect] = useState<string | null>(null);
   // AD-51 benchmark: which validated program of the same plan is shown. Primary by default.
   const [variant, setVariant] = useState<{ generation: string; candidate: boolean } | null>(null);
-  const [consent, setConsent] = useState(false);
+  // One-time Gateway disclosure (P14E owner decision): once acknowledged, Morph starts without
+  // asking, using an objective from the page's own title. Revocable in Settings › Morph.
+  const acknowledged = useShell((s) => s.preferences?.morph.disclosureAcknowledged ?? false);
+  const [choosing, setChoosing] = useState(false);
+  const requested = useRef(false);
+  const autoStart = useRef<() => void>(() => {});
+  // The refinement composer rests as one compact row once a result exists (P14E).
+  const [composing, setComposing] = useState(false);
+  const objectiveField = useRef<HTMLTextAreaElement>(null);
+  const refineNonce = useShell((s) => s.refineNonce);
+  const setMorphActivity = useShell((s) => s.setMorphActivity);
   const latest = useRef<MorphEvent | undefined>(undefined);
   const heard = useRef(0);
   const [silent, setSilent] = useState<string | null>(null);
@@ -259,6 +270,20 @@ function MorphView({ tab, visible }: { tab: TabSnapshot; visible: boolean }) {
         generationId,
       });
   }, [tabId, page, epoch, generationId]);
+  // The toolbar's compact Stop follows this view's generation in progress.
+  useEffect(() => {
+    if (busyNow && generationId)
+      setMorphActivity(tabId, { generationId, pageInstanceId: page, navigationEpoch: epoch });
+    else setMorphActivity(tabId, null);
+  }, [busyNow, generationId, tabId, page, epoch, setMorphActivity]);
+  useEffect(() => () => setMorphActivity(tabId, null), [tabId, setMorphActivity]);
+  // "Refine" from the command palette opens the composer of the visible view.
+  const firstNonce = useRef(refineNonce);
+  useEffect(() => {
+    if (refineNonce === firstNonce.current || !visible) return;
+    setComposing(true);
+    requestAnimationFrame(() => objectiveField.current?.focus());
+  }, [refineNonce, visible]);
   // Keyboard cancellation while this view is busy and nothing else owns Escape.
   useEffect(() => {
     if (!visible || !busyNow) return;
@@ -270,6 +295,11 @@ function MorphView({ tab, visible }: { tab: TabSnapshot; visible: boolean }) {
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   }, [visible, busyNow, cancel]);
+  useEffect(() => {
+    if (!visible || event || !acknowledged || choosing || requested.current) return;
+    requested.current = true;
+    autoStart.current();
+  }, [visible, event, acknowledged, choosing]);
   if (!visible && !event) return null;
   const showCandidate =
     !!event?.benchmark?.program && variant?.generation === event.generationId && variant.candidate;
@@ -301,32 +331,37 @@ function MorphView({ tab, visible }: { tab: TabSnapshot; visible: boolean }) {
   const load = () => {
     if (enabled && action) void command({ ...action, type: "load", eventId: crypto.randomUUID() });
   };
-  const goal = (objective.trim() || pack?.objective || "").slice(0, 1000);
-  const start = () => {
-    if (err || busy || !goal) return;
-    if (!consent) {
-      useShell.getState().showMessage("Confirm sending this page below to continue.");
-      return;
-    }
+  const automatic = automaticObjective(tab.title, tab.url);
+  const goal = (objective.trim() || pack?.objective || automatic).slice(0, 1000);
+  /**
+   * Sends one request. Every caller is an explicit user action shown beside the disclosure, or
+   * the automatic start after the user acknowledged it; acknowledging is remembered once.
+   */
+  const start = (chosen = goal) => {
+    if (err || busy || !chosen) return;
+    // This document has its request: the automatic start must never add a second one.
+    requested.current = true;
+    if (!acknowledged) void updatePreferences({ morph: { disclosureAcknowledged: true } });
     setInspect(null);
-    setConsent(false);
-    if (!objective.trim()) setObjective(goal);
+    setComposing(false);
+    setChoosing(false);
+    setObjective(chosen);
     void command({
       ...identity(tab),
       generationId: crypto.randomUUID(),
       type: "start",
-      objective: goal,
+      objective: chosen,
       consent: true,
     });
   };
-  const retry = () => {
-    if (consent && goal && !err) return start();
-    const form = content.current
-      ?.closest(".mv")
-      ?.querySelector<HTMLInputElement>("footer input[aria-label='Objective']");
-    form?.focus();
-    useShell.getState().showMessage("Confirm sending this page below to try again.");
+  autoStart.current = () => {
+    if (err || tab.lifecycle !== "ready") {
+      requested.current = false;
+      return;
+    }
+    start(automatic);
   };
+  const retry = () => start();
   const terminal = stalled || (event && ["failed", "cancelled", "stale"].includes(event.state));
   let origin: string | null = null;
   try {
@@ -344,7 +379,7 @@ function MorphView({ tab, visible }: { tab: TabSnapshot; visible: boolean }) {
           <button
             type="button"
             className="mv-auto-action"
-            onClick={() => openOverlay({ kind: "settings", section: "general" })}
+            onClick={() => openOverlay({ kind: "settings", section: "morph" })}
           >
             Settings
           </button>
@@ -385,40 +420,52 @@ function MorphView({ tab, visible }: { tab: TabSnapshot; visible: boolean }) {
       }}
     >
       <div className="mv-query">
-        <input
+        <textarea
+          ref={objectiveField}
           aria-label="Objective"
           maxLength={1000}
+          rows={event ? 2 : 1}
           disabled={!!busy}
           value={objective}
           placeholder="What would you like to explore?"
           onChange={(e) => setObjective(e.target.value)}
+          onKeyDown={(e) => {
+            // Return sends (consent still required); Shift-Return adds a line.
+            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              e.currentTarget.form?.requestSubmit();
+            }
+          }}
         />
         <button
           type="submit"
           className="mv-primary"
-          disabled={!consent || !objective.trim() || !!busy || !!err}
+          disabled={!objective.trim() || !!busy || !!err}
         >
           {event ? (
             <>
               <RefreshCw size={16} />
-              Refresh
+              Refine
             </>
           ) : (
-            "Morph this page"
+            "Morph"
           )}
         </button>
       </div>
-      <label>
-        <input
-          type="checkbox"
-          checked={consent}
-          disabled={!!busy || !!err}
-          onChange={(e) => setConsent(e.target.checked)}
-        />
-        Send this objective and eligible public content from this tab to OpenUI Gateway. Free models
-        may use requests for training.
-      </label>
+      <p className="mv-disclosure" data-testid="morph-disclosure">
+        Morph sends your objective and this tab’s eligible public content to OpenUI Gateway. Free
+        models may use requests for training.
+      </p>
       {autoControl}
+      {(event || choosing) && (
+        <button
+          type="button"
+          className="mv-collapse"
+          onClick={() => (event ? setComposing(false) : setChoosing(false))}
+        >
+          Cancel
+        </button>
+      )}
     </form>
   );
   return (
@@ -428,24 +475,12 @@ function MorphView({ tab, visible }: { tab: TabSnapshot; visible: boolean }) {
       data-testid="morph-view"
       data-state={event?.state ?? "idle"}
     >
+      {/* Source identity only: the full address is already in the toolbar above. */}
       <header className="mv-head">
-        <Favicon src={tab.favicon} size={20} />
+        <Favicon src={tab.favicon} size={16} />
         <div className="mv-title">
-          <b>{tab.title || tab.url}</b>
-          <span>{tab.url}</span>
+          <b>{tab.title || hostOf(tab.url ?? "")}</b>
         </div>
-        {busy && event?.state !== "loading" && (
-          <button
-            type="button"
-            className="mv-stop"
-            onClick={cancel}
-            aria-keyshortcuts="Escape"
-            title="Stop (Esc)"
-          >
-            <Square size={12} aria-hidden fill="currentColor" />
-            Stop
-          </button>
-        )}
         {ready && event?.benchmark && (
           <fieldset className="mv-variant" aria-label="Generation model">
             {[false, true].map((candidate) => (
@@ -474,14 +509,56 @@ function MorphView({ tab, visible }: { tab: TabSnapshot; visible: boolean }) {
         )}
       </header>
       {!event ? (
-        <div className="mv-intro">
-          <h1>Explore this page</h1>
-          <p>
-            {err ??
-              "Describe what matters to you using a few words from the page. Leave out private details."}
-          </p>
-          {!err && controls}
-        </div>
+        err ? (
+          <div className="mv-intro">
+            <h1>Morph is unavailable here</h1>
+            <p>{err}</p>
+          </div>
+        ) : choosing ? (
+          <div className="mv-intro">
+            <h1>What should Morph focus on?</h1>
+            <p>Use a few words from the page. Leave out private details.</p>
+            {controls}
+          </div>
+        ) : !acknowledged ? (
+          // Shown once ever: after Continue, Morph starts without asking.
+          <section className="mv-consent" aria-label="Morph disclosure">
+            <Sparkles size={18} aria-hidden />
+            <p data-testid="morph-disclosure">
+              Morph builds an interface from this page by sending its eligible public content to
+              OpenUI Gateway. Free models may use requests for training.
+            </p>
+            <div className="mv-consent-actions">
+              <button
+                type="button"
+                className="mv-primary"
+                data-testid="morph-continue"
+                onClick={() => start(automatic)}
+              >
+                Continue
+              </button>
+              <button
+                type="button"
+                data-testid="morph-choose"
+                onClick={() => {
+                  setObjective(automatic);
+                  setChoosing(true);
+                  requestAnimationFrame(() => objectiveField.current?.select());
+                }}
+              >
+                Choose Focus…
+              </button>
+            </div>
+          </section>
+        ) : (
+          <div className="mv-body">
+            <div className="mv-scroll">
+              <div className="mv-content">
+                <MorphSkeleton blocks={profile.blocks} />
+              </div>
+            </div>
+          </div>
+        )
       ) : (
         <>
           <div className="mv-body">
@@ -600,29 +677,58 @@ function MorphView({ tab, visible }: { tab: TabSnapshot; visible: boolean }) {
               </aside>
             )}
           </div>
-          {!busy && (
-            <footer>
-              {event.intent && (
-                <div className="mv-suggest">
-                  <small>Refine with</small>
-                  {Array.from(new Set(event.intent.interactions)).map((x) => (
-                    <button
-                      key={x}
-                      type="button"
-                      onClick={() =>
-                        setObjective(
-                          `${x.replaceAll("-", " ")} · ${pack?.objective ?? ""}`.slice(0, 1000),
-                        )
-                      }
-                    >
-                      {x.replaceAll("-", " ")}
-                    </button>
-                  ))}
-                </div>
-              )}
-              {controls}
-            </footer>
-          )}
+          {!busy &&
+            (composing ? (
+              // biome-ignore lint/a11y/noStaticElementInteractions: Escape anywhere in the composer closes it.
+              <footer
+                className="mv-composer"
+                data-testid="refine-composer"
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") {
+                    e.preventDefault();
+                    setComposing(false);
+                  }
+                }}
+              >
+                {event.intent && (
+                  <div className="mv-suggest">
+                    <small>Refine with</small>
+                    {Array.from(new Set(event.intent.interactions)).map((x) => (
+                      <button
+                        key={x}
+                        type="button"
+                        onClick={() =>
+                          setObjective(
+                            `${x.replaceAll("-", " ")} · ${pack?.objective ?? ""}`.slice(0, 1000),
+                          )
+                        }
+                      >
+                        {x.replaceAll("-", " ")}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {controls}
+              </footer>
+            ) : (
+              <footer className="mv-refine">
+                <button
+                  type="button"
+                  data-testid="refine-toggle"
+                  aria-expanded={false}
+                  aria-label="Refine this experience"
+                  onClick={() => {
+                    setComposing(true);
+                    requestAnimationFrame(() => objectiveField.current?.focus());
+                  }}
+                >
+                  <Sparkles size={16} aria-hidden />
+                  <span className="mv-refine-label">Refine</span>
+                  <span className="mv-refine-goal">{pack?.objective ?? objective}</span>
+                  <ChevronDown size={16} aria-hidden className="rotate-180" />
+                </button>
+              </footer>
+            ))}
         </>
       )}
     </div>
