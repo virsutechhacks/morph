@@ -1,6 +1,6 @@
 # Phase 14G handoff · 20 December 2026
 
-**The Phase 14G sprint (AD-56) is implemented and verified offline and by replay on real pages. No Gateway request was made. Awaiting owner review and a decision on live verification. Next authorized action: none. Submission production does not begin until the sprint is reviewed.**
+**The Phase 14G sprint (AD-56) is implemented and verified offline and by replay on real pages. Live verification is partly run under AD-57. Awaiting owner review and a decision on live verification. Next authorized action: none. Submission production does not begin until the sprint is reviewed.**
 
 Remain on `phase-7-context`. No push, merge, amendment, dependency change, landing page, video or Phase 15 work.
 
@@ -35,13 +35,17 @@ Remain on `phase-7-context`. No push, merge, amendment, dependency change, landi
 ## Preserve
 
 - **Ledger.**
-  - The ignored markers under `apps/api/` are P8 3, P9 11, P10 3, P12 7, P12V 3, P13 2, P14 7, P14D 6, P14F 21, correction 9 (`.p14fc-budget`) and rerun 6 of 7 (`.p14fr-budget`), for **78/80**.
-  - Claim 79 is unused, and the protected 80th attempt is unused. This sprint spent nothing.
+  - The ignored markers under `apps/api/` are P8 3, P9 11, P10 3, P12 7, P12V 3, P13 2, P14 7, P14D 6, P14F 21, correction 9 (`.p14fc-budget`) and rerun 6 (`.p14fr-budget`, closed by AD-57) and P14G 5 of 8 (`.p14g-budget`), for **83 of 87**.
+  - The protected 87th attempt is unused.
 - **Development configuration.** `apps/api/.env.local` still selects Hydrogen explicitly. Never copy or commit credentials.
 - **Retained rejections.** `apps/api/.planning-diagnostics/rejections.jsonl` (mode 0600, ignored) holds rejected plans only. Never commit it.
 
 ## Decisions required
 
 1. Review of the P14G sprint.
-2. Live verification of workflows A (Kyoto, understand), B (Kyoto, plan) and C (IKEA, browse and compare). The proposal is at most 8 claims (combined 79–86), with the ceiling raised from 80 to 87 and the 87th kept as the protected reserve. It uses the approved promotional-free models, with no paid fallback. It needs a recorded decision (AD-57) and a P14G ledger flag, neither of which has been added (report section 9).
+2. How to use the last 3 P14G claims (AD-57). The ledger is at 5 of 8, combined 83 of 87, with the reserve intact.
+   - A completed live.
+   - B was lost to a harness defect, since fixed.
+   - C did not start.
+   - One more workflow fits (report section 9).
 3. Objective-aware retrieval for planning tasks. The current Kyoto planning pack is thin on attractions.

@@ -115,10 +115,7 @@
     }
   ],
   "records": 30,
-  "limitations": [
-    "partial-capture",
-    "missing-values"
-  ],
+  "limitations": ["partial-capture", "missing-values"],
   "components": {
     "planner": 0,
     "explorer": 1,

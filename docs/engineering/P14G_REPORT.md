@@ -1,6 +1,6 @@
 # Phase 14G · judging-driven product improvement sprint
 
-**Status: implemented and verified offline and by replay on real pages. No Gateway request was made in this sprint. Live verification is pending an owner decision on the ledger (section 9).** The work ran under AD-56 on `phase-7-context`, with 19 code and test commits after `ecff1e9`. Nothing was pushed or merged.
+**Status: implemented and verified offline and by replay on real pages. Live verification under AD-57: workflow A completed live; B was lost to a harness defect and C did not start (section 9).** The work ran under AD-56 on `phase-7-context`, with 19 code and test commits after `ecff1e9`. Nothing was pushed or merged.
 
 [Decision AD-56](../decisions/LOCK.md) · [Registry](../tasks/REGISTRY.md) · [Handoff](../handoffs/CURRENT.md)
 
@@ -166,22 +166,24 @@ The product language now presents MORPH as a browser for learning, researching a
 | Opt-in replay on real pages   | 12 passed: `p14g-state` 5, `p14g-objectives` 3, `p14d-replay` 4 (`MORPH_PUBLIC_COMPAT=1`, real Wikipedia, Wikivoyage; no Gateway) |
 | `pnpm run package:dir`        | pass (unsigned macOS arm64 directory build)                                                                                       |
 
-## 9. Live verification (not run; owner decision required)
+## 9. Live verification (AD-57, partly run)
 
 - **Ledger, read before any request.**
-  - P8 3, P9 11, P10 3, P12 7, P12V 3, P13 2, P14 7, P14D 6, P14F 21, correction 9 and rerun 6 of 7, for **78 of 80**.
-  - Claim 79 is the last one AD-55 allows. The 80th is the protected reserve.
-  - Development dispatch is paused unless `MORPH_P14FR_AUTHORIZED=yes`, and this sprint did not set it.
-- **Proposal.**
-  - A P14G ledger of at most 8 claims (combined 79–86), with the ceiling raised from 80 to 87 so that the 87th attempt stays the protected reserve.
-  - The unused AD-55 claim 79 would be closed and counted in the new ledger, never spent twice.
-  - Each workflow costs one analysis and one generation claim, plus at most one repair claim:
-    - **A.** Wikivoyage Kyoto, objective A.
-    - **B.** The same page, objective B. Expected: a task "plan" composition with no scheduling.
-    - **C.** IKEA sofas, browse and compare. Checks prices with currency and the "Showing all N items" count.
-  - The approved promotional-free models only, Neon for generation as AD-54 set.
-  - Stop on any authentication, billing, quota or promotional-eligibility refusal. No paid fallback and no implicit retry.
-- **Required first.** Dispatch needs a recorded decision (AD-57) and a ledger flag in `apps/api/src/server.ts`. Neither has been added.
+  - The ledger held 78 of 80: P8 3, P9 11, P10 3, P12 7, P12V 3, P13 2, P14 7, P14D 6, P14F 21, correction 9 and rerun 6 of 7.
+  - The owner approved up to 8 attempts, recorded as AD-57 before any dispatch. The P14G ledger allows 8 claims (combined 79–86) under a ceiling of 87, with the 87th attempt the protected reserve.
+  - The rerun ledger is closed at 6. Earlier flags no longer dispatch.
+- **Spent: 5 of 8 (combined 83 of 87).** No authentication, billing, quota or promotion refusal occurred. Only the approved models ran: Flash 3.6 free for analysis, Neon free for generation.
+- **Workflow A, live: completed.** Wikivoyage Kyoto, objective "Help me understand Kyoto's districts, attractions and important cultural sites." Evidence is in `docs/design/showcase/p14g/a-kyoto-understand/`.
+  - 3 claims: 1 analysis and 2 for generation (one bounded repair).
+  - The model chose task `understand`. It produced a hero with the Golden Pavilion, a three-district Explorer, a heritage section (UNESCO sites, Imperial palaces, Daimonji) and a transport note, with no Planner.
+  - 18 citations over 30 passages. Every statement checked against its cited passage, with no invented times, distances or geography. The coverage limitations were disclosed.
+  - **P0, live:** ten Original/Morph switches with the real page attached spent 0 claims and kept the result.
+- **Workflow B: not observed (harness defect, 2 claims lost).**
+  - The harness waited on the view's state. That state still read "completed" from A, so the wait ended at once, before B's own generation had finished. B's real run continued in the background and spent claims 4 and 5. The app closed before it finished, so its result was never seen.
+  - The app behaved correctly: A's result stayed on screen while B ran. The defect was in the test.
+  - Fixed in `0ca11af`: each workflow now waits on its own generation's events.
+- **Workflow C: not run.** Its start was refused locally with "Another Morph is running", because B was still in flight. That is the app's one-at-a-time guard working as intended, and C spent no claim. The two misleading records were removed from the evidence.
+- **Remaining: 3 claims,** enough for exactly one more workflow under the three-claim start rule. Which one to run is an owner decision.
 
 ## 10. Honest reassessment
 
@@ -190,7 +192,7 @@ The product language now presents MORPH as a browser for learning, researching a
 | Usefulness    |      3 | **3–4.** The P0 and P1 defects that made results unreliable in use are fixed and tested on real pages. Different objectives can now produce different tools. Whether models choose them, and the live success rate, are unmeasured. |
 | Interface fit |      3 | **4.** Task-driven policy and the Planner match "plan a visit" without fabrication. Layout memory respects objectives. Counts and comparisons speak the user's language.                                                            |
 | Polish        |      4 | **4.** Prices, previews, refinement and copy are fixed. Lint warnings in the new CSS are not addressed.                                                                                                                             |
-| Total         |  10/15 | **11–12/15 on replay evidence.** It cannot be claimed higher until the live workflows in section 9 run.                                                                                                                             |
+| Total         |  10/15 | **11–12/15.** Workflow A confirms objective-led composition and the P0 fix live. B (the Planner) and C (prices) remain replay and local-capture evidence only.                                                                      |
 
 **Remaining risks.**
 
