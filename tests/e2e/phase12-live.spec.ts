@@ -8,7 +8,15 @@ import {
   type Page,
   test,
 } from "@playwright/test";
-import { captureWindow, inView, launch, snapshot, views } from "./helpers";
+import {
+  captureWindow,
+  chooseFocus,
+  inView,
+  launch,
+  snapshot,
+  submitMorph,
+  views,
+} from "./helpers";
 import { exerciseQueries, measureMorph } from "./morph-measure";
 
 /**
@@ -186,8 +194,7 @@ test("P14 live single-tab acceptance", async () => {
     const startClaims = claims();
     if (startClaims > 6 || readdirSync(ledger).includes("stop"))
       throw new Error("Insufficient authorized attempts");
-    await surface.getByRole("textbox", { name: "Objective", exact: true }).fill(chosen.objective);
-    await surface.getByRole("checkbox", { name: /Send this objective/ }).check();
+    await chooseFocus(surface, chosen.objective);
     const finish = await measureMorph(page, tab.id);
     const local = await page.evaluateHandle((id) => {
       const seen: { stages: string[]; collections?: LocalCollection[] } = { stages: [] };
@@ -219,7 +226,7 @@ test("P14 live single-tab acceptance", async () => {
         })
         .catch(() => {});
     }, 150);
-    await surface.getByRole("button", { name: "Morph this page" }).click();
+    await submitMorph(surface);
     await expect
       .poll(() => surface.getAttribute("data-state"), { timeout: 150000 })
       .toMatch(/^(completed|cancelled|stale|failed)$/);
@@ -285,11 +292,9 @@ test("P14 live single-tab acceptance", async () => {
     expect(await inView<number>(app, "performance.timeOrigin")).toBe(originalTime);
     await mode_("Morph");
     await expect(surface).toHaveAttribute("data-state", "completed");
-    // Asking again for the same objective on the same document reuses the result. Consent is
-    // per request, so it is given again first.
-    await expect(surface.getByRole("button", { name: "Refresh" })).toBeDisabled();
-    await surface.getByRole("checkbox", { name: /Send this objective/ }).check();
-    await surface.getByRole("button", { name: "Refresh" }).click();
+    // Asking again for the same objective on the same document reuses the result.
+    await chooseFocus(surface, chosen.objective);
+    await submitMorph(surface);
     await expect(surface.locator(".mv-status")).toContainText("No request was sent", {
       timeout: 15000,
     });

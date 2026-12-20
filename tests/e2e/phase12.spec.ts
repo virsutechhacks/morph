@@ -70,6 +70,8 @@ test("Auto Morph is off by default and turns on only after the informed acknowle
       value: { enabled: false, sites: [] },
     });
     await clickMenu(app, "settings");
+    // Auto Morph lives in Settings › Morph (P14E).
+    await page.getByRole("button", { name: "Morph", exact: true }).click();
     const section = page.getByTestId("auto-morph-settings");
     await expect(section).toContainText("Off. Pages open as they are");
     await section.getByRole("switch", { name: "Auto Morph" }).click();

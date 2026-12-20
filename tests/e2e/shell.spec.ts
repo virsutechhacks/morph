@@ -71,11 +71,11 @@ test("the native view follows sidebar collapse, expand and resize", async () => 
   const resizer = page.getByTestId("sidebar-resizer");
   await resizer.focus();
   await page.keyboard.press("ArrowRight");
-  await expect(resizer).toHaveAttribute("aria-valuenow", "256");
+  await expect(resizer).toHaveAttribute("aria-valuenow", "252");
   await page.keyboard.press("ArrowRight");
-  await expect(resizer).toHaveAttribute("aria-valuenow", "264");
+  await expect(resizer).toHaveAttribute("aria-valuenow", "260");
   // Width preferences arrive before the CSS transition and native bounds settle.
-  await expect.poll(() => resizer.evaluate((node) => node.getBoundingClientRect().right)).toBe(264);
+  await expect.poll(() => resizer.evaluate((node) => node.getBoundingClientRect().right)).toBe(260);
   await expectViewFitsCanvas();
   const handle = await resizer.boundingBox();
   if (!handle) throw new Error("no resizer");
@@ -83,10 +83,11 @@ test("the native view follows sidebar collapse, expand and resize", async () => 
   await page.mouse.down();
   await page.mouse.move(handle.x + 500, handle.y + 200, { steps: 4 });
   await page.mouse.up();
-  await expect(resizer).toHaveAttribute("aria-valuenow", "340");
+  // The offered range is 210–320 px (P14E).
+  await expect(resizer).toHaveAttribute("aria-valuenow", "320");
   await expectViewFitsCanvas();
   await resizer.dblclick();
-  await expect(resizer).toHaveAttribute("aria-valuenow", "248");
+  await expect(resizer).toHaveAttribute("aria-valuenow", "244");
   await expect
     .poll(() =>
       page.evaluate(async () => {
@@ -94,7 +95,7 @@ test("the native view follows sidebar collapse, expand and resize", async () => 
         return result?.ok ? result.value.sidebar.width : null;
       }),
     )
-    .toBe(248);
+    .toBe(244);
 });
 
 test("window resizing keeps the view fitted and narrow windows hide the sidebar", async () => {
@@ -166,16 +167,25 @@ test("the palette searches open tabs and runs only implemented commands", async 
 test("light and dark themes apply to the shell from main", async () => {
   const set = (preference: "light" | "dark" | "system") =>
     page.evaluate((p) => window.morph?.theme.set(p), preference);
+  // The chrome cross-fades between themes (P14E motion token "theme"); read settled values.
+  const settled = async () => {
+    let previous = "";
+    for (let i = 0; i < 20; i++) {
+      const value = await page
+        .locator("[data-sidebar]")
+        .evaluate((e) => getComputedStyle(e).backgroundColor);
+      if (value === previous) return value;
+      previous = value;
+      await page.waitForTimeout(150);
+    }
+    return previous;
+  };
   await set("dark");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  const dark = await page
-    .locator("[data-sidebar]")
-    .evaluate((e) => getComputedStyle(e).backgroundColor);
+  const dark = await settled();
   await set("light");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
-  const light = await page
-    .locator("[data-sidebar]")
-    .evaluate((e) => getComputedStyle(e).backgroundColor);
+  const light = await settled();
   expect(dark).not.toBe(light);
   await clickMenu(app, "settings");
   await page.getByRole("button", { name: "Appearance" }).click();

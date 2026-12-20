@@ -2,7 +2,15 @@ import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { MorphEvent } from "@morph/contracts";
 import { type ElectronApplication, expect, type Locator, type Page, test } from "@playwright/test";
-import { captureWindow, inView, launch, snapshot, views } from "./helpers";
+import {
+  captureWindow,
+  chooseFocus,
+  inView,
+  launch,
+  snapshot,
+  submitMorph,
+  views,
+} from "./helpers";
 import { measureMorph } from "./morph-measure";
 
 /**
@@ -170,8 +178,7 @@ test("P14D live Morph acceptance", async () => {
     const startClaims = claims();
     if (startClaims > 4 || readdirSync(ledger).includes("stop"))
       throw new Error("Insufficient authorized P14D attempts");
-    await surface.getByRole("textbox", { name: "Objective", exact: true }).fill(chosen.objective);
-    await surface.getByRole("checkbox", { name: /Send this objective/ }).check();
+    await chooseFocus(surface, chosen.objective);
     const finish = await measureMorph(page, tab.id);
     const completed = await page.evaluateHandle((id) => {
       let last: MorphEvent | undefined;
@@ -186,7 +193,7 @@ test("P14D live Morph acceptance", async () => {
         return last;
       };
     }, tab.id);
-    await surface.getByRole("button", { name: "Morph this page" }).click();
+    await submitMorph(surface);
     await expect
       .poll(() => surface.getAttribute("data-state"), { timeout: 200000 })
       .toMatch(/^(completed|cancelled|stale|failed)$/);

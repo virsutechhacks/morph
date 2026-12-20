@@ -1,10 +1,12 @@
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdtempSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import {
   type ElectronApplication,
   _electron as electron,
   expect,
+  type Locator,
   type Page,
 } from "@playwright/test";
 
@@ -134,7 +136,7 @@ export async function captureWindow(app: ElectronApplication, path: string): Pro
         continue;
       const image = await view.webContents.capturePage();
       const b = view.getBounds();
-      layers.push({ url: image.toDataURL(), x: b.x, y: b.y, w: b.width, h: b.height, r: 11 });
+      layers.push({ url: image.toDataURL(), x: b.x, y: b.y, w: b.width, h: b.height, r: 13 });
     }
     const scale = base.getSize().width / width || 1;
     const composer = new BrowserWindow({
@@ -161,4 +163,45 @@ export async function captureWindow(app: ElectronApplication, path: string): Pro
     return png as string;
   });
   writeFileSync(path, Buffer.from(dataUrl.split(",")[1] ?? "", "base64"));
+}
+
+/**
+ * Captures the real native window, including macOS's own traffic-light controls, through the
+ * system screencapture tool and the window's CGWindowID. Needs Screen Recording permission for
+ * the process running the tests; when that is unavailable it falls back to the composited
+ * capture above and reports "composited" so the caller can disclose it.
+ */
+export async function captureNative(
+  app: ElectronApplication,
+  path: string,
+): Promise<"native" | "composited"> {
+  const source = await app.evaluate(({ BrowserWindow }) => {
+    const win = BrowserWindow.getAllWindows()[0];
+    win?.focus();
+    return win?.getMediaSourceId() ?? "";
+  });
+  const windowId = /^window:(\d+):/.exec(source)?.[1];
+  if (process.platform === "darwin" && windowId) {
+    const result = spawnSync("screencapture", ["-x", "-o", `-l${windowId}`, path]);
+    if (result.status === 0 && existsSync(path) && statSync(path).size > 10_000) return "native";
+  }
+  await captureWindow(app, path);
+  return "composited";
+}
+
+/**
+ * P14E Morph start with a chosen focus. A first-ever Morph shows the one-time Gateway notice:
+ * "Choose Focus…" opens the objective. Once a result exists, the Refine composer opens it.
+ * The caller then submits with `submitMorph`.
+ */
+export async function chooseFocus(view: Locator, objective: string): Promise<void> {
+  const choose = view.getByTestId("morph-choose");
+  const refine = view.getByTestId("refine-toggle");
+  await expect(choose.or(refine)).toBeVisible();
+  if (await choose.isVisible()) await choose.click();
+  else await refine.click();
+  await view.getByRole("textbox", { name: "Objective", exact: true }).fill(objective);
+}
+export async function submitMorph(view: Locator): Promise<void> {
+  await view.getByRole("button", { name: /^(Morph|Refine)$/ }).click();
 }

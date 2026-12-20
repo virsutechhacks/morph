@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
-import { captureWindow, launch, snapshot } from "./helpers";
+import { captureWindow, chooseFocus, launch, snapshot, submitMorph } from "./helpers";
 
 /**
  * P14D amendment acceptance through deterministic replay. The real application opens the real
@@ -80,9 +80,8 @@ const shot = async (name: string) => {
 };
 const startMorph = async (goal = objective) => {
   const view = surface();
-  await view.getByRole("textbox", { name: "Objective", exact: true }).fill(goal);
-  await view.getByRole("checkbox", { name: /Send this objective/ }).check();
-  await view.getByRole("button", { name: /Morph this page|Refresh/ }).click();
+  await chooseFocus(view, goal);
+  await submitMorph(view);
 };
 const noHorizontalScroll = async () =>
   expect(
@@ -95,14 +94,20 @@ test("skeleton loading, progressive rendering and source images", async () => {
   test.setTimeout(150_000);
   await theme("light");
   const view = surface();
+  // First Morph ever: one calm notice, no form, and nothing is sent before the user acts.
+  await expect(view.getByTestId("morph-disclosure")).toContainText("OpenUI Gateway");
+  await expect(view.getByTestId("morph-continue")).toBeVisible();
+  await expect(view).toHaveAttribute("data-state", "idle");
+  await expect(view.getByTestId("morph-skeleton")).toHaveCount(0);
+  await shot("0-first-notice-light");
   await startMorph();
   // The skeleton renders immediately; no pipeline dashboard, timer or capture metadata.
   await expect(view.getByTestId("morph-skeleton")).toBeVisible({ timeout: 3000 });
   await expect(view.locator(".mv-progress, .mv-elapsed, [data-testid='progress']")).toHaveCount(0);
   await expect(view).not.toContainText(/Generating interface|Composing the interface|s elapsed/);
   await expect(view.locator(".mv-head")).not.toContainText(/capture|excerpts/);
-  // Compact toolbar cancellation is available while busy.
-  await expect(view.getByRole("button", { name: "Stop" })).toBeVisible();
+  // Compact cancellation sits beside the Original / Morph switch while busy.
+  await expect(page.getByTestId("morph-stop")).toBeVisible();
   await expect(view).toHaveAttribute("data-state", /capturing|analyzing/);
   await shot("1-skeleton-light");
   await expect(view).toHaveAttribute("data-state", "generating", { timeout: 20_000 });
@@ -114,7 +119,7 @@ test("skeleton loading, progressive rendering and source images", async () => {
   await shot("3-streaming-light");
   await expect(view).toHaveAttribute("data-state", "completed", { timeout: 30_000 });
   await expect(view.getByTestId("morph-skeleton")).toHaveCount(0);
-  await expect(view.getByRole("button", { name: "Stop" })).toHaveCount(0);
+  await expect(page.getByTestId("morph-stop")).toHaveCount(0);
   // Source images: the lead illustration and the thylakoid diagram are real, not placeholders.
   await expect(view.locator(".mu-hero .mu-media img")).toBeVisible({ timeout: 15_000 });
   await expect(view.locator(".mu-mediatext .mu-media img")).toBeVisible({ timeout: 15_000 });
@@ -122,6 +127,14 @@ test("skeleton loading, progressive rendering and source images", async () => {
   await view.locator(".mv-scroll").evaluate((el) => el.scrollTo(0, 0));
   await noHorizontalScroll();
   await shot("4-result-light");
+  // Refinement rests as one row; it opens with the disclosure visible and Escape closes it.
+  await expect(view.getByTestId("refine-toggle")).toBeVisible();
+  await expect(view.getByTestId("refine-composer")).toHaveCount(0);
+  await view.getByTestId("refine-toggle").click();
+  await expect(view.getByTestId("refine-composer")).toContainText("OpenUI Gateway");
+  await expect(view.getByRole("textbox", { name: "Objective", exact: true })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(view.getByTestId("refine-composer")).toHaveCount(0);
   await view
     .locator(".mu-mediatext")
     .first()
@@ -185,4 +198,35 @@ test("a genuine failure shows an actionable state, not an endless skeleton", asy
   await expect(view.getByRole("button", { name: "Back to original" })).toBeVisible();
   await shot("13-failed-light");
   setScript();
+});
+
+test("after the notice was acknowledged, Morph starts on a new document without asking", async () => {
+  test.setTimeout(90_000);
+  expect(
+    await page.evaluate(async () => {
+      const result = await window.morph?.preferences.get();
+      return result?.ok && result.value.morph.disclosureAcknowledged;
+    }),
+  ).toBe(true);
+  await page.getByRole("button", { name: "Original", exact: true }).click();
+  await page.evaluate((input) => window.morph?.browser.execute({ type: "tab.create", input }), url);
+  await expect
+    .poll(
+      async () => {
+        const s = await snapshot(page);
+        const space = s.spaces.find((x) => x.id === s.activeSpaceId);
+        const tab = s.tabs.find((t) => t.id === space?.activeTabId);
+        return tab?.lifecycle === "ready" && !tab.loading;
+      },
+      { timeout: 45_000 },
+    )
+    .toBe(true);
+  await page.waitForTimeout(1000);
+  await page.getByRole("button", { name: "Morph", exact: true }).click();
+  const view = page.locator("[data-testid='morph-view']:not([hidden])");
+  // No form and no notice: the skeleton appears and the request starts by itself.
+  await expect(view.getByTestId("morph-skeleton")).toBeVisible({ timeout: 5000 });
+  await expect(view.getByTestId("morph-continue")).toHaveCount(0);
+  await expect(view).not.toHaveAttribute("data-state", "idle", { timeout: 10_000 });
+  await expect(view).toHaveAttribute("data-state", /completed|failed/, { timeout: 60_000 });
 });

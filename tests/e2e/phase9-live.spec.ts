@@ -1,5 +1,13 @@
 import { expect, test } from "@playwright/test";
-import { captureWindow, inView, launch, snapshot, views } from "./helpers";
+import {
+  captureWindow,
+  chooseFocus,
+  inView,
+  launch,
+  snapshot,
+  submitMorph,
+  views,
+} from "./helpers";
 import { exerciseQueries, measureMorph } from "./morph-measure";
 
 const targets = [
@@ -69,10 +77,9 @@ test("P9 public single-tab generation and source fidelity", async () => {
     const mode = (label: string) => page.getByRole("button", { name: label, exact: true }).click();
     await mode("Morph");
     const surface = page.getByTestId("morph-view");
-    await surface.getByRole("textbox", { name: "Objective", exact: true }).fill(objective);
-    await surface.getByRole("checkbox").check();
+    await chooseFocus(surface, objective);
     const finish = await measureMorph(page, tab.id);
-    await surface.getByRole("button", { name: "Morph this page" }).click();
+    await submitMorph(surface);
     await expect
       .poll(() => surface.getAttribute("data-state"), { timeout: 90000 })
       .toMatch(/^(completed|cancelled|stale|failed)$/);
