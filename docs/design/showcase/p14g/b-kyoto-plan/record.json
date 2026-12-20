@@ -1,0 +1,104 @@
+{
+  "workflow": "b-kyoto-plan",
+  "origin": "live",
+  "batch": "AD-57",
+  "model": {
+    "analysis": "google/gemini-3.6-flash-free",
+    "generation": "google/gemini-4-neon-free"
+  },
+  "finishedAt": "2026-12-20T13:12:49.058Z",
+  "claimsBefore": 5,
+  "claimsUsed": 2,
+  "state": "completed",
+  "objective": "Help me organize a two-day visit using the information available on this page.",
+  "task": "plan",
+  "presentation": "overview",
+  "metrics": {
+    "analysis": {
+      "model": "google/gemini-3.6-flash-free",
+      "cache": "miss",
+      "evidence": "verified",
+      "attempts": 1,
+      "consumed": 6,
+      "durationMs": 2694.556125000001,
+      "estimated": {
+        "evidence": 10906,
+        "overhead": 7921,
+        "output": 2048
+      },
+      "usage": [
+        {
+          "prompt": 4274,
+          "completion": 206,
+          "total": 4480
+        }
+      ]
+    },
+    "model": "google/gemini-4-neon-free",
+    "usage": {
+      "prompt": 7633,
+      "completion": 2698,
+      "total": 10331
+    },
+    "consumed": 7,
+    "durationMs": 24664.296709
+  },
+  "diagnostics": [
+    {
+      "stage": "analysis",
+      "requested": "google/gemini-3.6-flash-free",
+      "returned": "google/gemini-3.6-flash-free",
+      "status": 201,
+      "providerCode": null,
+      "finish": "stop",
+      "interimChoices": 0,
+      "chunks": 0,
+      "characters": 685,
+      "maxTokens": 2048,
+      "promptBytes": 18827,
+      "firstContentMs": 2676.1706250000007,
+      "durationMs": 2676.1800839999996,
+      "termination": "stop",
+      "previewErrors": 0,
+      "parserError": null,
+      "usage": {
+        "prompt": 4274,
+        "completion": 206,
+        "total": 4480
+      }
+    },
+    {
+      "stage": "generation",
+      "requested": "google/gemini-4-neon-free",
+      "returned": "google/gemini-4-neon-free",
+      "status": 200,
+      "providerCode": null,
+      "finish": "stop",
+      "interimChoices": 30,
+      "chunks": 31,
+      "characters": 2759,
+      "maxTokens": 8192,
+      "promptBytes": 43543,
+      "firstContentMs": 17178.944917,
+      "durationMs": 21935.266292,
+      "termination": "stop",
+      "previewErrors": 3,
+      "parserError": null,
+      "usage": {
+        "prompt": 7633,
+        "completion": 2698,
+        "total": 10331
+      }
+    }
+  ],
+  "records": 24,
+  "limitations": ["partial-capture", "missing-values"],
+  "components": {
+    "planner": 1,
+    "explorer": 0,
+    "citations": 30,
+    "images": 7
+  },
+  "scheduleClaims": null,
+  "program": "root = Stack([Hero(\"Organizing a Two-Day Visit to Kyoto\",\"Kyoto was the capital of Japan for over a millennium, with temples and parks ringing the urban sprawl around Kyoto Station. Use the board below to arrange the places captured from this guide across two days.\",[\"e2\",\"e3\"],\"m1\"),Planner(\"Your Two Days in Kyoto\",\"Day\",2,[Topic(\"Temples and Parks\",\"Temples and parks ring the city center and hold much of Kyoto's hidden beauty.\",[\"e3\"]),Topic(\"Kinkaku-ji\",\"The Golden Pavilion of Kinkaku-ji.\",[\"e5\"],\"m3\"),Topic(\"Imperial Palace\",\"Free admission with English guides available; most applicants are accepted and early reservation is not usually necessary.\",[\"e21\"]),Topic(\"Sento Palace and Imperial Villas\",\"Free admission to Sento Imperial Palace, Katsura Villa, and Shugakuin Villa with Japanese-only tours and English pamphlets; highly competitive and often fills within the first few days of application.\",[\"e21\"]),Topic(\"Teramachi Street\",\"Covered shopping street off Shijo-dori with a two-floor manga store, a two-story Gamers branch, and a small two-story anime and collectables store.\",[\"e22\"])]),Section(\"Getting Around Kyoto\",[Insight(\"For two consecutive days, the Kyoto Sightseeing Card two-day pass costs ¥1700 for adults and ¥850 for children, covering unlimited travel on the subway, city buses, and part of the Kyoto bus route.\",[\"e16\"],\"key\"),Insight(\"The ¥700 bus-only day pass was discontinued at the end of September 2023; a one-day bus and subway pass is ¥1100 for adults and ¥550 for children under 12.\",[\"e20\"],\"caution\"),Facts(\"Passes, Cards, and Hubs\",[Fact(\"Sightseeing and Traffica cards\",\"e16\"),Fact(\"Subway one-day pass\",\"e18\"),Fact(\"Bus hubs and fares\",\"e20\")]),MediaText(\"m6\",[Paragraph(\"e17\")])]),Section(\"Booking Rules and Arrival\",[Insight(\"Online applications for Imperial Household Agency tours open on the first day of the month, three months before the preferred touring month; winter tours are less competitive, though gardens will not be as beautiful.\",[\"e21\"],\"caution\"),Facts(\"Getting In and Connecting\",[Fact(\"Buses from Tokyo\",\"e15\"),Fact(\"Public Wi-Fi\",\"e23\")])]),Section(\"Districts and Arrival Transit\",[Gallery([\"m2\",\"m4\",\"m5\"])]),Section(\"What This Capture Covers\",[Coverage()]),Disclosure(\"Full Source Passages\",[Article([\"e2\",\"e3\",\"e15\",\"e16\",\"e18\",\"e20\",\"e21\",\"e22\"])])])"
+}
