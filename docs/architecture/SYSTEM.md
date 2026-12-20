@@ -231,6 +231,16 @@ One outer JSON fence is accepted at the planning boundary. All validation follow
   - In unpackaged builds only, `MORPH_REPLAY_FILE` substitutes a deterministic replay for the Gateway behind the API port. Everything else runs for real, and metrics report zero consumption.
   - `MORPH_MEDIA_TRACE` exposes the production media policy to a test harness in main only.
 
+### Real-world benchmark (P14F, AD-53)
+
+- **Media.** The media port uses `net.request` with a manual redirect: the 3xx is returned and the resolver re-validates every hop, so redirecting CDNs work without weakening destination checks. Only displayable images register (no animated GIF, SVG original or icon-sized image). A record's own image is bound to its record.
+- **Context.** Structure retrieval includes the primary collection's records and the leading code examples, within bounded pack shares.
+- **Objectives and prefetch.** Automatic objectives are derived in main from the captured page type. Registered images are prefetched during inference.
+- **Source verification.** It runs serially, within the persistence queue bound.
+- **Plan contract.** Coverage evidence takes up to 32 ids, the same bound as groups.
+- **Diagnostics.** Generation traces carry `parserDetail`, an identifier-only label (component names or a text-rule name), never program text.
+- **Ledger.** `.p14f-budget`: 22 claims, requiring every earlier ledger exactly; ceiling 65 with the 65th as the reserve.
+
 ## Repository plan (future, not created by this pack)
 
 morph/

@@ -121,10 +121,7 @@
         "matched": 23
       }
     ],
-    "limitations": [
-      "partial-capture",
-      "missing-values"
-    ]
+    "limitations": ["partial-capture", "missing-values"]
   },
   "intent": {
     "pageKind": "article",
@@ -132,23 +129,15 @@
     "groups": [
       {
         "role": "topic",
-        "evidence": [
-          "e1",
-          "e2"
-        ]
+        "evidence": ["e1", "e2"]
       },
       {
         "role": "detail",
-        "evidence": [
-          "e4",
-          "e6"
-        ]
+        "evidence": ["e4", "e6"]
       },
       {
         "role": "context",
-        "evidence": [
-          "e21"
-        ]
+        "evidence": ["e21"]
       }
     ],
     "interactions": [],
@@ -164,51 +153,32 @@
         "right": "e6"
       }
     ],
-    "uncertainty": [
-      "incomplete"
-    ],
-    "unsupported": [
-      "missing-evidence"
-    ],
+    "uncertainty": ["incomplete"],
+    "unsupported": ["missing-evidence"],
     "pattern": "explainer",
-    "primary": [
-      "e1",
-      "e2"
-    ],
+    "primary": ["e1", "e2"],
     "stages": [],
-    "media": [
-      "m1"
-    ],
+    "media": ["m1"],
     "coverage": [
       {
         "requirement": "r1",
         "status": "supported",
-        "evidence": [
-          "e1",
-          "e2"
-        ]
+        "evidence": ["e1", "e2"]
       },
       {
         "requirement": "r2",
         "status": "supported",
-        "evidence": [
-          "e1",
-          "e2"
-        ]
+        "evidence": ["e1", "e2"]
       },
       {
         "requirement": "r3",
         "status": "partial",
-        "evidence": [
-          "e6"
-        ]
+        "evidence": ["e6"]
       },
       {
         "requirement": "r4",
         "status": "supported",
-        "evidence": [
-          "e1"
-        ]
+        "evidence": ["e1"]
       }
     ]
   },

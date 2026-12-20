@@ -22,3 +22,20 @@ Use unit tests for pure logic (normalization, ID/version/cancellation, retrieval
 - Browser switching and ordinary local controls must not incur LLM calls.
 - Collect capture duration, context token estimate, time to first valid UI, end-to-end generation latency, cancellation, parser errors and cache hits with redacted operational metadata; benchmark before promising numeric latency.
 - Bounded memory and capture budgets; responsiveness under multiple tabs; no continuous unbounded scroll. Respect provider quotas and report actual consumption.
+
+## Phase 14F results (20 December 2026, AD-53)
+
+These were run on the final P14F code on `phase-7-context`. See the [Phase 14F report](P14F_REPORT.md).
+
+| Command                                                                  | Result                                                                                        |
+| ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------- |
+| `pnpm run build`                                                         | Passed                                                                                        |
+| `pnpm run typecheck`                                                     | Passed                                                                                        |
+| `pnpm run lint`                                                          | Passed (42 existing warnings, 0 errors)                                                       |
+| `pnpm test`                                                              | 570 tests in 50 files passed                                                                  |
+| `pnpm run test:e2e`                                                      | 81 passed, 62 opt-in skipped                                                                  |
+| `pnpm run test:smoke`                                                    | 11 passed                                                                                     |
+| `pnpm run package:dir` then `playwright test tests/e2e/packaged.spec.ts` | 4 passed on a freshly built unsigned app; no `.env`, ledger or diagnostics file in `release/` |
+| `pnpm audit --prod`                                                      | No known vulnerabilities                                                                      |
+| `MORPH_PUBLIC_COMPAT=1 … p14f-preflight.spec.ts`                         | Zero-Gateway preflight of the candidate sites                                                 |
+| `MORPH_P14F_LIVE=1 … p14f-live.spec.ts`                                  | Live benchmark: 6 of 9 sites completed; P14F 21/22 claims, combined 63/65                     |

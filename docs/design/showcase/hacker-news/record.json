@@ -144,11 +144,7 @@
         "matched": 0
       }
     ],
-    "limitations": [
-      "missing-values",
-      "mixed-units",
-      "requirement-unmatched"
-    ]
+    "limitations": ["missing-values", "mixed-units", "requirement-unmatched"]
   },
   "intent": {
     "pageKind": "listing",
@@ -156,53 +152,22 @@
     "groups": [
       {
         "role": "entity",
-        "evidence": [
-          "e1.2",
-          "e1.0",
-          "e1.4",
-          "e1.6",
-          "e1.8",
-          "e1.9"
-        ]
+        "evidence": ["e1.2", "e1.0", "e1.4", "e1.6", "e1.8", "e1.9"]
       },
       {
         "role": "entity",
-        "evidence": [
-          "e2.2",
-          "e2.0",
-          "e2.6",
-          "e2.8",
-          "e2.9"
-        ]
+        "evidence": ["e2.2", "e2.0", "e2.6", "e2.8", "e2.9"]
       },
       {
         "role": "entity",
-        "evidence": [
-          "e3.2",
-          "e3.0",
-          "e3.4",
-          "e3.6",
-          "e3.8",
-          "e3.9"
-        ]
+        "evidence": ["e3.2", "e3.0", "e3.4", "e3.6", "e3.8", "e3.9"]
       },
       {
         "role": "entity",
-        "evidence": [
-          "e4.2",
-          "e4.0",
-          "e4.4",
-          "e4.6",
-          "e4.8",
-          "e4.9"
-        ]
+        "evidence": ["e4.2", "e4.0", "e4.4", "e4.6", "e4.8", "e4.9"]
       }
     ],
-    "interactions": [
-      "filter",
-      "sort",
-      "inspect-source"
-    ],
+    "interactions": ["filter", "sort", "inspect-source"],
     "relationships": [
       {
         "intent": "compare",
@@ -235,39 +200,22 @@
         "right": "e4.6"
       }
     ],
-    "uncertainty": [
-      "incomplete"
-    ],
+    "uncertainty": ["incomplete"],
     "unsupported": [],
     "pattern": "collection",
-    "primary": [
-      "e1.2",
-      "e2.2",
-      "e3.2",
-      "e4.2"
-    ],
+    "primary": ["e1.2", "e2.2", "e3.2", "e4.2"],
     "stages": [],
     "media": [],
     "coverage": [
       {
         "requirement": "r1",
         "status": "supported",
-        "evidence": [
-          "e1.2",
-          "e2.2",
-          "e3.2",
-          "e4.2"
-        ]
+        "evidence": ["e1.2", "e2.2", "e3.2", "e4.2"]
       },
       {
         "requirement": "r2",
         "status": "supported",
-        "evidence": [
-          "e1.2",
-          "e2.2",
-          "e3.2",
-          "e4.2"
-        ]
+        "evidence": ["e1.2", "e2.2", "e3.2", "e4.2"]
       },
       {
         "requirement": "r3",
@@ -297,15 +245,7 @@
       {
         "requirement": "r4",
         "status": "supported",
-        "evidence": [
-          "e1.6",
-          "e1.9",
-          "e2.6",
-          "e3.6",
-          "e3.9",
-          "e4.6",
-          "e4.9"
-        ]
+        "evidence": ["e1.6", "e1.9", "e2.6", "e3.6", "e3.9", "e4.6", "e4.9"]
       }
     ]
   },

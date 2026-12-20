@@ -102,3 +102,9 @@ ADR-001 to ADR-008 and AD-01 to AD-25 in LOCK.md, plus the architect-specified b
     - Whether the Refine row and the spaces row should move off the bottom edge (an HIG trade-off kept for the owner's reference layout).
     - Tinting Settings and the palette with the active space (they render outside the shell root today).
     - A bounded live allowance to confirm Morph's no-form start and generated quality on real pages.
+41. **Phase 14F recorded on 2026-12-20 under AD-53.** See the [Phase 14F report](../engineering/P14F_REPORT.md). The owner adopted Neon as the fixed generation model for P14F (item 39, first point), but its adoption as the production default is still open. Open for owner decision:
+    - Claims to rerun GitHub with the coverage fix, and to retry Reddit or a replacement discussion site. Structure and text rejections are now named.
+    - Whether sampled collections must be framed explicitly as samples (design-policy rule). The Hacker News comparison read as if it covered the whole page.
+    - Whether product category pages should be typed `listing`. IKEA was `mixed` and got the default "Understand" objective.
+    - Whether the browser's dark appearance should reach web content. No original page rendered dark in the captures.
+    - The Wikipedia "planethood" paraphrase error: whether fidelity review should gain a deterministic check for negation and contrast terms.

@@ -121,9 +121,7 @@
         "matched": 20
       }
     ],
-    "limitations": [
-      "partial-capture"
-    ]
+    "limitations": ["partial-capture"]
   },
   "intent": {
     "pageKind": "code",
@@ -131,34 +129,18 @@
     "groups": [
       {
         "role": "topic",
-        "evidence": [
-          "e1",
-          "e15"
-        ]
+        "evidence": ["e1", "e15"]
       },
       {
         "role": "detail",
-        "evidence": [
-          "e8",
-          "e10",
-          "e11",
-          "e12",
-          "e14"
-        ]
+        "evidence": ["e8", "e10", "e11", "e12", "e14"]
       },
       {
         "role": "detail",
-        "evidence": [
-          "e17",
-          "e18",
-          "e19",
-          "e20"
-        ]
+        "evidence": ["e17", "e18", "e19", "e20"]
       }
     ],
-    "interactions": [
-      "inspect-source"
-    ],
+    "interactions": ["inspect-source"],
     "relationships": [
       {
         "intent": "group",
@@ -194,62 +176,29 @@
     "uncertainty": [],
     "unsupported": [],
     "pattern": "explainer",
-    "primary": [
-      "e1",
-      "e8",
-      "e10",
-      "e11",
-      "e12",
-      "e14",
-      "e18",
-      "e20"
-    ],
+    "primary": ["e1", "e8", "e10", "e11", "e12", "e14", "e18", "e20"],
     "stages": [],
     "media": [],
     "coverage": [
       {
         "requirement": "r1",
         "status": "supported",
-        "evidence": [
-          "e1",
-          "e8",
-          "e10",
-          "e11",
-          "e12",
-          "e14",
-          "e18",
-          "e20"
-        ]
+        "evidence": ["e1", "e8", "e10", "e11", "e12", "e14", "e18", "e20"]
       },
       {
         "requirement": "r2",
         "status": "supported",
-        "evidence": [
-          "e1",
-          "e14",
-          "e15"
-        ]
+        "evidence": ["e1", "e14", "e15"]
       },
       {
         "requirement": "r3",
         "status": "supported",
-        "evidence": [
-          "e8",
-          "e10",
-          "e11",
-          "e12",
-          "e14"
-        ]
+        "evidence": ["e8", "e10", "e11", "e12", "e14"]
       },
       {
         "requirement": "r4",
         "status": "supported",
-        "evidence": [
-          "e17",
-          "e18",
-          "e19",
-          "e20"
-        ]
+        "evidence": ["e17", "e18", "e19", "e20"]
       }
     ]
   },

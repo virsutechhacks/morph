@@ -114,10 +114,7 @@
         "matched": 24
       }
     ],
-    "limitations": [
-      "partial-capture",
-      "requirement-unmatched"
-    ]
+    "limitations": ["partial-capture", "requirement-unmatched"]
   },
   "intent": {
     "pageKind": "empty",
@@ -125,19 +122,13 @@
     "groups": [
       {
         "role": "context",
-        "evidence": [
-          "e8"
-        ]
+        "evidence": ["e8"]
       }
     ],
     "interactions": [],
     "relationships": [],
-    "uncertainty": [
-      "missing"
-    ],
-    "unsupported": [
-      "missing-evidence"
-    ],
+    "uncertainty": ["missing"],
+    "unsupported": ["missing-evidence"],
     "pattern": "explainer",
     "primary": [],
     "stages": [],

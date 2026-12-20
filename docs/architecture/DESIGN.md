@@ -235,3 +235,10 @@ The browser is quiet, precise and personal; the page or Morph result is the focu
 - **Accessibility.** Native radios and switches, named icon controls with tooltips, visible focus, no state carried by colour alone, light plates behind favicons in dark mode, and Increase Contrast support.
 
 See the [Phase 14E report](../engineering/P14E_REPORT.md).
+
+## 13. Benchmark-driven design policy (AD-53, morph-design-v3)
+
+- **Examples.** The generation prompt carries validated examples fitted to the plan: collections, documentation, research briefings and discussions, alongside the explainer and comparison examples. The structure is chosen from page semantics, never from the domain.
+- **Images.** Record images (products, posters) appear only on the component that cites their record, with their own proportions.
+- **Code.** Captured code renders as a monospaced, scrollable block.
+- **Evidence.** Live results and captures are in the [showcase](../design/showcase/MANIFEST.md).

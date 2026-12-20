@@ -121,9 +121,7 @@
         "matched": 18
       }
     ],
-    "limitations": [
-      "missing-values"
-    ]
+    "limitations": ["missing-values"]
   },
   "intent": {
     "pageKind": "listing",
@@ -131,39 +129,18 @@
     "groups": [
       {
         "role": "topic",
-        "evidence": [
-          "e2",
-          "e3",
-          "e9"
-        ]
+        "evidence": ["e2", "e3", "e9"]
       },
       {
         "role": "detail",
-        "evidence": [
-          "e10",
-          "e11",
-          "e12",
-          "e13"
-        ]
+        "evidence": ["e10", "e11", "e12", "e13"]
       },
       {
         "role": "qualification",
-        "evidence": [
-          "e14",
-          "e15",
-          "e16",
-          "e17",
-          "e18",
-          "e20",
-          "e21"
-        ]
+        "evidence": ["e14", "e15", "e16", "e17", "e18", "e20", "e21"]
       }
     ],
-    "interactions": [
-      "filter",
-      "select",
-      "inspect-source"
-    ],
+    "interactions": ["filter", "select", "inspect-source"],
     "relationships": [
       {
         "intent": "group",
@@ -186,32 +163,17 @@
         "right": "e21"
       }
     ],
-    "uncertainty": [
-      "incomplete"
-    ],
-    "unsupported": [
-      "missing-evidence"
-    ],
+    "uncertainty": ["incomplete"],
+    "unsupported": ["missing-evidence"],
     "pattern": "collection",
-    "primary": [
-      "e3",
-      "e9"
-    ],
+    "primary": ["e3", "e9"],
     "stages": [],
-    "media": [
-      "m1",
-      "m2",
-      "m3"
-    ],
+    "media": ["m1", "m2", "m3"],
     "coverage": [
       {
         "requirement": "r1",
         "status": "partial",
-        "evidence": [
-          "e2",
-          "e3",
-          "e9"
-        ]
+        "evidence": ["e2", "e3", "e9"]
       },
       {
         "requirement": "r2",
