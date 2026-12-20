@@ -263,4 +263,11 @@ test("P14D allows six attempts only after all 36 earlier claims, keeping the 43r
   expect(() => fix().claim()).toThrow();
   // 63 + 9 = 72 of 73 combined: the 73rd attempt stays the protected reserve.
   expect([...all, p14f, p14fc].reduce((n, d) => n + readdirSync(d).length, 0)).toBe(72);
+  // AD-55: seven rerun claims after exactly nine correction claims, under a ceiling of 80.
+  const p14fr = join(p9, "..", ".p14fr-budget");
+  const again = () => new Budget(p14fr, "p14fr");
+  mkdirSync(p14fr, { mode: 0o700 });
+  expect(Array.from({ length: 7 }, () => again().claim())).toEqual([1, 2, 3, 4, 5, 6, 7]);
+  expect(() => again().claim()).toThrow();
+  expect([...all, p14f, p14fc, p14fr].reduce((n, d) => n + readdirSync(d).length, 0)).toBe(79);
 });

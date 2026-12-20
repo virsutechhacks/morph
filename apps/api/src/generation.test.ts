@@ -209,7 +209,7 @@ test("workspace streams validate every source, and earlier phase flags no longer
   }
 });
 
-test("Morph and workspaces share the nine correction claims and retain rejected plans privately", async ({
+test("Morph and workspaces share the seven rerun claims and retain rejected plans privately", async ({
   onTestFinished,
 }) => {
   const root = mkdtempSync(join(tmpdir(), "morph-p14fc-api-"));
@@ -224,13 +224,14 @@ test("Morph and workspaces share the nine correction claims and retain rejected 
     [".p14-budget", 7],
     [".p14d-budget", 6],
     [".p14f-budget", 21],
+    [".p14fc-budget", 9],
   ] as const;
   for (const [name, count] of earlier) {
     mkdirSync(join(root, name));
     for (let n = 1; n <= count; n++) writeFileSync(join(root, name, String(n)), "", { flag: "wx" });
   }
-  mkdirSync(join(root, ".p14fc-budget"));
-  const dir = join(root, ".p14fc-budget");
+  mkdirSync(join(root, ".p14fr-budget"));
+  const dir = join(root, ".p14fr-budget");
   const claims: number[] = [];
   const rejected = JSON.stringify({ ...draft, groups: [{ role: "topic", evidence: ["e99"] }] });
   let first = true;
@@ -273,16 +274,18 @@ test("Morph and workspaces share the nine correction claims and retain rejected 
   await expect(run("morph", { MORPH_P14D_AUTHORIZED: "yes" })).rejects.toBeTruthy();
   // AD-54 supersedes AD-53: neither does the P14F flag.
   await expect(run("morph", { MORPH_P14F_AUTHORIZED: "yes" })).rejects.toBeTruthy();
+  // AD-55 supersedes AD-54: neither does the correction flag.
+  await expect(run("morph", { MORPH_P14FC_AUTHORIZED: "yes" })).rejects.toBeTruthy();
   expect(claims).toEqual([]);
-  const authorized = { MORPH_P14FC_AUTHORIZED: "yes" } as const;
-  // Start with six previous attempts, leaving room for an analysis, its repair and a generation.
-  for (let n = 1; n <= 6; n++) writeFileSync(join(dir, String(n)), "", { flag: "wx" });
+  const authorized = { MORPH_P14FR_AUTHORIZED: "yes" } as const;
+  // Start with four previous attempts, leaving room for an analysis, its repair and a generation.
+  for (let n = 1; n <= 4; n++) writeFileSync(join(dir, String(n)), "", { flag: "wx" });
   await run("morph", authorized);
   await expect(run("workspace", authorized)).rejects.toMatchObject({
     code: "gateway.budget_exhausted",
   });
-  expect(claims).toEqual([7, 8, 9]);
-  expect(readdirSync(dir)).toHaveLength(9);
+  expect(claims).toEqual([5, 6, 7]);
+  expect(readdirSync(dir)).toHaveLength(7);
   for (const [name, count] of earlier) expect(readdirSync(join(root, name))).toHaveLength(count);
   // The rejected response is retained once, readable only by the user, with its reasons.
   const diagnostics = join(root, ".planning-diagnostics");
@@ -304,7 +307,7 @@ test("a packaged build given a benchmark ledger spends its restart-safe claims, 
 }) => {
   const root = mkdtempSync(join(tmpdir(), "morph-p14fc-packaged-"));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
-  const dir = join(root, ".p14fc-budget");
+  const dir = join(root, ".p14fr-budget");
   mkdirSync(dir);
   const calls: number[] = [];
   vi.mocked(gateway).mockReturnValue(async () => {
@@ -354,16 +357,17 @@ test("a packaged build given a benchmark ledger spends its restart-safe claims, 
     [".p14-budget", 7],
     [".p14d-budget", 6],
     [".p14f-budget", 21],
+    [".p14fc-budget", 9],
   ] as const) {
     mkdirSync(join(root, name));
     for (let n = 1; n <= count; n++) writeFileSync(join(root, name, String(n)), "", { flag: "wx" });
   }
-  // Three earlier correction attempts leave room for exactly three Morph workflows.
-  for (let n = 1; n <= 3; n++) writeFileSync(join(dir, String(n)), "", { flag: "wx" });
+  // One earlier rerun attempt leaves room for exactly three Morph workflows.
+  writeFileSync(join(dir, "1"), "", { flag: "wx" });
   for (let n = 0; n < 3; n++) await run();
   await expect(run()).rejects.toMatchObject({ code: "gateway.budget_exhausted" });
-  expect(calls).toEqual([4, 5, 6, 7, 8, 9]);
-  expect(readdirSync(dir)).toHaveLength(9);
+  expect(calls).toEqual([2, 3, 4, 5, 6, 7]);
+  expect(readdirSync(dir)).toHaveLength(7);
 });
 
 test("cancelling during streaming aborts the upstream request promptly (P13-04)", async () => {

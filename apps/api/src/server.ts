@@ -64,13 +64,14 @@ export function buildServer({
   // AD-51 supersedes AD-50: development dispatch spends only the six P14D claims.
   // AD-53 supersedes AD-51: development dispatch spends only the 22 P14F claims.
   // AD-54 supersedes AD-53: development dispatch spends only the nine correction claims.
-  const paused = !!devEnvFile && config.MORPH_P14FC_AUTHORIZED !== "yes";
+  // AD-55 supersedes AD-54: development dispatch spends only the seven rerun claims.
+  const paused = !!devEnvFile && config.MORPH_P14FR_AUTHORIZED !== "yes";
   const generationPaused = paused;
   const workspacePaused = paused;
   const ledger = devEnvFile ? dirname(devEnvFile) : benchmarkLedger;
   if (!paused) {
     const budget = ledger
-      ? new Budget(join(ledger, ".p14fc-budget"), "p14fc")
+      ? new Budget(join(ledger, ".p14fr-budget"), "p14fr")
       : new SessionBudget();
     const rejections = ledger ? planningLog(join(ledger, ".planning-diagnostics")) : undefined;
     registerGeneration(app, config, budget, credential, rejections);

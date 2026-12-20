@@ -39,16 +39,23 @@ const sites = [
   { slug: "arxiv", name: "arXiv", url: "https://arxiv.org/abs/1706.03762" },
   { slug: "reddit", name: "Reddit", url: "https://www.reddit.com/r/programming/top/?t=year" },
 ];
-const corrections = process.env.MORPH_P14F_CORRECTIONS === "1";
+// "1": the AD-54 correction ledger; "2": the AD-55 rerun ledger (same corrected/ captures).
+const corrections =
+  process.env.MORPH_P14F_CORRECTIONS === "1" || process.env.MORPH_P14F_CORRECTIONS === "2";
+const rerun = process.env.MORPH_P14F_CORRECTIONS === "2";
 const only = process.env.MORPH_P14F_SITES?.split(",").filter(Boolean);
 // Sites run in the order requested.
 const chosen = only ? only.flatMap((slug) => sites.filter((s) => s.slug === slug)) : sites;
 const showcase = resolve(import.meta.dirname, "../../docs/design/showcase");
 const ledger = resolve(
   import.meta.dirname,
-  corrections ? "../../apps/api/.p14fc-budget" : "../../apps/api/.p14f-budget",
+  rerun
+    ? "../../apps/api/.p14fr-budget"
+    : corrections
+      ? "../../apps/api/.p14fc-budget"
+      : "../../apps/api/.p14f-budget",
 );
-const allowance = corrections ? 9 : 22;
+const allowance = rerun ? 7 : corrections ? 9 : 22;
 // Evidence dumps for factual review stay outside the repository and test-results (P14D lesson).
 const review = process.env.MORPH_P14F_REVIEW_DIR;
 const NEON = "google/gemini-4-neon-free";
@@ -63,9 +70,11 @@ let halted: string | null = null;
 test.beforeAll(async () => {
   ({ app, page } = await launch(
     undefined,
-    corrections
-      ? { MORPH_P14FC_AUTHORIZED: "yes", MORPH_P14F_GENERATION_MODEL: NEON }
-      : { MORPH_P14F_AUTHORIZED: "yes", MORPH_P14F_GENERATION_MODEL: NEON },
+    rerun
+      ? { MORPH_P14FR_AUTHORIZED: "yes", MORPH_P14F_GENERATION_MODEL: NEON }
+      : corrections
+        ? { MORPH_P14FC_AUTHORIZED: "yes", MORPH_P14F_GENERATION_MODEL: NEON }
+        : { MORPH_P14F_AUTHORIZED: "yes", MORPH_P14F_GENERATION_MODEL: NEON },
     "public",
   ));
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(1440, 900));
@@ -156,7 +165,7 @@ for (const site of chosen)
       site: site.name,
       url: site.url,
       origin: "live",
-      ...(corrections ? { batch: "AD-54 corrections" } : {}),
+      ...(corrections ? { batch: rerun ? "AD-55 rerun" : "AD-54 corrections" } : {}),
       model: { analysis: FLASH, generation: NEON },
       startedAt: new Date().toISOString(),
       claimsBefore: before,

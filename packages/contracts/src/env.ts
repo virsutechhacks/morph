@@ -32,6 +32,8 @@ function backendSchema() {
     MORPH_P14F_GENERATION_MODEL: generationModelSchema.optional(),
     /** AD-54: process-scoped authorization of the nine Phase 14F correction claims. */
     MORPH_P14FC_AUTHORIZED: z.literal("yes").optional(),
+    /** AD-55: process-scoped authorization of the seven correction rerun claims. */
+    MORPH_P14FR_AUTHORIZED: z.literal("yes").optional(),
     /** AD-51: process-scoped generation model for P14D, never persisted beside a key. */
     MORPH_P14D_GENERATION_MODEL: generationModelSchema.optional(),
     /** AD-51: a second free generation model benchmarked on the same validated plan. */
