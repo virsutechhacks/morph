@@ -33,7 +33,12 @@ describe("preferences repository", () => {
     };
     writeFileSync(path, JSON.stringify({ version: 2, theme: "light", browser: v2Browser }));
     const service = new PreferencesService(new JsonPreferencesRepository(path));
-    expect(service.browser).toEqual(v2Browser);
+    // P14E sections the v2 file never had come from the defaults.
+    expect(service.browser).toEqual({
+      ...v2Browser,
+      appearance: defaultBrowserPreferences.appearance,
+      morph: defaultBrowserPreferences.morph,
+    });
   });
 
   test("new profiles default to Google and persist only explicit choices", () => {
@@ -58,6 +63,54 @@ describe("preferences repository", () => {
     expect(
       combineChoices({ search: { engine: "brave" } }, { sidebar: { collapsed: true } }),
     ).toEqual({ search: { engine: "brave" }, sidebar: { collapsed: true } });
+  });
+
+  test("P14E: a v3 file from before Phase 14E loads with safe appearance and notice defaults", () => {
+    const path = join(dir(), "preferences.json");
+    writeFileSync(
+      path,
+      JSON.stringify({ version: 3, theme: "dark", browser: { sidebar: { width: 300 } } }),
+    );
+    const service = new PreferencesService(new JsonPreferencesRepository(path));
+    expect(service.browser.appearance).toEqual({ spaces: {} });
+    expect(service.browser.morph).toEqual({ disclosureAcknowledged: false });
+    expect(service.browser.sidebar.width).toBe(300);
+  });
+
+  test("P14E: space appearance is stored as one bounded, validated map", () => {
+    const path = join(dir(), "preferences.json");
+    const service = new PreferencesService(new JsonPreferencesRepository(path));
+    const sage = { palette: "sage", custom: null, gradient: true, intensity: 70 } as const;
+    service.patchBrowser({ appearance: { spaces: { space_abcdef1: sage } } });
+    service.patchBrowser({ morph: { disclosureAcknowledged: true } });
+    expect(stored(path).browser).toEqual({
+      appearance: { spaces: { space_abcdef1: sage } },
+      morph: { disclosureAcknowledged: true },
+    });
+    // The map is replaced as a whole, so pruned spaces disappear.
+    service.patchBrowser({ appearance: { spaces: {} } });
+    expect(service.browser.appearance.spaces).toEqual({});
+    const custom = {
+      palette: "custom",
+      custom: "#7B61FF",
+      gradient: false,
+      intensity: 40,
+    } as const;
+    service.patchBrowser({ appearance: { spaces: { space_abcdef1: custom } } });
+    expect(service.browser.appearance.spaces.space_abcdef1).toEqual(custom);
+    for (const bad of [
+      { palette: "custom", custom: null, gradient: false, intensity: 40 },
+      { palette: "custom", custom: "#12345", gradient: false, intensity: 40 },
+      { palette: "sage", custom: null, gradient: false, intensity: -1 },
+    ])
+      expect(() =>
+        service.patchBrowser({ appearance: { spaces: { space_abcdef1: bad as never } } }),
+      ).toThrow();
+    const many = Object.fromEntries(
+      Array.from({ length: 33 }, (_, i) => [`space_${String(i).padStart(6, "0")}`, sage]),
+    );
+    expect(() => service.patchBrowser({ appearance: { spaces: many } })).toThrow();
+    expect(service.browser.appearance.spaces.space_abcdef1).toEqual(custom);
   });
 
   test("quarantines corrupt files and falls back to defaults", () => {

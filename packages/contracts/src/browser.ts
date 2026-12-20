@@ -202,6 +202,10 @@ export const uiCommandSchema = z.enum([
   "toggle-sidebar",
   "open-settings",
   "rename-space",
+  /** P14E: View menu equivalents of toolbar and sidebar controls. */
+  "toggle-morph",
+  "space-appearance",
+  "new-workspace",
   /** Development builds only: the Semantic Page Graph inspector (AD-42). */
   "toggle-graph-inspector",
 ]);

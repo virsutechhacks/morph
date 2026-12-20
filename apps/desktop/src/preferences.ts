@@ -17,10 +17,11 @@ import { z } from "zod";
 import { JsonFile } from "./json-file.js";
 
 const v1Schema = z.object({ version: z.literal(1), theme: themePreferenceSchema });
+/** v2 predates P14E: its browser section has exactly these three groups. */
 const v2Schema = z.object({
   version: z.literal(2),
   theme: themePreferenceSchema,
-  browser: browserPreferencesSchema,
+  browser: browserPreferencesSchema.pick({ sidebar: true, search: true, startup: true }),
 });
 /** v3 stores explicit choices only (AD-37). Auto Morph is optional and absent means off (AD-47). */
 const v3Schema = z.object({
@@ -77,6 +78,8 @@ export function mergePreferences(
     sidebar: { ...current.sidebar, ...patch.sidebar },
     search: { ...current.search, ...patch.search },
     startup: { ...current.startup, ...patch.startup },
+    appearance: { spaces: patch.appearance?.spaces ?? current.appearance.spaces },
+    morph: { ...current.morph, ...patch.morph },
   });
 }
 
@@ -95,6 +98,8 @@ export function combineChoices(
     sidebar: section(chosen.sidebar, patch.sidebar),
     search: section(chosen.search, patch.search),
     startup: section(chosen.startup, patch.startup),
+    appearance: section(chosen.appearance, patch.appearance),
+    morph: section(chosen.morph, patch.morph),
   });
 }
 
