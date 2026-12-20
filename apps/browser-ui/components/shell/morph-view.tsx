@@ -140,6 +140,12 @@ function MorphView({ tab, visible }: { tab: TabSnapshot; visible: boolean }) {
   const refineNonce = useShell((s) => s.refineNonce);
   const setMorphActivity = useShell((s) => s.setMorphActivity);
   const latest = useRef<MorphEvent | undefined>(undefined);
+  /**
+   * P14G atomic refinement: the last completed result. A refinement in progress never replaces
+   * it; main either commits the new result or restores this one.
+   */
+  const committedRef = useRef<MorphEvent | undefined>(undefined);
+  const [committed, setCommitted] = useState<MorphEvent>();
   const heard = useRef(0);
   const [silent, setSilent] = useState<string | null>(null);
   const content = useRef<HTMLDivElement>(null);
@@ -171,25 +177,56 @@ function MorphView({ tab, visible }: { tab: TabSnapshot; visible: boolean }) {
         )
           return;
         const old = latest.current;
+        const kept = committedRef.current;
         if (
           next.state === "capturing" &&
           next.sequence === 1 &&
           next.generationId !== old?.generationId
         ) {
           latest.current = next;
+        } else if (
+          kept &&
+          old &&
+          next.generationId === kept.generationId &&
+          next.generationId !== old.generationId
+        ) {
+          // Main restored the kept result after a refinement ended, or found it stale (P14G).
+          if (next.sequence <= kept.sequence) return;
+          if (next.state === "completed" && (!next.reused || next.program !== kept.program)) return;
+          if (next.state !== "completed" && next.state !== "stale") return;
+          if (next.pack && kept.pack && kept.pack.requestId !== next.pack.requestId) return;
+          latest.current = { ...kept, ...next };
         } else {
           if (
             !old ||
             next.generationId !== old.generationId ||
             next.sequence !== old.sequence + 1 ||
-            ["failed", "cancelled", "stale"].includes(old.state) ||
-            (old.captureRevision && old.captureRevision !== next.captureRevision)
+            ["failed", "cancelled", "stale"].includes(old.state)
           )
             return;
+          // A newer capture revision is accepted only with the same request carried onto it:
+          // main proved the evidence unchanged (P14G rebase). Anything else stays rejected.
+          if (old.captureRevision && old.captureRevision !== next.captureRevision) {
+            const carried =
+              next.captureRevision > old.captureRevision &&
+              !!next.pack &&
+              !!old.pack &&
+              next.pack.requestId === old.pack.requestId &&
+              (next.state !== "completed" || (!!next.reused && next.program === old.program));
+            if (!carried) return;
+          }
           if (next.pack && old.pack && old.pack.requestId !== next.pack.requestId) return;
           if (next.state === "completed" && !next.program && old.state !== "loading") return;
           latest.current = { ...old, ...next };
           if (next.state === "failed" || next.state === "cancelled") latest.current = next;
+        }
+        const now = latest.current;
+        if (now?.state === "completed" && now.program && now.pack) {
+          committedRef.current = now;
+          setCommitted(now);
+        } else if (now && kept && now.generationId === kept.generationId && now.state === "stale") {
+          committedRef.current = undefined;
+          setCommitted(undefined);
         }
         heard.current = Date.now();
         // Pipeline timings stay available to diagnostics, never in the normal view.
@@ -364,7 +401,14 @@ function MorphView({ tab, visible }: { tab: TabSnapshot; visible: boolean }) {
     start(automatic, true);
   };
   const retry = () => (objective.trim() ? start(objective.trim()) : start(automatic, true));
-  const terminal = stalled || (event && ["failed", "cancelled", "stale"].includes(event.state));
+  // P14G: a refinement in progress, or one that just ended, shows the kept result meanwhile.
+  const kept =
+    committed && event && committed.generationId !== event.generationId ? committed : null;
+  const refining = !!kept && busyNow;
+  const previewing = refining && !!event?.program && event.state === "streaming";
+  const ending = !!kept && !!event && ["failed", "cancelled"].includes(event.state);
+  const terminal =
+    !ending && (stalled || (event && ["failed", "cancelled", "stale"].includes(event.state)));
   let origin: string | null = null;
   try {
     origin = tab.url?.startsWith("https:") ? new URL(tab.url).origin : null;
@@ -578,6 +622,7 @@ function MorphView({ tab, visible }: { tab: TabSnapshot; visible: boolean }) {
                   />
                 ) : (
                   !busy &&
+                  !ending &&
                   event.message && (
                     <div className="mv-status" role="status">
                       <span>
@@ -587,39 +632,77 @@ function MorphView({ tab, visible }: { tab: TabSnapshot; visible: boolean }) {
                     </div>
                   )
                 )}
+                {(refining || ending) && (
+                  <div className="mv-refining" role="status" data-testid="refining">
+                    <span>
+                      {ending
+                        ? event.state === "cancelled"
+                          ? "Refinement stopped. Your previous result is unchanged."
+                          : "The refinement could not be completed. Your previous result is unchanged."
+                        : previewing
+                          ? "Preview of the refinement. It replaces your result only once it is complete and checked."
+                          : `Refining: “${event.pack?.objective ?? objective}”. Your current result stays until the new one is ready.`}
+                    </span>
+                    {refining && (
+                      <button type="button" onClick={cancel}>
+                        Stop
+                      </button>
+                    )}
+                  </div>
+                )}
                 {busy &&
+                  !kept &&
                   event.state !== "loading" &&
                   !(event.program && event.state === "streaming") && (
                     <MorphSkeleton blocks={profile.blocks} />
                   )}
-                {pack &&
+                {/* Results share one keyed list: a kept result keeps its local state while a
+                    refinement runs and when it is restored (P14G). */}
+                {[
+                  ...(kept?.program && kept.pack ? [{ shown: kept, live: false }] : []),
+                  ...(pack &&
                   event.program &&
-                  ["streaming", "completed", "loading", "stale"].includes(event.state) && (
-                    <RenderBoundary key={event.generationId}>
-                      <Generated
-                        enabled={enabled}
-                        streaming={event.state === "streaming"}
-                        program={(showCandidate && event.benchmark?.program) || event.program}
-                        records={pack.records}
-                        sources={surfaceSources(pack)}
-                        collections={collections}
-                        inspect={setInspect}
-                        open={(alias) =>
-                          open(
-                            alias,
-                            resolveItem(pack.records, alias, collections).target
-                              ? "target"
-                              : "source",
-                          )
-                        }
-                        load={load}
-                        media={media}
-                        {...(event.intent ? { intent: event.intent } : {})}
-                        {...(pack.requirements ? { requirements: pack.requirements } : {})}
-                      />
+                  ["streaming", "completed", "loading", "stale"].includes(event.state)
+                    ? [{ shown: event, live: true }]
+                    : []),
+                ].map(({ shown, live }) => {
+                  const data = shown.pack;
+                  const program = shown.program;
+                  if (!data || !program) return null;
+                  const items = shown.collections ?? [];
+                  const preview = live && !!kept;
+                  return (
+                    <RenderBoundary key={shown.generationId}>
+                      <div
+                        className={preview ? "mv-preview" : "mv-result"}
+                        hidden={!live && previewing}
+                        data-testid={preview ? "morph-preview" : undefined}
+                      >
+                        {preview && <p className="mv-sr">Preview, not yet checked.</p>}
+                        <Generated
+                          enabled={live && enabled}
+                          streaming={shown.state === "streaming"}
+                          program={(live && showCandidate && shown.benchmark?.program) || program}
+                          records={data.records}
+                          sources={surfaceSources(data)}
+                          collections={items}
+                          inspect={setInspect}
+                          open={(alias) =>
+                            open(
+                              alias,
+                              resolveItem(data.records, alias, items).target ? "target" : "source",
+                            )
+                          }
+                          load={load}
+                          media={media}
+                          {...(shown.intent ? { intent: shown.intent } : {})}
+                          {...(data.requirements ? { requirements: data.requirements } : {})}
+                        />
+                      </div>
                     </RenderBoundary>
-                  )}
-                {event.state === "streaming" && event.program && (
+                  );
+                })}
+                {event.state === "streaming" && event.program && !kept && (
                   <MorphSkeleton
                     blocks={profile.blocks}
                     offset={Math.min(rendered, profile.blocks.length - 1)}

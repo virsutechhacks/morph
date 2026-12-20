@@ -72,8 +72,8 @@ const copy = {
     body: "Your page is unchanged. Try again, or keep reading the original.",
   },
   cancelled: {
-    title: "Stopped",
-    body: "Nothing was changed. You can start again whenever you like.",
+    title: "Morph stopped",
+    body: "No interface was built. The original page is unchanged, and you can start again whenever you like.",
   },
   stale: {
     title: "The page changed",

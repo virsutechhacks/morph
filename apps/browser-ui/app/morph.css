@@ -1045,3 +1045,35 @@
   font: 400 12px / 17px var(--morph-font-system);
   color: var(--morph-text-secondary-chrome);
 }
+/* P14G atomic refinement: the kept result stays readable while a refinement runs. */
+.mv-refining {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding: 8px 12px;
+  border: 1px solid var(--morph-border);
+  border-radius: var(--morph-radius-control);
+  background: var(--morph-sidebar);
+  color: var(--morph-text-secondary);
+  font-size: 13px;
+}
+.mv-preview {
+  position: relative;
+  padding: 16px;
+  border: 1px dashed var(--morph-border);
+  border-radius: var(--morph-radius-popover);
+}
+.mv-preview::before {
+  content: "Preview";
+  position: absolute;
+  top: -10px;
+  left: 12px;
+  padding: 0 6px;
+  background: var(--morph-canvas);
+  color: var(--morph-text-secondary);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
