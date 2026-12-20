@@ -117,7 +117,7 @@ export class ReplayApi {
       key: pack.sources[0]?.key,
       requestId: pack.requestId,
       scopeFingerprint: pack.scopeFingerprint,
-      library: "morph-v3",
+      library: "morph-v4",
     } as const;
     let sequence = 0;
     const frame = (extra: Record<string, unknown>) =>
@@ -132,6 +132,7 @@ export class ReplayApi {
         alias: c.alias,
         source: c.source,
         available: c.available,
+        host: c.host,
       })),
     };
     let intent: z.infer<typeof intentDraftSchema>;

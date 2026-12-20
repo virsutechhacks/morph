@@ -19,7 +19,7 @@ import { analysisModelSchema, generationModelSchema } from "./env.js";
 import { morphErrorPayloadSchema } from "./errors.js";
 import { evidenceIdSchema } from "./page-graph.js";
 
-export const libraryVersion = "morph-v3";
+export const libraryVersion = "morph-v4";
 export const maxProgram = 16384;
 export const evidenceAlias = z.string().regex(/^e[1-9]\d?(?:\.(?:0|[1-9]\d?))?$/);
 /** A whole dataset or table of one pinned snapshot. Only list-like components accept it. */
@@ -34,6 +34,8 @@ export const collectionSummarySchema = z.strictObject({
   source: z.int().min(1).max(8),
   host: evidenceIdSchema,
   available: z.int().min(1).max(maxCollectionRecords),
+  /** The capture stopped before the end of the collection (P14F corrections). */
+  limited: z.boolean().optional(),
 });
 export type CollectionSummary = z.infer<typeof collectionSummarySchema>;
 /** Records the renderer may show for a collection. They stay local and are not sent to a model. */

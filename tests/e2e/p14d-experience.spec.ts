@@ -76,7 +76,7 @@ test("experience components: hero, process, navigator, cards, facts, relations, 
       navigationEpoch: tab.navigationEpoch,
       generationId: crypto.randomUUID(),
       captureRevision: 1,
-      library: "morph-v3" as const,
+      library: "morph-v4" as const,
       message: "",
     };
     let sequence = 0;

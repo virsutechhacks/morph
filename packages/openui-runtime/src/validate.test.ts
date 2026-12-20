@@ -222,7 +222,7 @@ test("a split content marker, fenced statements and end marker survive chunked d
     message.slice(0, -1),
     `${message}\nignored`,
     `${message}\n${message}`,
-    message.replace("morph-v3", "other"),
+    message.replace("morph-v4", "other"),
     message.replace("e1", "e99"),
     buildMessage({ content: example, context: { formState: {} }, end: true }),
     buildMessage({ content: example, end: false }),
@@ -419,4 +419,119 @@ test("an image whose caption reads as instructions never enters the media regist
   expect(() => validateProgram('root = Stack([Figure("m2")])', pack.records)).toThrow(
     expect.objectContaining({ issue: "media" }),
   );
+});
+
+/*
+ * P14F corrections: regression tests for the two factual errors found in the live benchmark.
+ * Fixture text mirrors the captured passages; no live data is stored.
+ */
+async function storyCollection() {
+  const { pack } = await fixture("Story", 1, "stories", 1, 4);
+  const stories = [
+    ["The rank conjecture of Birch and Swinnerton-Dyer", 222],
+    ["The reconstructed Simula 1986 standard", 11],
+    ["Navigating the Data Canals", 45],
+    ["City Wikis could make the internet fun again", 255],
+  ] as const;
+  const host = pack.records[0]?.reference.blockId ?? "";
+  pack.records.slice(0, 4).forEach((record, i) => {
+    const [title, points] = stories[i] ?? ["", 0];
+    record.kind = "dataset";
+    record.reference = { ...record.reference, unit: "record", blockId: host };
+    record.text = `${title} | ${points} points`;
+    record.fields = [
+      {
+        columns: ["Title"],
+        label: "Title",
+        labelSource: "markup",
+        text: title,
+        value: null,
+        url: null,
+      },
+      {
+        columns: ["Score"],
+        label: "Score",
+        labelSource: "markup",
+        text: `${points} points`,
+        value: {
+          type: "quantity",
+          number: points,
+          numberMax: null,
+          unit: "points",
+          currency: null,
+          date: null,
+          flag: null,
+          qualifier: null,
+        },
+        url: null,
+      },
+    ] as unknown as typeof record.fields;
+  });
+  // The page's collection holds 30 stories; only these four were sent to the model.
+  const scope = {
+    sources: pack.sources.map((s) => s.key),
+    collections: [{ alias: "c1", source: 1, available: 30, host }],
+  };
+  return { pack, scope };
+}
+
+test("a sample of a collection may not be described as the whole page (P14F, Hacker News)", async () => {
+  const { pack, scope } = await storyCollection();
+  const ok = (program: string) => validateProgram(program, pack.records, true, scope);
+  // The reported claim: the highest score among four sampled stories stated as the page's leader.
+  const reported =
+    'root = Stack([Insight("City Wikis leads with 255 points, while the Birch and Swinnerton-Dyer paper draws the most discussion.", ["e1.1","e4.1"], "key")])';
+  expect(() => ok(reported)).toThrow(
+    expect.objectContaining({ issue: "text", detail: "sample-scope" }),
+  );
+  // Scoped to the shown items, the same comparison is allowed.
+  expect(
+    ok(
+      'root = Stack([Insight("Among these stories, City Wikis has 255 points.", ["e1.1","e4.1"], "key")])',
+    ),
+  ).toContain("Insight(");
+  // Page-wide figures are named by the model and computed locally from every captured record.
+  expect(
+    ok(
+      'root = Stack([Grid([Stat("Highest score", "c1", "max", "e4.1"), Stat("Stories", "c1", "count")]), Ranking("Most points", "c1", "e1.1", "highest", 5)])',
+    ),
+  ).toContain('Ranking("Most points","c1","e1.1","highest",5)');
+  // A statistic's field must be a numeric field of a member of that collection.
+  expect(() => ok('root = Stack([Stat("Highest score", "c1", "max", "e1.0")])')).toThrow(
+    expect.objectContaining({ issue: "numeric" }),
+  );
+  expect(() => ok('root = Stack([Stat("Highest score", "c2", "max", "e1.1")])')).toThrow(
+    expect.objectContaining({ issue: "evidence" }),
+  );
+  expect(() => ok('root = Stack([Ranking("Most points", "c1", "e1.1", "highest", 40)])')).toThrow(
+    expect.objectContaining({ issue: "argument" }),
+  );
+});
+
+test("a distinction the source negates may not be asserted (P14F, Pluto)", async () => {
+  const { pack } = await fixture("Planets", 1, "planets", 1);
+  const record = pack.records[0];
+  if (!record) throw new Error("fixture");
+  // The captured passage behind the reported card (Wikipedia, Pluto, classification).
+  record.text =
+    "Objects increasingly closer in size to Pluto were soon discovered, some large enough to satisfy geological but not dynamical ideas of planethood.";
+  const ok = (program: string) => validateProgram(program, pack.records);
+  const topic = (summary: string) =>
+    `root = Stack([Cards("Debates", [Topic("Planetary classification", "${summary}", ["e1"]), Topic("Discoveries", "Objects closer in size to Pluto were soon discovered.", ["e1"])])])`;
+  // The reported, reversed summary.
+  expect(() =>
+    ok(
+      topic(
+        "Astronomers found other objects large enough to challenge dynamical ideas of planethood.",
+      ),
+    ),
+  ).toThrow(expect.objectContaining({ issue: "text", detail: "negation" }));
+  // The faithful summary keeps the contrast.
+  expect(
+    ok(
+      topic("Some objects were large enough for geological but not dynamical ideas of planethood."),
+    ),
+  ).toContain("Planetary classification");
+  // The exact passage is always allowed.
+  expect(ok('root = Stack([Paragraph("e1")])')).toContain("Paragraph");
 });

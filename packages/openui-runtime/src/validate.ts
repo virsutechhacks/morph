@@ -177,7 +177,7 @@ function unique(values: string[]) {
 /** What a program may address beyond pack records: numbered sources and captured collections. */
 export interface Scope {
   sources?: readonly SnapshotKey[];
-  collections?: readonly { alias: string; source: number; available: number }[];
+  collections?: readonly { alias: string; source: number; available: number; host?: string }[];
 }
 type Schema = {
   type?: string;
@@ -190,6 +190,8 @@ type Schema = {
   maxLength?: number;
   minLength?: number;
   pattern?: string;
+  minimum?: number;
+  maximum?: number;
 };
 type Def = { properties: Record<string, Schema>; required?: string[] };
 const definitions = defs as unknown as Record<string, Def>;
@@ -230,10 +232,50 @@ function evidenceText(items: readonly ReturnType<typeof resolveItem>[]) {
     )
     .join(" ");
 }
+/*
+ * Grounding rules over synthesized text (P14F corrections). Both are deterministic and named in
+ * diagnostics. Neither proves a paraphrase faithful; they reject two observed failure shapes.
+ *
+ * sample-scope: a component citing a sample of a larger captured collection may not make a
+ * page-wide claim (leads, highest, most, ranging, overall...) unless the text says it speaks of
+ * the shown items. Page-wide figures come from Stat and Ranking, computed locally.
+ *
+ * negation: a word the cited evidence only ever uses under a negation ("geological but not
+ * dynamical") may not be asserted without one.
+ */
+const GLOBAL =
+  /\b(?:leads?|leading|led|highest|lowest|most|least|fewest|top|largest|smallest|biggest|best|worst|ranging|ranges?|overall|average|total|maximum|minimum|every|all)\b/i;
+const SCOPED = /\b(?:sample|sampled|these|shown|selected|featured|here|listed|among them)\b/i;
+const NEGATION =
+  /\b(?:not|never|no|without|nor|neither|cannot|isn't|aren't|wasn't|weren't|doesn't|don't|didn't|won't)\b(?!\s+(?:only|just|merely)\b)/i;
+/** Whether every use of `word` in `text` follows a negation within its clause. */
+function negatedUses(text: string, word: string) {
+  const uses = [...text.matchAll(new RegExp(`\\b${word}\\b`, "gi"))];
+  return uses.map((m) => {
+    const before =
+      text
+        .slice(Math.max(0, (m.index ?? 0) - 40), m.index)
+        .split(/[.;:!?]/)
+        .at(-1) ?? "";
+    return NEGATION.test(before.split(/\b(?:but|and|while|whereas|although)\b/i).at(-1) ?? "") ||
+      /\bnot\b[^.;:!?]*\bbut\b\s*$/i.test(before)
+      ? "negated"
+      : "plain";
+  });
+}
+function reversesNegation(value: string, evidence: string) {
+  for (const [word] of value.matchAll(/\b[A-Za-z][a-z]{5,}\b/g)) {
+    const inEvidence = negatedUses(evidence, word);
+    if (!inEvidence.length || inEvidence.includes("plain")) continue;
+    if (negatedUses(value, word).includes("plain")) return true;
+  }
+  return false;
+}
 export function checkText(
   value: unknown,
   schema: Schema,
   cited: readonly ReturnType<typeof resolveItem>[],
+  context: { sampled?: boolean } = {},
 ): string {
   if (typeof value !== "string") return reject("argument");
   // The same rules as before, each named for identifier-only diagnostics (P14F).
@@ -255,6 +297,9 @@ export function checkText(
     return reject("text", "address");
   if (INSTRUCTION.test(value)) return reject("text", "instruction");
   if (SECRET.test(value)) return reject("text", "secret");
+  if (context.sampled && GLOBAL.test(value) && !SCOPED.test(value))
+    return reject("text", "sample-scope");
+  if (reversesNegation(value, evidenceText(cited))) return reject("text", "negation");
   const allowed = new Set(numbers(evidenceText(cited)));
   if (numbers(value).some((n) => !allowed.has(n))) reject("number");
   return value;
@@ -354,6 +399,8 @@ export function validateProgram(
     let collectionCall = false;
     const explicit: string[] = [];
     const recordImages: string[] = [];
+    let statCollection: NonNullable<Scope["collections"]>[number] | undefined;
+    let statField: ReturnType<typeof resolveItem> | undefined;
     const order = Object.keys(properties);
     const last = order.reduce((n, key, i) => (props[key] !== undefined ? i : n), -1);
     for (const [i, key] of order.entries()) {
@@ -436,18 +483,69 @@ export function validateProgram(
         args.push(JSON.stringify(v));
       } else if (key === "source") {
         args.push(String(source));
-      } else if (key === "tone") {
+      } else if (key === "tone" || key === "measure" || key === "order") {
         if (typeof v !== "string" || !schema.enum?.includes(v)) reject("argument");
+        args.push(JSON.stringify(v));
+      } else if (key === "limit") {
+        if (
+          typeof v !== "number" ||
+          !Number.isInteger(v) ||
+          v < (schema.minimum ?? 1) ||
+          v > (schema.maximum ?? 10)
+        )
+          reject("argument");
+        args.push(String(v));
+      } else if (key === "collection") {
+        // A whole captured collection for a locally computed statistic (P14F corrections).
+        statCollection = scope.collections?.find((c) => c.alias === v);
+        if (!statCollection?.host || (within && statCollection.source !== within))
+          reject("evidence");
+        facts += 1;
+        args.push(JSON.stringify(v));
+      } else if (key === "field") {
+        // One numeric field of a sampled member names the column the statistic reads.
+        if (typeof v !== "string" || !v.includes(".")) reject("argument");
+        const item = resolve(v);
+        const host = statCollection?.host;
+        if (
+          !host ||
+          item.record.reference.blockId !== host ||
+          item.record.reference.unit === "block" ||
+          sourceOf(item.record) !== statCollection?.source
+        )
+          reject("evidence");
+        try {
+          numeric([item]);
+        } catch {
+          reject("numeric");
+        }
+        statField = item;
+        cited.push(item);
         args.push(JSON.stringify(v));
       } else if (textProps.has(key)) {
         texts.push([key, schema]);
         args.push(""); // Filled after every citation in this subtree is known.
       } else reject("argument");
     }
-    // Text is checked against the evidence this component and its subtree cite.
+    if (name === "Stat" || name === "Ranking") {
+      if (!statCollection) reject("evidence");
+      const measure = props.measure;
+      if ((name === "Ranking" || measure !== "count") && !statField) reject("argument");
+      // Totals and averages only where they mean something: never over ranks, ids or dates.
+      if (
+        (measure === "total" || measure === "average") &&
+        statField &&
+        (!["number", "currency", "quantity"].includes(statField.value?.type ?? "") ||
+          /\b(?:rank|ranking|position|place|no|number|id|year|date)\b|#/i.test(statField.label))
+      )
+        reject("numeric");
+    }
+    // Text is checked against the evidence this component and its subtree cite. Statistic labels
+    // describe locally computed page-wide values, so only other text is held to its sample.
+    const sampled = name !== "Stat" && name !== "Ranking" && sampleOf(cited);
     for (const [key, schema] of texts) {
       const index = order.indexOf(key);
-      args[index] = JSON.stringify(checkText(props[key], schema, cited));
+      args[index] = JSON.stringify(checkText(props[key], schema, cited, { sampled }));
     }
     if (collectionCall && args.length !== 1) reject("evidence");
     // A record's own image (a product photo, a poster) may only illustrate that record: a
@@ -460,6 +558,23 @@ export function validateProgram(
     )
       reject("media");
     return { program: `${name}(${args.join(",")})`, cited };
+  }
+  /** Whether cited records are a strict subset of a larger captured collection. */
+  function sampleOf(cited: readonly ReturnType<typeof resolveItem>[]) {
+    return (scope.collections ?? []).some((c) => {
+      if (!c.host) return false;
+      const members = new Set(
+        cited
+          .filter(
+            (item) =>
+              item.record.reference.blockId === c.host &&
+              item.record.reference.unit !== "block" &&
+              sourceOf(item.record) === c.source,
+          )
+          .map((item) => item.record.reference.evidenceId),
+      );
+      return members.size > 0 && members.size < c.available;
+    });
   }
   const out = emit(root, "", 0);
   if (!out) return final ? reject("structure", "root") : "";

@@ -18,12 +18,15 @@ import {
 import { createContext, type ReactNode, useContext, useState } from "react";
 import { alignComparison, type ComparePair, collectionCount } from "./comparison.js";
 import { fieldsOf, measureOf, titleOf } from "./presentation.js";
+import { collectionScope } from "./statistics.js";
 
 /** Trusted source metadata from the pinned pack. Never model text. */
 export interface SurfaceSource {
   key: SnapshotKey;
   title: string;
   host: string;
+  /** The page was only partly captured (P14F corrections). */
+  partial?: boolean;
 }
 export interface SurfaceState {
   records: Evidence[];
@@ -430,6 +433,44 @@ function Comparison({ rows }: { rows: Item[] }) {
     </div>
   );
 }
+/**
+ * The scope of cited collection records, computed locally: a sample of a larger captured
+ * collection, or a capture that stopped before the page did. Never model text (P14F).
+ */
+export function useScope(items: readonly Item[]) {
+  const { collections, sources } = useSurface();
+  for (const c of collections) {
+    const members = new Set(
+      items
+        .filter(
+          (item) =>
+            item.alias.startsWith(`${c.alias}:`) ||
+            (item.record.reference.blockId === c.host &&
+              item.record.reference.unit !== "block" &&
+              sameSnapshot(c.key, item.record.reference)),
+        )
+        .map((item) => item.record.reference.evidenceId),
+    );
+    if (!members.size) continue;
+    const source = sources.find((s) => sameSnapshot(s.key, c.key));
+    return collectionScope({
+      shown: members.size,
+      held: c.records.length,
+      limited: c.limited,
+      partialPage: !!source?.partial,
+    });
+  }
+  return null;
+}
+export function ScopeNote({ items }: { items: readonly Item[] }) {
+  const scope = useScope(items);
+  if (!scope || scope.kind === "complete") return null;
+  return (
+    <p className="mu-scope" role="note">
+      {scope.text}
+    </p>
+  );
+}
 export function Collection({ name, ids }: { name: string; ids: string[] }) {
   const { records, collections, query } = useSurface();
   const alias = ids.length === 1 && ids[0]?.startsWith("c") ? ids[0] : null;
@@ -460,7 +501,12 @@ export function Collection({ name, ids }: { name: string; ids: string[] }) {
       </>
     );
   if (count) return <CountedCollection count={count} name={name} rows={rows} />;
-  return <Rows name={name} rows={rows} />;
+  return (
+    <>
+      <Rows name={name} rows={rows} />
+      {name !== "Article" && <ScopeNote items={items} />}
+    </>
+  );
 }
 function CountedCollection({
   count,

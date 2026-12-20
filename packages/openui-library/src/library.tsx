@@ -14,12 +14,14 @@ import {
   InsightView,
   MediaTextView,
   ProcessView,
+  RankingView,
   RelationsView,
+  StatView,
 } from "./experience.js";
 import { Collection, Control, Panels, QueryBar, Single, SourceHeading } from "./surface.js";
 
 /*
- * morph-v3 (P14D). Evidence leaves show captured text exactly. Experience components may carry
+ * morph-v4 (P14F corrections: Stat and Ranking; morph-v3 in P14D). Evidence leaves show captured text exactly. Experience components may carry
  * short synthesized text (titles, summaries, labels), each bound to cited evidence aliases. The
  * application validator checks every string: no markup, links or instructions, and every number
  * must appear in the cited evidence. Images are registered asset ids (m1..m12), never addresses.
@@ -166,7 +168,49 @@ const Coverage = defineComponent({
   props: z.object({}),
   component: () => <CoverageView />,
 });
-const inline = [...leaves, Insight, Facts, Figure, Coverage];
+// Collection statistics (P14F corrections): the model chooses the statistic and its label; the
+// renderer computes the value over every captured record of the collection.
+const Stat = defineComponent({
+  name: "Stat",
+  description:
+    "A collection-wide statistic computed locally: a label without numbers, a collection id, a measure and (except count) a numeric field alias of a sampled member, e.g. e1.6.",
+  props: z.object({
+    label: text(2, 40),
+    collection: collectionAlias,
+    measure: z.enum(["count", "min", "max", "total", "average"]),
+    field: evidenceAlias.optional(),
+  }),
+  component: ({ props }) => (
+    <StatView
+      label={props.label}
+      collection={props.collection}
+      measure={props.measure}
+      field={props.field}
+    />
+  ),
+});
+const Ranking = defineComponent({
+  name: "Ranking",
+  description:
+    "Collection records ranked locally by a numeric field alias of a sampled member, highest or lowest, 3-10 shown.",
+  props: z.object({
+    title: text(2, 60),
+    collection: collectionAlias,
+    field: evidenceAlias,
+    order: z.enum(["highest", "lowest"]),
+    limit: z.number().int().min(3).max(10),
+  }),
+  component: ({ props }) => (
+    <RankingView
+      title={props.title}
+      collection={props.collection}
+      field={props.field}
+      order={props.order}
+      limit={props.limit}
+    />
+  ),
+});
+const inline = [...leaves, Insight, Facts, Figure, Coverage, Stat, Ranking];
 const inlineRef = z.union(inline.map((c) => c.ref));
 
 // Composite blocks.
@@ -355,6 +399,8 @@ export const library = createLibrary({
     Facts,
     Figure,
     Coverage,
+    Stat,
+    Ranking,
     Step,
     Topic,
     Fact,

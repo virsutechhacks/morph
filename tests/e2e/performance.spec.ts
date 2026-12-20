@@ -275,7 +275,7 @@ test("large generated collections, local search, streaming and browsing during g
         evidence: 1,
         local: 1,
       })),
-      library: "morph-v3" as const,
+      library: "morph-v4" as const,
     };
     const send = (event: WorkspaceEvent) =>
       app.evaluate(

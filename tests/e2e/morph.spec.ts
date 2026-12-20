@@ -90,7 +90,7 @@ test("synthetic model stream on captured fixture evidence renders progressively 
       navigationEpoch: tab.navigationEpoch,
       generationId: crypto.randomUUID(),
       captureRevision: 1,
-      library: "morph-v3" as const,
+      library: "morph-v4" as const,
       message: "",
     };
     const send = async (frame: MorphEvent) =>

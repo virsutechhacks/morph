@@ -160,7 +160,7 @@ test("listing tabs reads nothing; a synthetic two-source workspace renders, insp
       objective: "stories points",
       message: "",
       sources: [source(a, 0), source(b, 1)],
-      library: "morph-v3" as const,
+      library: "morph-v4" as const,
     };
     const send = (event: WorkspaceEvent) =>
       app.evaluate(
@@ -346,7 +346,7 @@ test("validated plan pairings align related points without claiming equivalence 
       objective,
       message: "",
       sources: [source(a, 0), source(b, 1)],
-      library: "morph-v3" as const,
+      library: "morph-v4" as const,
     };
     const send = (event: WorkspaceEvent) =>
       app.evaluate(

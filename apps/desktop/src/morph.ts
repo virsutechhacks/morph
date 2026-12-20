@@ -43,7 +43,7 @@ function checkedBenchmark(
   benchmark: NonNullable<MorphEvent["benchmark"]>,
   pack: ContextPack,
   key: SnapshotKey,
-  collections: readonly { alias: string; source: number; available: number }[],
+  collections: readonly { alias: string; source: number; available: number; host?: string }[],
 ): NonNullable<MorphEvent["benchmark"]> {
   if (!benchmark.program) return benchmark;
   try {

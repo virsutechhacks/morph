@@ -10,7 +10,15 @@ import {
   useState,
 } from "react";
 import { fieldsOf, titleOf } from "./presentation.js";
-import { Cite, Fields, sourceIndex, useSurface } from "./surface.js";
+import {
+  collectionStat,
+  column,
+  formatValue,
+  type Measure,
+  type Order,
+  rankItems,
+} from "./statistics.js";
+import { Cite, Fields, ScopeNote, sourceIndex, useScope, useSurface } from "./surface.js";
 
 /*
  * Experience components (P14D). Synthesized text arrives already validated against its cited
@@ -510,6 +518,7 @@ function Card({ topic }: { topic: Topic }) {
   );
 }
 export function CardsView({ title, topics }: { title: string; topics: Topic[] }) {
+  const cited = useItems(useMemo(() => topics.flatMap((t) => t.ids), [topics]));
   return (
     <section className="mu-cards">
       <h3>{title}</h3>
@@ -518,6 +527,127 @@ export function CardsView({ title, topics }: { title: string; topics: Topic[] })
           <Card key={`${t.title}|${t.ids.join()}`} topic={t} />
         ))}
       </div>
+      <ScopeNote items={cited} />
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------- collection statistics
+/** The column a field alias of one collection member names, over every captured record. */
+function useColumn(collection: string, field: string | undefined) {
+  const { records, collections } = useSurface();
+  return useMemo(() => {
+    const c = collections.find((x) => x.alias === collection);
+    if (!c) return null;
+    if (!field)
+      return {
+        c,
+        items: c.records.map((_, i) => resolveItem(records, `${c.alias}:${i + 1}`, collections)),
+      };
+    const sample = resolveItem(records, field, collections);
+    return { c, items: column(c, sample.label, Number(field.split(".")[1] ?? -1)) };
+  }, [collection, field, records, collections]);
+}
+const measureLabel: Record<Measure, string> = {
+  count: "Count",
+  min: "Lowest",
+  max: "Highest",
+  total: "Total",
+  average: "Average",
+};
+/** A statistic computed locally over the whole captured collection. The model names it only. */
+export function StatView({
+  label,
+  collection,
+  measure,
+  field,
+}: {
+  label: string;
+  collection: string;
+  measure: Measure;
+  field?: string | undefined;
+}) {
+  const data = useColumn(collection, field);
+  const stat = data ? collectionStat(data.items, measure) : null;
+  const scope = useScope(data?.items ?? []);
+  if (!data || !stat)
+    return (
+      <div className="mu-stat" role="group" aria-label={label}>
+        <span className="mu-stat-label">{label}</span>
+        <small>Not computable from the captured values.</small>
+      </div>
+    );
+  const holder = stat.holder;
+  const name = holder
+    ? (titleOf({ ...holder, text: holder.record.text, value: null })?.text ??
+      holder.record.text.split(" | ")[0])
+    : null;
+  return (
+    <div className="mu-stat" role="group" aria-label={label}>
+      <span className="mu-stat-value">{formatValue(stat.value, stat)}</span>
+      <span className="mu-stat-label">{label}</span>
+      <small>
+        {measureLabel[measure]} over {stat.counted} captured{" "}
+        {stat.counted === 1 ? "record" : "records"}
+        {stat.skipped ? ` (${stat.skipped} without a comparable value)` : ""}
+        {scope && scope.kind !== "complete" ? ". The page has more than were captured." : "."}
+        {holder && name ? (
+          <>
+            {" "}
+            {name} <Cite item={holder} />
+          </>
+        ) : null}
+      </small>
+    </div>
+  );
+}
+/** Records ordered by a numeric column across the whole captured collection. */
+export function RankingView({
+  title,
+  collection,
+  field,
+  order,
+  limit,
+}: {
+  title: string;
+  collection: string;
+  field: string;
+  order: Order;
+  limit: number;
+}) {
+  const data = useColumn(collection, field);
+  const ranked = data ? rankItems(data.items, order, limit) : [];
+  const scope = useScope(data?.items ?? []);
+  return (
+    <section className="mu-ranking">
+      <h3>{title}</h3>
+      {ranked.length ? (
+        <ol>
+          {ranked.map(({ item, number }) => (
+            <li key={item.alias}>
+              <span className="mu-ranking-name">
+                {titleOf({ ...item, text: item.record.text, value: null })?.text ??
+                  item.record.text.split(" | ")[0]}
+              </span>
+              <span className="mu-ranking-value">
+                {formatValue(number, {
+                  unit: item.value?.unit ?? null,
+                  currency: item.value?.currency ?? null,
+                  type: item.value?.type ?? null,
+                })}
+              </span>
+              <Cite item={item} />
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <p role="status">Not computable from the captured values.</p>
+      )}
+      <p className="mu-scope" role="note">
+        {order === "highest" ? "Highest" : "Lowest"} {ranked.length} of {data?.items.length ?? 0}{" "}
+        captured records, computed on this device.
+        {scope && scope.kind !== "complete" ? " The page has more than were captured." : ""}
+      </p>
     </section>
   );
 }

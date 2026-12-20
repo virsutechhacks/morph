@@ -53,6 +53,7 @@ export function Generated({ program, enabled, streaming, media, ...surface }: Pr
           alias: c.alias,
           source: sources.findIndex((s) => sameSnapshot(s.key, c.key)) + 1,
           available: c.records.length,
+          host: c.host,
         })),
       }),
     [program, records, sources, collections],

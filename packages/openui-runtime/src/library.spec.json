@@ -2,7 +2,7 @@
   "root": "Stack",
   "components": {
     "Stack": {
-      "signature": "Stack(children: (Heading | Paragraph | Citation | SourcePreview | OpenSource | Metric | Article | Accordion | RecordList | CardCollection | DataTable | ComparisonTable | BarChart | LineChart | Timeline | Selection | Search | RecordFilter | RecordSort | LoadMore | Insight | Facts | Figure | Coverage | Grid | MediaText | Gallery | Process | Explorer | Cards | Relations | Hero | Section | Disclosure | SourceSection | Tabs)[])",
+      "signature": "Stack(children: (Heading | Paragraph | Citation | SourcePreview | OpenSource | Metric | Article | Accordion | RecordList | CardCollection | DataTable | ComparisonTable | BarChart | LineChart | Timeline | Selection | Search | RecordFilter | RecordSort | LoadMore | Insight | Facts | Figure | Coverage | Stat | Ranking | Grid | MediaText | Gallery | Process | Explorer | Cards | Relations | Hero | Section | Disclosure | SourceSection | Tabs)[])",
       "description": "Root, a vertical sequence of content. Start with Hero when introducing a subject."
     },
     "Hero": {
@@ -10,15 +10,15 @@
       "description": "Editorial introduction: a concise title (2-8 words, never a sentence), a summary of one to three sentences synthesized only from the cited ids, and an optional lead media id."
     },
     "Section": {
-      "signature": "Section(label: string, children: (Heading | Paragraph | Citation | SourcePreview | OpenSource | Metric | Article | Accordion | RecordList | CardCollection | DataTable | ComparisonTable | BarChart | LineChart | Timeline | Selection | Search | RecordFilter | RecordSort | LoadMore | Insight | Facts | Figure | Coverage | Grid | MediaText | Gallery | Process | Explorer | Cards | Relations)[])",
+      "signature": "Section(label: string, children: (Heading | Paragraph | Citation | SourcePreview | OpenSource | Metric | Article | Accordion | RecordList | CardCollection | DataTable | ComparisonTable | BarChart | LineChart | Timeline | Selection | Search | RecordFilter | RecordSort | LoadMore | Insight | Facts | Figure | Coverage | Stat | Ranking | Grid | MediaText | Gallery | Process | Explorer | Cards | Relations)[])",
       "description": "Group related content under a short specific label (1-5 words, e.g. 'Where it happens'), never a generic word."
     },
     "Disclosure": {
-      "signature": "Disclosure(title: string, children: (Heading | Paragraph | Citation | SourcePreview | OpenSource | Metric | Article | Accordion | RecordList | CardCollection | DataTable | ComparisonTable | BarChart | LineChart | Timeline | Selection | Search | RecordFilter | RecordSort | LoadMore | Insight | Facts | Figure | Coverage | Grid | MediaText | Gallery | Process | Explorer | Cards | Relations)[])",
+      "signature": "Disclosure(title: string, children: (Heading | Paragraph | Citation | SourcePreview | OpenSource | Metric | Article | Accordion | RecordList | CardCollection | DataTable | ComparisonTable | BarChart | LineChart | Timeline | Selection | Search | RecordFilter | RecordSort | LoadMore | Insight | Facts | Figure | Coverage | Stat | Ranking | Grid | MediaText | Gallery | Process | Explorer | Cards | Relations)[])",
       "description": "Expandable secondary detail under a short specific title, collapsed at first."
     },
     "SourceSection": {
-      "signature": "SourceSection(source: number, children: (Heading | Paragraph | Citation | SourcePreview | OpenSource | Metric | Article | Accordion | RecordList | CardCollection | DataTable | ComparisonTable | BarChart | LineChart | Timeline | Selection | Search | RecordFilter | RecordSort | LoadMore | Insight | Facts | Figure | Coverage | Grid | MediaText | Gallery | Process | Explorer | Cards | Relations)[])",
+      "signature": "SourceSection(source: number, children: (Heading | Paragraph | Citation | SourcePreview | OpenSource | Metric | Article | Accordion | RecordList | CardCollection | DataTable | ComparisonTable | BarChart | LineChart | Timeline | Selection | Search | RecordFilter | RecordSort | LoadMore | Insight | Facts | Figure | Coverage | Stat | Ranking | Grid | MediaText | Gallery | Process | Explorer | Cards | Relations)[])",
       "description": "Findings from one numbered source only. The application supplies its title."
     },
     "Tabs": {
@@ -26,11 +26,11 @@
       "description": "Distinctly labelled Sections or distinct SourceSections as switchable panels."
     },
     "Grid": {
-      "signature": "Grid(children: (Heading | Paragraph | Citation | SourcePreview | OpenSource | Metric | Article | Accordion | RecordList | CardCollection | DataTable | ComparisonTable | BarChart | LineChart | Timeline | Selection | Search | RecordFilter | RecordSort | LoadMore | Insight | Facts | Figure | Coverage)[])",
+      "signature": "Grid(children: (Heading | Paragraph | Citation | SourcePreview | OpenSource | Metric | Article | Accordion | RecordList | CardCollection | DataTable | ComparisonTable | BarChart | LineChart | Timeline | Selection | Search | RecordFilter | RecordSort | LoadMore | Insight | Facts | Figure | Coverage | Stat | Ranking)[])",
       "description": "Responsive columns of short inline content."
     },
     "MediaText": {
-      "signature": "MediaText(media: string, children: (Heading | Paragraph | Citation | SourcePreview | OpenSource | Metric | Article | Accordion | RecordList | CardCollection | DataTable | ComparisonTable | BarChart | LineChart | Timeline | Selection | Search | RecordFilter | RecordSort | LoadMore | Insight | Facts | Figure | Coverage)[])",
+      "signature": "MediaText(media: string, children: (Heading | Paragraph | Citation | SourcePreview | OpenSource | Metric | Article | Accordion | RecordList | CardCollection | DataTable | ComparisonTable | BarChart | LineChart | Timeline | Selection | Search | RecordFilter | RecordSort | LoadMore | Insight | Facts | Figure | Coverage | Stat | Ranking)[])",
       "description": "A registered source image beside related inline content."
     },
     "Gallery": {
@@ -68,6 +68,14 @@
     "Coverage": {
       "signature": "Coverage()",
       "description": "How the evidence covers each part of the objective, from the validated plan. No arguments."
+    },
+    "Stat": {
+      "signature": "Stat(label: string, collection: string, measure: \"count\" | \"min\" | \"max\" | \"total\" | \"average\", field?: string)",
+      "description": "A collection-wide statistic computed locally: a label without numbers, a collection id, a measure and (except count) a numeric field alias of a sampled member, e.g. e1.6."
+    },
+    "Ranking": {
+      "signature": "Ranking(title: string, collection: string, field: string, order: \"highest\" | \"lowest\", limit: number)",
+      "description": "Collection records ranked locally by a numeric field alias of a sampled member, highest or lowest, 3-10 shown."
     },
     "Step": {
       "signature": "Step(title: string, summary: string, ids: string[], media?: string)",
@@ -221,6 +229,12 @@
       "Coverage": {
         "$ref": "#/$defs/Coverage"
       },
+      "Stat": {
+        "$ref": "#/$defs/Stat"
+      },
+      "Ranking": {
+        "$ref": "#/$defs/Ranking"
+      },
       "Step": {
         "$ref": "#/$defs/Step"
       },
@@ -312,6 +326,8 @@
       "Facts",
       "Figure",
       "Coverage",
+      "Stat",
+      "Ranking",
       "Step",
       "Topic",
       "Fact",
@@ -421,6 +437,12 @@
                     },
                     {
                       "$ref": "#/$defs/Coverage"
+                    },
+                    {
+                      "$ref": "#/$defs/Stat"
+                    },
+                    {
+                      "$ref": "#/$defs/Ranking"
                     },
                     {
                       "$ref": "#/$defs/Grid"
@@ -898,6 +920,80 @@
         "additionalProperties": false,
         "description": "How the evidence covers each part of the objective, from the validated plan. No arguments."
       },
+      "Stat": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 40
+          },
+          "collection": {
+            "type": "string",
+            "pattern": "^c[1-8]$"
+          },
+          "measure": {
+            "type": "string",
+            "enum": [
+              "count",
+              "min",
+              "max",
+              "total",
+              "average"
+            ]
+          },
+          "field": {
+            "type": "string",
+            "pattern": "^e[1-9]\\d?(?:\\.(?:0|[1-9]\\d?))?$"
+          }
+        },
+        "required": [
+          "label",
+          "collection",
+          "measure"
+        ],
+        "additionalProperties": false,
+        "description": "A collection-wide statistic computed locally: a label without numbers, a collection id, a measure and (except count) a numeric field alias of a sampled member, e.g. e1.6."
+      },
+      "Ranking": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 60
+          },
+          "collection": {
+            "type": "string",
+            "pattern": "^c[1-8]$"
+          },
+          "field": {
+            "type": "string",
+            "pattern": "^e[1-9]\\d?(?:\\.(?:0|[1-9]\\d?))?$"
+          },
+          "order": {
+            "type": "string",
+            "enum": [
+              "highest",
+              "lowest"
+            ]
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 3,
+            "maximum": 10
+          }
+        },
+        "required": [
+          "title",
+          "collection",
+          "field",
+          "order",
+          "limit"
+        ],
+        "additionalProperties": false,
+        "description": "Collection records ranked locally by a numeric field alias of a sampled member, highest or lowest, 3-10 shown."
+      },
       "Grid": {
         "type": "object",
         "properties": {
@@ -978,6 +1074,12 @@
                 },
                 {
                   "$ref": "#/$defs/Coverage"
+                },
+                {
+                  "$ref": "#/$defs/Stat"
+                },
+                {
+                  "$ref": "#/$defs/Ranking"
                 }
               ]
             }
@@ -1073,6 +1175,12 @@
                 },
                 {
                   "$ref": "#/$defs/Coverage"
+                },
+                {
+                  "$ref": "#/$defs/Stat"
+                },
+                {
+                  "$ref": "#/$defs/Ranking"
                 }
               ]
             }
@@ -1429,6 +1537,12 @@
                   "$ref": "#/$defs/Coverage"
                 },
                 {
+                  "$ref": "#/$defs/Stat"
+                },
+                {
+                  "$ref": "#/$defs/Ranking"
+                },
+                {
                   "$ref": "#/$defs/Grid"
                 },
                 {
@@ -1545,6 +1659,12 @@
                 },
                 {
                   "$ref": "#/$defs/Coverage"
+                },
+                {
+                  "$ref": "#/$defs/Stat"
+                },
+                {
+                  "$ref": "#/$defs/Ranking"
                 },
                 {
                   "$ref": "#/$defs/Grid"
@@ -1665,6 +1785,12 @@
                   "$ref": "#/$defs/Coverage"
                 },
                 {
+                  "$ref": "#/$defs/Stat"
+                },
+                {
+                  "$ref": "#/$defs/Ranking"
+                },
+                {
                   "$ref": "#/$defs/Grid"
                 },
                 {
@@ -1723,5 +1849,5 @@
       }
     }
   },
-  "id": "morph-v3"
+  "id": "morph-v4"
 }
