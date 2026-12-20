@@ -128,6 +128,22 @@ export function installApplicationMenu(deps: MenuDeps): void {
           accelerator: "CmdOrCtrl+Shift+L",
           click: () => sendUi({ command: "toggle-sidebar" }),
         },
+        {
+          id: "toggle-morph",
+          label: "Switch Original / Morph",
+          accelerator: "CmdOrCtrl+Shift+M",
+          click: () => sendUi({ command: "toggle-morph" }),
+        },
+        {
+          id: "new-workspace",
+          label: "New Workspace from Tabs…",
+          click: () => sendUi({ command: "new-workspace" }),
+        },
+        {
+          id: "space-appearance",
+          label: "Customize Space Appearance…",
+          click: () => sendUi({ command: "space-appearance" }),
+        },
         { type: "separator" },
         {
           id: "reload",

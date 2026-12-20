@@ -33,7 +33,8 @@ import {
 import { loadFavicon } from "./favicon.js";
 
 const CANVAS_BORDER = 1;
-const CANVAS_RADIUS = 12;
+/** Matches the trusted canvas frame (design token radius.canvas, P14E). */
+const CANVAS_RADIUS = 14;
 const POPUP_LIMIT = 3;
 const POPUP_WINDOW_MS = 10_000;
 /** Chromium net::ERR_ABORTED: a navigation superseded or cancelled, not a failure to show. */
