@@ -73,6 +73,11 @@ export class LocalContext {
       }
     });
   }
+  /** The current pinned snapshot of a tab, if its write has not failed (P14G rebase). */
+  pinned(tabId: string): SnapshotKey | null {
+    const pin = this.#pins.get(tabId);
+    return pin && !this.#failed.has(tabId) ? pin : null;
+  }
   valid(key: SnapshotKey) {
     const pin = this.#pins.get(key.tabId);
     return !!pin && sameSnapshot(pin, key) && !this.#failed.has(key.tabId) && this.current(key);

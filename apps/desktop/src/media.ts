@@ -237,6 +237,14 @@ export class MediaResolver {
     }
     return pending;
   }
+  /** Moves resolved images to a newer snapshot of the same document (P14G rebase). */
+  carry(from: string, to: string) {
+    for (const [key, value] of [...this.#cache]) {
+      if (!key.startsWith(`${from}/`)) continue;
+      this.#cache.delete(key);
+      this.#cache.set(`${to}/${key.slice(from.length + 1)}`, value);
+    }
+  }
   forget(snapshotId: string) {
     for (const key of [...this.#cache.keys()])
       if (key.startsWith(`${snapshotId}/`)) this.#cache.delete(key);

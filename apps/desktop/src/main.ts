@@ -268,7 +268,7 @@ function createCaptureService(): CaptureService {
       onUpdate: (event) => {
         if (event.kind === "observation-changed" && !event.state.active) {
           leases?.ended(event.state.tabId);
-          morph?.observationEnded(event.state.tabId);
+          morph?.observationEnded(event.state.tabId, event.state.stopReason);
           workspaces?.observationEnded(event.state.tabId);
         }
         if (!app.isPackaged) broadcast("capture:updated", event);
@@ -452,6 +452,7 @@ void app.whenReady().then(() => {
       loadMore: (request) => capture.loadMore(request),
       cancel: (tabId) => capture.cancel(tabId),
       observe: observe.observe,
+      latest: (tabId, pageInstanceId) => capture.latest(tabId, pageInstanceId),
     },
     api: morphApi,
     eligible,

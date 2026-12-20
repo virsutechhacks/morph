@@ -4,6 +4,8 @@ import { type CaptureService, urlEligibility } from "@morph/capture-engine";
 import {
   automaticObjective,
   type ContextPack,
+  contextPackSchema,
+  type Evidence,
   type LocalCollection,
   libraryVersion,
   type MediaRequest,
@@ -14,13 +16,16 @@ import {
   mediaRegistry,
   type SnapshotInfo,
   type SnapshotKey,
+  sameSnapshot,
 } from "@morph/contracts";
 import { validateProgram } from "@morph/openui-runtime/validate";
+import { projectEvidence } from "@morph/page-graph";
 import type { ApiSupervisor } from "./api-supervisor.js";
 import type { BrowserController } from "./browser/controller.js";
 import { gatherCollections } from "./collections.js";
 import type { LocalContext } from "./context.js";
 import type { MediaResolver } from "./media.js";
+import { rebaseRecords } from "./rebase.js";
 
 type Start = Extract<MorphCommand, { type: "start" }>;
 interface Ports {
@@ -28,13 +33,16 @@ interface Ports {
     BrowserController,
     "capturePage" | "activeTabId" | "isMorph" | "setMorph" | "execute"
   >;
-  capture: Pick<CaptureService, "capture" | "loadMore" | "cancel" | "observe">;
-  context: Pick<LocalContext, "inspect" | "status" | "valid" | "resolves" | "collection">;
+  capture: Pick<CaptureService, "capture" | "loadMore" | "cancel" | "observe" | "latest">;
+  context: Pick<
+    LocalContext,
+    "inspect" | "status" | "valid" | "resolves" | "collection" | "pinned"
+  >;
   api: Pick<ApiSupervisor, "state" | "generate">;
   eligible: (source: SnapshotInfo) => Promise<boolean>;
   emit: (event: MorphEvent) => void;
   /** Resolves registered source images (P14D). Absent in tests that do not display media. */
-  media?: Pick<MediaResolver, "resolve" | "forget">;
+  media?: Pick<MediaResolver, "resolve" | "forget" | "carry">;
   /** Auto Morph: the page passed capture and has relevant content. */
   onEligible?: (tabId: string) => void;
 }
@@ -73,10 +81,14 @@ class Job {
   // One validated session entry per live tab. Refresh always replaces it.
   cache?: { identity: string; program: string };
   identity() {
+    const settings = this.settings();
+    return settings && this.key ? JSON.stringify([this.key, settings]) : null;
+  }
+  /** Everything but the snapshot: a rebase onto a newer capture keeps these (P14G). */
+  settings() {
     const state = this.ports.api.state;
-    if (state.state !== "ready" || !this.pack || !this.key) return null;
+    if (state.state !== "ready" || !this.pack) return null;
     return JSON.stringify([
-      this.key,
       this.pack.requestId,
       this.request.objective,
       state.health.models.analysis,
@@ -87,6 +99,13 @@ class Job {
   sequence = 0;
   state: MorphEvent["state"] = "capturing";
   observing = false;
+  /**
+   * P14G atomic refinement: the completed result this request would replace. It stays intact
+   * until this request completes and passes validation, and is restored if it does not.
+   */
+  previous?: Job;
+  /** Called by stop() when a previous result should be shown again. */
+  onRestore?: (previous: Job, state: "cancelled" | "stale" | "failed", message: string) => void;
   constructor(
     readonly request: Start,
     private ports: Ports,
@@ -181,9 +200,17 @@ class Job {
     state: "cancelled" | "stale" | "failed",
     message: string,
     diagnostics?: MorphEvent["diagnostics"],
+    restore = true,
   ) {
     if (this.abort.signal.aborted) return;
     const cancel = this.state === "loading" || this.state === "capturing";
+    const previous = restore ? this.previous : undefined;
+    delete this.previous;
+    // The previous result takes over this request's page observer instead of losing it.
+    if (previous) {
+      previous.observing = this.observing;
+      this.observing = false;
+    }
     this.send(state, message, { diagnostics });
     this.abort.abort();
     if (this.key) this.ports.media?.forget(this.key.snapshotId);
@@ -193,6 +220,59 @@ class Job {
     this.events.clear();
     if (cancel) this.ports.capture.cancel(this.request.tabId);
     this.disconnect();
+    if (previous) this.onRestore?.(previous, state, message);
+  }
+  /** Ends a superseded result silently: its successor completed and owns the page now. */
+  retire(successor?: SnapshotKey) {
+    if (this.abort.signal.aborted) return;
+    this.abort.abort();
+    if (this.key && this.key.snapshotId !== successor?.snapshotId)
+      this.ports.media?.forget(this.key.snapshotId);
+    this.observing = false;
+    delete this.cache;
+    delete this.pack;
+    this.collections = [];
+    this.events.clear();
+  }
+  /** Re-establishes observation and verifies the result against a fresh local capture. */
+  async reobserve() {
+    const { tabId, pageInstanceId } = this.request;
+    const { capture } = this.ports;
+    try {
+      const observing = await capture.observe({ tabId, pageInstanceId, enabled: true });
+      if (this.abort.signal.aborted) return false;
+      this.observing = observing.active;
+      if (!observing.active) return false;
+      const outcome = await capture.capture({ tabId, pageInstanceId });
+      if (this.abort.signal.aborted || outcome.status !== "captured") return false;
+      return await this.rebase();
+    } catch {
+      return false;
+    }
+  }
+  /**
+   * Shows this completed result again after a refinement did not complete (P14G). The page must
+   * still be the same document with the same evidence; otherwise the result is reported stale.
+   */
+  async restore(note: string) {
+    const { tabId, pageInstanceId } = this.request;
+    if (!this.observing) {
+      const observing = await this.ports.capture
+        .observe({ tabId, pageInstanceId, enabled: true })
+        .catch(() => null);
+      this.observing = !!observing?.active;
+    }
+    if (!this.observing || !(await this.rebase()) || !this.cache || !this.pack) {
+      this.stop("stale", "The page changed while refining. Refresh to use the latest evidence.");
+      return;
+    }
+    this.send("completed", note, {
+      program: this.cache.program,
+      pack: this.pack,
+      collections: this.collections,
+      ...(this.intent ? { intent: this.intent } : {}),
+      reused: true,
+    });
   }
   private disconnect() {
     if (!this.observing) return;
@@ -216,6 +296,126 @@ class Job {
       this.stop("stale", "The source changed or is no longer eligible. Return to Original.");
     }
     this.abort.signal.throwIfAborted();
+  }
+  #rebasing: Promise<boolean> | undefined;
+  /**
+   * P14G: carries this job onto a newer capture of the same document when every record and
+   * collection member it relies on is materially unchanged there. Page activity that does not
+   * touch that evidence (a banner, a lazy image, a widget) no longer makes a result stale, and
+   * no request is sent. Navigation, removal or any change to used evidence still does.
+   */
+  rebase(): Promise<boolean> {
+    const pending =
+      this.#rebasing ??
+      this.#rebase().finally(() => {
+        this.#rebasing = undefined;
+      });
+    this.#rebasing = pending;
+    return pending;
+  }
+  /**
+   * The newer capture this job could move to: same document, a later revision, and the capture
+   * service's latest graph for it. Checked synchronously so a navigation or a lost pin stays stale
+   * at once.
+   */
+  successor() {
+    const { key, pack } = this;
+    const { context, capture } = this.ports;
+    if (!key || !pack || this.abort.signal.aborted) return null;
+    const next = context.pinned(key.tabId);
+    const graph = capture.latest(key.tabId, key.pageInstanceId);
+    if (
+      !next ||
+      !graph ||
+      next.sessionId !== key.sessionId ||
+      next.pageInstanceId !== key.pageInstanceId ||
+      next.navigationEpoch !== key.navigationEpoch ||
+      next.captureRevision <= key.captureRevision ||
+      graph.captureId !== next.captureId ||
+      graph.source.captureRevision !== next.captureRevision
+    )
+      return null;
+    return { key, pack, next, graph };
+  }
+  async #rebase(): Promise<boolean> {
+    // A newer revision may arrive while one is checked: follow it, a bounded number of times.
+    for (let round = 0; round < 4; round++) {
+      const tried = this.ports.context.pinned(this.request.tabId);
+      if (await this.#attempt()) return true;
+      const now = this.ports.context.pinned(this.request.tabId);
+      if (!now || !tried || sameSnapshot(now, tried) || !this.successor()) return false;
+    }
+    return false;
+  }
+  async #attempt(): Promise<boolean> {
+    const { context } = this.ports;
+    if (this.key && context.valid(this.key)) return true;
+    const found = this.successor();
+    if (!found) return false;
+    const { key, pack, next, graph } = found;
+    let fresh: Evidence[];
+    try {
+      fresh = [...projectEvidence(graph, next)];
+    } catch {
+      return false;
+    }
+    const records = rebaseRecords(pack.records, fresh, next);
+    if (!records) return false;
+    // The newer snapshot must be written before its references can be resolved.
+    let info: Awaited<ReturnType<LocalContext["status"]>>["snapshots"][number] | undefined;
+    for (let attempt = 0; attempt < 20 && !info; attempt++) {
+      if (this.abort.signal.aborted || !context.valid(next)) return false;
+      info = (await context.status().catch(() => null))?.snapshots.find((s) =>
+        sameSnapshot(s.key, next),
+      );
+      if (!info) await new Promise((r) => setTimeout(r, 50));
+    }
+    if (!info || this.key !== key) return false;
+    const collections: LocalCollection[] = [];
+    for (const c of this.collections) {
+      // Every member must be unchanged, and the newer capture must hold exactly those members.
+      const members = rebaseRecords(c.records, fresh, next);
+      const host = members?.[0]?.reference.blockId;
+      if (!members || !host || members.some((m) => m.reference.blockId !== host)) return false;
+      const held = await context.collection(next, host).catch(() => null);
+      const same = (a: Evidence[], b: Evidence[]) =>
+        a.length === b.length &&
+        a.every((r, i) => JSON.stringify(r.reference) === JSON.stringify(b[i]?.reference));
+      if (!held || held.limited !== c.limited || !same(members, held.records)) return false;
+      collections.push({ ...c, key: next, host, records: members });
+    }
+    const first = records[0];
+    if (first && !(await context.resolves(first.reference))) return false;
+    const source = pack.sources[0];
+    if (this.abort.signal.aborted || this.key !== key || !context.valid(next) || !source)
+      return false;
+    const rebased = contextPackSchema.safeParse({ ...pack, sources: [info], records });
+    if (!rebased.success) return false;
+    const previousIdentity = this.identity();
+    this.key = next;
+    this.pack = rebased.data;
+    this.collections = collections;
+    this.ports.media?.carry(key.snapshotId, next.snapshotId);
+    if (this.cache && this.cache.identity === previousIdentity) {
+      const identity = this.identity();
+      if (identity) this.cache = { identity, program: this.cache.program };
+    }
+    // The view follows the newer snapshot: the same program over the same evidence.
+    if (this.state === "completed" && this.cache)
+      this.send("completed", "", {
+        program: this.cache.program,
+        pack: rebased.data,
+        collections,
+        ...(this.intent ? { intent: this.intent } : {}),
+        reused: true,
+      });
+    else if (["analyzing", "generating", "streaming"].includes(this.state))
+      this.send(this.state, "", {
+        pack: rebased.data,
+        collections,
+        ...(this.intent ? { intent: this.intent } : {}),
+      });
+    return true;
   }
   async run() {
     const { tabId, pageInstanceId, generationId } = this.request;
@@ -281,14 +481,15 @@ class Job {
         return this.stop("failed", "The local API is unavailable. Browsing still works.");
       if (api.state.health.gatewayCredential !== "configured")
         return this.stop("failed", "Gateway credential unavailable. Continue in Original.");
-      const identity = this.identity();
+      const settings = this.settings();
       await api.generate(
         { generationId, consent: true, pack, collections: summaries },
         this.abort.signal,
         async (frame) => {
           this.abort.signal.throwIfAborted();
-          if (!context.valid(key))
+          if (!this.key || (!context.valid(this.key) && !(await this.rebase())))
             return this.stop("stale", "The captured page changed. Refresh to continue.");
+          this.abort.signal.throwIfAborted();
           switch (frame.state) {
             case "failed":
             case "cancelled":
@@ -302,8 +503,8 @@ class Job {
               this.intent = frame.plan.intent;
               this.send("generating", "Composing the interface…", {
                 intent: frame.plan.intent,
-                pack,
-                collections: local,
+                pack: this.pack ?? pack,
+                collections: this.collections,
               });
               break;
             case "repair":
@@ -319,20 +520,30 @@ class Job {
             case "completed":
               await this.verify();
               if (
-                !identity ||
-                this.identity() !== identity ||
+                !settings ||
+                this.settings() !== settings ||
                 api.state.state !== "ready" ||
                 frame.metrics.model !== api.state.health.models.generation ||
                 frame.metrics.analysis.model !== api.state.health.models.analysis
               )
                 return this.stop("stale", "The model configuration changed. Refresh this page.");
-              this.cache = { identity, program: frame.program };
+              {
+                const identity = this.identity();
+                if (!identity)
+                  return this.stop("stale", "The model configuration changed. Refresh this page.");
+                this.cache = { identity, program: frame.program };
+              }
+              // The refinement passed validation: it replaces the previous result now.
+              this.previous?.retire(this.key);
+              delete this.previous;
               this.send("completed", "", {
                 program: frame.program,
                 metrics: frame.metrics,
                 diagnostics: frame.diagnostics,
-                ...(frame.benchmark
-                  ? { benchmark: checkedBenchmark(frame.benchmark, pack, key, summaries) }
+                ...(frame.benchmark && this.pack && this.key
+                  ? {
+                      benchmark: checkedBenchmark(frame.benchmark, this.pack, this.key, summaries),
+                    }
                   : {}),
               });
               break;
@@ -356,11 +567,70 @@ class Job {
 export class MorphCoordinator {
   private readonly jobs = new Map<string, Job>();
   constructor(private ports: Ports) {}
-  observationEnded(tabId: string) {
+  private job(request: Start, automatic = false) {
+    const job = new Job(request, this.ports, automatic);
+    job.onRestore = (previous, state, message) => this.restore(job, previous, state, message);
+    return job;
+  }
+  /** P14G: shows the kept result again after its refinement was cancelled or failed. */
+  private restore(
+    candidate: Job,
+    previous: Job,
+    state: "cancelled" | "stale" | "failed",
+    message: string,
+  ) {
+    const id = previous.request.tabId;
+    const page = this.ports.browser.capturePage(id);
+    // Replaced by another request, or the document is gone: the kept result cannot return.
+    if (this.jobs.get(id) !== candidate) return;
+    if (
+      !page?.contents ||
+      page.pageInstanceId !== previous.request.pageInstanceId ||
+      page.navigationEpoch !== previous.request.navigationEpoch
+    ) {
+      this.jobs.delete(id);
+      previous.stop("stale", "Source navigated or closed.");
+      return;
+    }
+    this.jobs.set(id, previous);
+    const note =
+      state === "cancelled"
+        ? "Refinement stopped. Your previous result is unchanged."
+        : state === "failed"
+          ? `The refinement could not be completed. Your previous result is unchanged. ${message}`.trim()
+          : "The page changed during the refinement.";
+    if (state === "stale")
+      previous.stop(
+        "stale",
+        "The page changed while refining. Refresh to use the latest evidence.",
+      );
+    else void previous.restore(note);
+  }
+  /**
+   * The page observer stopped. Navigation, a closed tab, a crash or an ineligible page end the
+   * result. A transient stop of the same document (the observer script errored or was reset)
+   * does not by itself prove anything changed (P14G): observation is re-established, the page is
+   * captured again locally, and the result survives only if its evidence is unchanged.
+   */
+  observationEnded(tabId: string, reason?: string | null) {
     const job = this.jobs.get(tabId);
     if (!job?.observing) return;
     job.observing = false;
-    job.stop("stale", "Page observation stopped. Refresh to verify the source.");
+    const page = this.ports.browser.capturePage(tabId);
+    const transient =
+      (reason === "error" || reason === "disabled") &&
+      job.state === "completed" &&
+      page?.contents &&
+      page.pageInstanceId === job.request.pageInstanceId &&
+      page.navigationEpoch === job.request.navigationEpoch;
+    if (!transient) {
+      job.stop("stale", "Page observation stopped. Refresh to verify the source.");
+      return;
+    }
+    void job.reobserve().then((ok) => {
+      if (!ok && this.jobs.get(tabId) === job)
+        job.stop("stale", "Page observation stopped. Refresh to verify the source.");
+    });
   }
   prune() {
     const { browser, context } = this.ports;
@@ -386,7 +656,16 @@ export class MorphCoordinator {
       ) {
         job.stop("stale", "The interface configuration changed. Refresh to continue.");
       } else if (job.key && !context.valid(job.key)) {
-        job.stop("stale", "The source changed. Refresh to use the latest evidence.");
+        // P14G: page activity that leaves the used evidence unchanged keeps the result.
+        const key = job.key;
+        if (!job.successor()) {
+          job.stop("stale", "The source changed. Refresh to use the latest evidence.");
+          continue;
+        }
+        void job.rebase().then((carried) => {
+          if (!carried && job.key === key && !context.valid(key) && this.jobs.get(id) === job)
+            job.stop("stale", "The source changed. Refresh to use the latest evidence.");
+        });
       }
     }
   }
@@ -409,8 +688,9 @@ export class MorphCoordinator {
     }
     if (same && (job.running || job.state === "loading")) return "busy";
     if (urlEligibility(page.url, { allowLoopback: false }).length) return "denied";
-    job?.stop("cancelled", "Replaced by Auto Morph.");
-    const next = new Job(
+    job?.stop("cancelled", "Replaced by Auto Morph.", undefined, false);
+    job?.previous?.retire();
+    const next = this.job(
       {
         type: "start",
         tabId,
@@ -420,7 +700,6 @@ export class MorphCoordinator {
         objective,
         consent: true,
       },
-      this.ports,
       true,
     );
     this.jobs.set(tabId, next);
@@ -498,7 +777,7 @@ export class MorphCoordinator {
       if (urlEligibility(page.url, { allowLoopback: false }).length)
         deny("Only eligible public HTTPS pages can be processed.");
       if (job?.request.generationId === cmd.generationId) deny("Generation already started.");
-      const next = new Job(cmd, this.ports);
+      const next = this.job(cmd);
       // The same objective on an unchanged page reuses the validated result (AD-47).
       if (
         job?.reusable &&
@@ -509,7 +788,24 @@ export class MorphCoordinator {
         this.jobs.set(id, next);
         if (next.reuse(job)) return;
       }
-      job?.stop("cancelled", "Replaced by a new request.");
+      // P14G: a refinement is a candidate. A completed result is kept, not cancelled, until the
+      // candidate completes; a candidate replaced by another passes the kept result along.
+      const kept =
+        job &&
+        !job.abort.signal.aborted &&
+        job.state === "completed" &&
+        job.cache &&
+        job.request.pageInstanceId === cmd.pageInstanceId &&
+        job.request.navigationEpoch === cmd.navigationEpoch
+          ? job
+          : job?.previous;
+      if (job && job !== kept)
+        job.stop("cancelled", "Replaced by a new request.", undefined, false);
+      if (kept) {
+        // The candidate installs its own observer; the kept result takes it back if restored.
+        kept.observing = false;
+        next.previous = kept;
+      }
       this.jobs.set(id, next);
       void next.run();
       return;
