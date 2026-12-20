@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import {
   type ContextPack,
   type ContextRequest,
+  contentTerms,
   contextPackSchema,
   contextRequestSchema,
   displayableMedia,
@@ -468,7 +469,10 @@ export async function assembleContext(
   const requirements = objectiveRequirements(request.objective);
   for (const key of request.sources) {
     check();
-    let result = searchResultSchema.parse(await retrieve(key, request.objective));
+    // P14G: the objective search also uses content words, so "organize a visit using the
+    // information on this page" cannot rank passages that merely say "information" or "page".
+    const query = contentTerms(request.objective).join(" ") || request.objective;
+    let result = searchResultSchema.parse(await retrieve(key, query));
     if (outline && request.sources.length > 1) result = await backfill(key, result, outline);
     search.push(verify(key, result));
     // Requirement searches use content words only, so function words cannot dominate ranking.

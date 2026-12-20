@@ -16,11 +16,13 @@ export const requirementSchema = z.strictObject({
 });
 export type Requirement = z.infer<typeof requirementSchema>;
 
-// Function words and task verbs carry no retrieval signal on their own.
+// Function words, task verbs and references to the page itself carry no retrieval signal on
+// their own (P14G: "organize a visit using the information on this page").
 const STOP = new Set(
   `a an the and or but of to in on at for from by with about into over under as is are was were be been being it its it's this that these those there their they them his her he she we you your our i me my do does did done how what why where when which who whom whose
    learn learning understand understanding explain explains know show tell give find get see read about overview summary summarize work works working happen happens matter matters
-   please can could would should will may might must also just more most much many some any all each every other such than then so very not no yes like`
+   please can could would should will may might must also just more most much many some any all each every other such than then so very not no yes like
+   help organize organise arrange plan planning use using information available page pages site website want need`
     .split(/\s+/)
     .filter(Boolean),
 );
