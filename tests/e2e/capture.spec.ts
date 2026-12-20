@@ -174,6 +174,35 @@ test("recapture keeps evidence ids stable and reports what changed", async () =>
   });
 });
 
+test("keeps a price typeset in pieces whole, with its currency and decimals (P14G)", async () => {
+  await open("/capture/prices", "Capture Prices");
+  const graph = graphOf(await captureActive());
+  const cards = blocks(graph, "dataset").find((d) => d.records.length === 5);
+  expect(cards?.records.map((r) => r.key)).toEqual(["q-1", "q-2", "q-3", "q-4", "q-5"]);
+  const texts = cards?.records.map((r) => r.values.map((v) => v?.text ?? "").join(" | "));
+  // Joined exactly as rendered; the screen-reader-only full price is never read.
+  expect(texts?.[0]).toContain("$1,299.00");
+  expect(texts?.[1]).toContain("$799.00");
+  expect(texts?.[2]).toContain("$249.50");
+  // The featured card wraps its price differently but lands in the same column.
+  expect(texts?.[3]).toContain("$349.99");
+  const column = cards?.fields.findIndex(
+    (_, i) => cards.records[0]?.values[i]?.text === "$1,299.00",
+  );
+  expect(column).toBeGreaterThanOrEqual(0);
+  const typed = cards?.records.slice(0, 4).map((r) => r.values[column ?? -1]?.value);
+  expect(typed?.map((v) => [v?.type, v?.number, v?.currency])).toEqual([
+    ["currency", 1299, "$"],
+    ["currency", 799, "$"],
+    ["currency", 249.5, "$"],
+    ["currency", 349.99, "$"],
+  ]);
+  // A hidden separator leaves no rendered boundary: the decimals are never joined by guesswork.
+  expect(texts?.[4]).not.toContain("5995");
+  expect(texts?.[4]).not.toContain("59.95");
+  expect(JSON.stringify(graph)).not.toContain("Price $");
+});
+
 test("finds repeated records in cards and paired rows and reads open shadow roots", async () => {
   await open("/capture/records", "Capture Records");
   const graph = graphOf(await captureActive());

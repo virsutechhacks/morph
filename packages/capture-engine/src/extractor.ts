@@ -1172,6 +1172,65 @@ export function extractPage(options: ExtractorOptions): string {
     /** Fields from block, heading, image or time elements: the unit has structure of its own. */
     structured: number;
   }
+  // P14G: one value typeset as several inline pieces ("$" "1,299" "." "00"). Digits, currency
+  // symbols, separators, signs and spaces only.
+  const VALUE_RUN = /^[\p{Sc}\p{N}.,'’\u00a0\u202f %+\-–−]+$/u;
+  /**
+   * The rendered text of a short inline element whose visible pieces together form one value,
+   * joined exactly as rendered, or null. Hidden pieces (including screen-reader-only text) are
+   * left out and never used; any invisible-but-present, block, link, heading or media piece
+   * refuses the run. Two digit pieces that touch are refused: without a rendered separator
+   * between them ("799" then a raised "00") the boundary would be a guess.
+   */
+  const valueRun = (el: Element): string | null => {
+    if ((el.textContent ?? "").length > 96) return null;
+    const pieces: string[] = [];
+    let budget = 24;
+    let ok = true;
+    const visit = (node: Node, depth: number) => {
+      const kids = childrenOf(node);
+      for (let i = 0; i < kids.length && ok; i++) {
+        const child = kids[i];
+        if (!child) continue;
+        if (child.nodeType === 3) {
+          const text = (child as Text).data;
+          if (text.trim()) pieces.push(text.trim());
+          else if (text && pieces.length) pieces.push(" ");
+          continue;
+        }
+        if (child.nodeType !== 1) continue;
+        const e = child as Element;
+        const tag = e.localName;
+        if (SKIP.has(tag)) continue;
+        if (
+          --budget < 0 ||
+          depth > 6 ||
+          MEDIA.has(tag) ||
+          HEADINGS.has(tag) ||
+          tag === "img" ||
+          tag === "time" ||
+          hrefOf(e) !== null
+        ) {
+          ok = false;
+          return;
+        }
+        const state = inspect(e);
+        if (state.hidden) continue;
+        if (state.block || state.quiet) {
+          ok = false;
+          return;
+        }
+        visit(e, depth + 1);
+      }
+    };
+    visit(el, 0);
+    const solid = pieces.filter((p) => p !== " ");
+    if (!ok || solid.length < 2) return null;
+    for (let i = 1; i < pieces.length; i++)
+      if (/\p{N}$/u.test(pieces[i - 1] ?? "") && /^\p{N}/u.test(pieces[i] ?? "")) return null;
+    const joined = squash(pieces.join(""));
+    return joined.length <= 32 && /\p{N}/u.test(joined) && VALUE_RUN.test(joined) ? joined : null;
+  };
   /** Fields of one record: text grouped by structural containers, links, times and images. */
   const recordFields = (units: Element[], ctx: Ctx): Shape => {
     const fields = new Map<string, Field>();
@@ -1294,6 +1353,19 @@ export function extractPage(options: ExtractorOptions): string {
           continue;
         }
         const heading = HEADINGS.has(tag) || role(el) === "heading";
+        if (!href && !heading && tag !== "time" && !state.block) {
+          const run = valueRun(el);
+          if (run) {
+            // An unnamed wrapper adds to the enclosing field, as its pieces would have.
+            const entry =
+              named === null && itemprop === null
+                ? current
+                : // Keyed by class, not tag: card variants set the same price in span or em.
+                  field(segmentOf(`value${named ? `.${named}` : ""}`), "text", label, labelSource);
+            if (!state.quiet && !quiet) append(entry, run, root && entry === current);
+            continue;
+          }
+        }
         const container =
           href !== null ||
           tag === "time" ||

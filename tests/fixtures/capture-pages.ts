@@ -511,7 +511,39 @@ ${section("The WebView Process", ["The core does not render the interface itself
 </main>`,
 );
 
+// P14G: prices typeset as several inline pieces, as large retailers do: a currency symbol, the
+// integer, a separator and raised decimals, with a screen-reader-only full price. One featured
+// card wraps the same price differently. One price hides its separator, so its decimals must not
+// be joined to the integer by guesswork.
+const splitPrice = (integer: string, decimals: string, hiddenSeparator = false, tag = "span") =>
+  `<${tag} class="price"><span aria-hidden="true" class="visual"><span class="currency">$</span><span class="integer">${integer}</span><span class="decimal"><span class="separator"${hiddenSeparator ? ' style="display:none"' : ""}>.</span><sup>${decimals}</sup></span></span><span class="sr" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Price $ ${integer.replace(",", "")}.${decimals}</span></${tag}>`;
+const priceCards: [string, string, string, string, boolean?, string?][] = [
+  ["q-1", "Oak Bench", "1,299", "00"],
+  ["q-2", "Linen Sofa", "799", "00"],
+  ["q-3", "Wool Rug", "249", "50"],
+  ["q-4", "Walnut Shelf", "349", "99", false, "em"],
+  ["q-5", "Clay Lamp", "59", "95", true],
+];
+const prices = doc(
+  "Capture Prices",
+  `${nav}
+<main>
+<h1>Furniture</h1>
+<div class="grid">${priceCards
+    .map(
+      ([id, name, integer, decimals, hidden, tag], i) =>
+        `<div class="card" id="${id}"><h3><a href="/capture/item/${id}">${name}</a></h3>${
+          i === 3
+            ? `<div class="featured"><div class="badge-row"><b>Featured</b></div>${splitPrice(integer, decimals, hidden, tag)}</div>`
+            : splitPrice(integer, decimals, hidden, tag)
+        }<p class="summary">${name} for the living room.</p></div>`,
+    )
+    .join("")}</div>
+</main>`,
+);
+
 export const capturePages: Record<string, FixtureDocument> = {
+  "/capture/prices": prices,
   "/capture/article": article,
   "/capture/records": records,
   "/capture/form": form,
