@@ -163,51 +163,59 @@ test("skeleton loading, progressive rendering and source images", async () => {
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(1440, 900));
 });
 
-test("a refresh uses the remembered layout profile, and Escape cancels", async () => {
+test("a refinement keeps the result until it completes, and Escape restores it (P14G)", async () => {
   test.setTimeout(90_000);
+  setScript({ analysisMs: 6000 });
   const view = surface();
+  // A result on screen for a moment is remembered as this page's layout (structure only).
+  await expect
+    .poll(() => page.evaluate(() => !!localStorage.getItem("morph.layouts.v1")))
+    .toBe(true);
   await theme("dark");
   // A different wording is a new request: an unchanged page with the same objective is reused.
   await startMorph(objective.toLowerCase());
-  await expect(view.getByTestId("morph-skeleton")).toBeVisible({ timeout: 3000 });
-  // Remembered geometry: the skeleton opens with the structure of the previous result.
-  const kinds = await view
-    .locator("[data-testid='morph-skeleton'] .mk-block")
-    .evaluateAll((els) => els.map((el) => el.getAttribute("data-kind")));
-  expect(kinds.length).toBeGreaterThan(3);
-  expect(kinds[0]).toBe("hero-media");
-  await shot("11-skeleton-remembered-dark");
-  await page.keyboard.press("Escape");
-  await expect(view).toHaveAttribute("data-state", "cancelled", { timeout: 5000 });
+  // Atomic refinement: the previous result stays on screen, announced, never a blank skeleton.
+  await expect(view.getByTestId("refining")).toBeVisible({ timeout: 3000 });
   await expect(view.getByTestId("morph-skeleton")).toHaveCount(0);
-  await expect(view.locator(".mv-failure")).toContainText("Stopped");
-  await expect(view.getByRole("button", { name: "Try again" })).toBeVisible();
-  await shot("12-cancelled-dark");
+  await expect(view.locator(".mu-hero").first()).toBeVisible();
+  await shot("11-refining-dark");
+  await page.keyboard.press("Escape");
+  await expect(view.locator(".mv-status")).toContainText(
+    "Refinement stopped. Your previous result is unchanged.",
+    { timeout: 5000 },
+  );
+  await expect(view).toHaveAttribute("data-state", "completed");
+  await expect(view.locator(".mv-failure")).toHaveCount(0);
+  await expect(view.locator(".mu-hero").first()).toBeVisible();
+  await shot("12-refinement-stopped-dark");
+  setScript();
 });
 
-test("a genuine failure shows an actionable state, not an endless skeleton", async () => {
+test("a failed refinement restores the previous result (P14G)", async () => {
   test.setTimeout(90_000);
   setScript({ fail: "Replay: the generated interface failed validation.", firstChunkMs: 1500 });
   const view = surface();
   await theme("light");
   await startMorph(`${objective} `.replace("Learn", "Explain"));
-  await expect(view).toHaveAttribute("data-state", "failed", { timeout: 20_000 });
-  await expect(view.getByTestId("morph-skeleton")).toHaveCount(0);
-  await expect(view.locator(".mv-failure")).toContainText("couldn’t finish");
-  await expect(view.getByRole("button", { name: "Try again" })).toBeVisible();
-  await expect(view.getByRole("button", { name: "Back to original" })).toBeVisible();
-  await shot("13-failed-light");
+  await expect(view.locator(".mv-status")).toContainText(
+    "The refinement could not be completed. Your previous result is unchanged.",
+    { timeout: 20_000 },
+  );
+  await expect(view).toHaveAttribute("data-state", "completed");
+  await expect(view.locator(".mu-hero").first()).toBeVisible();
+  await shot("13-refinement-failed-light");
   setScript();
 });
 
 test("after the notice was acknowledged, Morph starts on a new document without asking", async () => {
-  test.setTimeout(90_000);
+  test.setTimeout(120_000);
   expect(
     await page.evaluate(async () => {
       const result = await window.morph?.preferences.get();
       return result?.ok && result.value.morph.disclosureAcknowledged;
     }),
   ).toBe(true);
+  setScript({ analysisMs: 6000 });
   await page.getByRole("button", { name: "Original", exact: true }).click();
   await page.evaluate((input) => window.morph?.browser.execute({ type: "tab.create", input }), url);
   await expect
@@ -228,5 +236,27 @@ test("after the notice was acknowledged, Morph starts on a new document without 
   await expect(view.getByTestId("morph-skeleton")).toBeVisible({ timeout: 5000 });
   await expect(view.getByTestId("morph-continue")).toHaveCount(0);
   await expect(view).not.toHaveAttribute("data-state", "idle", { timeout: 10_000 });
-  await expect(view).toHaveAttribute("data-state", /completed|failed/, { timeout: 60_000 });
+  // Remembered geometry: the skeleton opens with the structure of this page's previous result.
+  const kinds = await view
+    .locator("[data-testid='morph-skeleton'] .mk-block")
+    .evaluateAll((els) => els.map((el) => el.getAttribute("data-kind")));
+  expect(kinds.length).toBeGreaterThan(3);
+  expect(kinds[0]).toBe("hero-media");
+  // With no previous result, stopping says plainly that nothing was built.
+  await page.keyboard.press("Escape");
+  await expect(view).toHaveAttribute("data-state", "cancelled", { timeout: 5000 });
+  await expect(view.getByTestId("morph-skeleton")).toHaveCount(0);
+  await expect(view.locator(".mv-failure")).toContainText("Morph stopped");
+  await expect(view.locator(".mv-failure")).toContainText("No interface was built");
+  await shot("14-cancelled-first-light");
+  // A genuine failure with no previous result shows an actionable state, not a skeleton.
+  setScript({ fail: "Replay: the generated interface failed validation.", firstChunkMs: 1500 });
+  await view.getByRole("button", { name: "Try again" }).click();
+  await expect(view).toHaveAttribute("data-state", "failed", { timeout: 20_000 });
+  await expect(view.getByTestId("morph-skeleton")).toHaveCount(0);
+  await expect(view.locator(".mv-failure")).toContainText("couldn’t finish");
+  await expect(view.getByRole("button", { name: "Try again" })).toBeVisible();
+  await expect(view.getByRole("button", { name: "Back to original" })).toBeVisible();
+  await shot("15-failed-first-light");
+  setScript();
 });
