@@ -44,11 +44,13 @@ export function loadConfig({ env, gatewayKey, devEnvFile }: LoadConfigInput): Ap
     MORPH_P14F_AUTHORIZED: devEnvFile ? env.MORPH_P14F_AUTHORIZED : undefined,
     MORPH_P14FC_AUTHORIZED: devEnvFile ? env.MORPH_P14FC_AUTHORIZED : undefined,
     MORPH_P14FR_AUTHORIZED: devEnvFile ? env.MORPH_P14FR_AUTHORIZED : undefined,
+    MORPH_P14G_AUTHORIZED: devEnvFile ? env.MORPH_P14G_AUTHORIZED : undefined,
     MORPH_P14F_GENERATION_MODEL:
       devEnvFile &&
       (env.MORPH_P14F_AUTHORIZED === "yes" ||
         env.MORPH_P14FC_AUTHORIZED === "yes" ||
-        env.MORPH_P14FR_AUTHORIZED === "yes")
+        env.MORPH_P14FR_AUTHORIZED === "yes" ||
+        env.MORPH_P14G_AUTHORIZED === "yes")
         ? env.MORPH_P14F_GENERATION_MODEL || undefined
         : undefined,
     MORPH_P13_AUTHORIZED: local.MORPH_P13_AUTHORIZED,

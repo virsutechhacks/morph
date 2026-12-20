@@ -270,4 +270,15 @@ test("P14D allows six attempts only after all 36 earlier claims, keeping the 43r
   expect(Array.from({ length: 7 }, () => again().claim())).toEqual([1, 2, 3, 4, 5, 6, 7]);
   expect(() => again().claim()).toThrow();
   expect([...all, p14f, p14fc, p14fr].reduce((n, d) => n + readdirSync(d).length, 0)).toBe(79);
+  // AD-57: eight P14G claims after the rerun ledger closed at exactly six, under a ceiling of 87.
+  const p14g = join(p9, "..", ".p14g-budget");
+  const live = () => new Budget(p14g, "p14g");
+  mkdirSync(p14g, { mode: 0o700 });
+  expect(() => live().claim()).toThrow(); // Seven rerun claims are not the recorded six.
+  rmSync(join(p14fr, "7"));
+  expect(Array.from({ length: 8 }, () => live().claim())).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+  expect(() => live().claim()).toThrow();
+  // 78 + 8 = 86 of 87 combined: the 87th attempt stays the protected reserve.
+  const every = [...all, p14f, p14fc, p14fr, p14g];
+  expect(every.reduce((n, d) => n + readdirSync(d).length, 0)).toBe(86);
 });
