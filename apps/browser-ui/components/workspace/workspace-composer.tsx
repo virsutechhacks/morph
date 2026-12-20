@@ -38,11 +38,11 @@ export function WorkspaceComposer() {
   });
   const unavailable =
     api?.state !== "ready"
-      ? "The local API is unavailable. Browsing still works."
+      ? "Morph can't reach its local service right now. Browsing still works."
       : api.health.gatewayCredential !== "configured"
-        ? "Gateway credential unavailable in this build."
+        ? "Morph isn't set up in this build, so it can't compare tabs."
         : api.health.workspacePaused
-          ? "Workspace generation is paused."
+          ? "Comparing tabs is paused for now."
           : null;
   const toggle = (tab: TabSnapshot) =>
     setSelected((s) =>

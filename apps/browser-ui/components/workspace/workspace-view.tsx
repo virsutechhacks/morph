@@ -273,7 +273,7 @@ export function WorkspaceView({ workspaceId }: { workspaceId: string }) {
                       <article key={alias}>
                         <small>
                           {alias.startsWith("c") ? `#${alias.split(":")[1]}` : alias.slice(1)} ·{" "}
-                          {item.label} · revision {ref.captureRevision}
+                          {item.label}
                         </small>
                         <p>{item.text}</p>
                         {ref.presence === "present" ? (

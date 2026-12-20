@@ -91,7 +91,7 @@ test("listing tabs reads nothing; a synthetic two-source workspace renders, insp
       { tabId: a.id, pageInstanceId: a.pageInstanceId, navigationEpoch: a.navigationEpoch },
     );
     expect(refusals).toEqual(["ok", "browser.invalid_operation", "ipc.invalid_payload"]);
-    expect(await progress).toMatchObject({ message: "Workspace generation is paused." });
+    expect(await progress).toMatchObject({ message: "Comparing tabs is paused for now." });
     const after = await page.evaluate(() => window.morph?.context.status());
     expect(after?.ok && after.value.snapshots).toEqual([]);
 

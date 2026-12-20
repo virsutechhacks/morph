@@ -158,7 +158,7 @@ test("the palette searches open tabs and runs only implemented commands", async 
   await expect(morph).toHaveAttribute("aria-disabled", "false");
   await morph.click();
   await expect(page.getByTestId("morph-view")).toBeVisible();
-  await expect(page.getByTestId("morph-view")).toContainText(/HTTPS|credential unavailable/);
+  await expect(page.getByTestId("morph-view")).toContainText(/HTTPS|isn't set up in this build/);
   await expect.poll(async () => (await views(app)).attached.length).toBe(0);
   await page.getByRole("button", { name: "Original", exact: true }).click();
   await expectViewFitsCanvas();

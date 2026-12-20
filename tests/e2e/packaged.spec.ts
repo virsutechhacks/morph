@@ -69,7 +69,9 @@ test("packaged app serves the static export with no Next server and starts the m
       const id = (await views(app)).attached[0]?.webContentsId;
       expect(id).toBeDefined();
       await morph.click();
-      await expect(page.getByTestId("morph-view")).toContainText("Gateway credential unavailable");
+      await expect(page.getByTestId("morph-view")).toContainText(
+        "Morph isn't set up in this build",
+      );
       await expect(page.getByRole("button", { name: "Morph this page" })).toHaveCount(0);
       await page.getByRole("button", { name: "Original", exact: true }).click();
       await expect.poll(async () => (await views(app)).attached[0]?.webContentsId).toBe(id);

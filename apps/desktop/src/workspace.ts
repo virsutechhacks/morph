@@ -164,10 +164,11 @@ class Job {
   }
   unavailable() {
     const { api } = this.ports;
-    if (api.state.state !== "ready") return "The local API is unavailable. Browsing still works.";
+    if (api.state.state !== "ready")
+      return "Morph can't reach its local service right now. Browsing still works.";
     if (api.state.health.gatewayCredential !== "configured")
-      return "Gateway credential unavailable in this build.";
-    if (api.state.health.workspacePaused) return "Workspace generation is paused.";
+      return "Morph isn't set up in this build, so it can't compare tabs.";
+    if (api.state.health.workspacePaused) return "Comparing tabs is paused for now.";
     return null;
   }
   /** The user chose to continue with the sources that remain. */

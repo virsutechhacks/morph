@@ -428,11 +428,17 @@ class Job {
     try {
       this.send("capturing", "Checking this page…");
       if (api.state.state !== "ready")
-        return this.stop("failed", "The local API is unavailable. Browsing still works.");
+        return this.stop(
+          "failed",
+          "Morph can't reach its local service right now. Browsing still works.",
+        );
       if (api.state.health.gatewayCredential !== "configured")
-        return this.stop("failed", "Gateway credential unavailable. Continue in Original.");
+        return this.stop(
+          "failed",
+          "Morph isn't set up in this build, so it can't build interfaces. Continue in Original.",
+        );
       if (api.state.health.generationPaused)
-        return this.stop("failed", "Gateway benchmarking is paused.");
+        return this.stop("failed", "Morph is paused for now. Continue in Original.");
       const outcome = await capture.capture({ tabId, pageInstanceId });
       this.abort.signal.throwIfAborted();
       if (outcome.status === "ineligible")
@@ -478,9 +484,15 @@ class Job {
       }
       await this.verify();
       if (api.state.state !== "ready")
-        return this.stop("failed", "The local API is unavailable. Browsing still works.");
+        return this.stop(
+          "failed",
+          "Morph can't reach its local service right now. Browsing still works.",
+        );
       if (api.state.health.gatewayCredential !== "configured")
-        return this.stop("failed", "Gateway credential unavailable. Continue in Original.");
+        return this.stop(
+          "failed",
+          "Morph isn't set up in this build, so it can't build interfaces. Continue in Original.",
+        );
       const settings = this.settings();
       await api.generate(
         { generationId, consent: true, pack, collections: summaries },

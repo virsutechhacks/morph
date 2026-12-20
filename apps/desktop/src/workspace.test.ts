@@ -386,7 +386,7 @@ test("paused generation and the session limit refuse before any capture", async 
   api.state.health.workspacePaused = true;
   await coordinator.command(start);
   await vi.waitFor(() => expect(events.at(-1)?.state).toBe("failed"));
-  expect(events.at(-1)?.message).toBe("Workspace generation is paused.");
+  expect(events.at(-1)?.message).toBe("Comparing tabs is paused for now.");
   expect(capture.capture).not.toHaveBeenCalled();
   api.state.health.workspacePaused = false;
   gate.resolve();

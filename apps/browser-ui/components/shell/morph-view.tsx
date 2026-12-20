@@ -357,13 +357,13 @@ function MorphView({ tab, visible }: { tab: TabSnapshot; visible: boolean }) {
   const enabled = visible && ready;
   const err =
     api?.state !== "ready"
-      ? "The local API is unavailable. Browsing still works."
+      ? "Morph can't reach its local service right now. Browsing still works."
       : api.health.gatewayCredential !== "configured"
-        ? "Gateway credential unavailable in this build. Continue in Original."
+        ? "Morph isn't set up in this build, so it can't build interfaces. Continue in Original."
         : !tab.url?.startsWith("https:")
           ? "Only eligible public HTTPS pages can be processed."
           : api.health.generationPaused
-            ? "Gateway benchmarking is paused. Continue in Original."
+            ? "Morph is paused for now. Continue in Original."
             : null;
   const action = event && {
     ...identity(tab),
@@ -748,7 +748,7 @@ function MorphView({ tab, visible }: { tab: TabSnapshot; visible: boolean }) {
                     <article key={alias}>
                       <small>
                         {alias.startsWith("c") ? `#${alias.split(":")[1]}` : alias.slice(1)} ·{" "}
-                        {item.label} · revision {ref.captureRevision}
+                        {item.label}
                       </small>
                       <p>{item.text}</p>
                       {ref.presence === "present" ? (
