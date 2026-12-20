@@ -154,3 +154,15 @@ All palettes are additionally checked by the unit tests at intensities 0, 25, 55
 - Performance was not profiled. Appearance is CSS variables computed once per change. There is no continuous animation, and blur appears only on transient overlays above the detached native view.
 - Generated quality still needs a live run, which needs an owner allowance.
 - The packaged archive from Phase 14D predates this phase. The unsigned `release/mac-arm64/MORPH.app` was rebuilt for the packaged tests.
+
+## 11. Commits
+
+- `52c9242` feat(design-system): add browser shell tokens and a space chrome solver
+- `79ef952` feat(contracts): add per-space appearance and the Morph notice preference
+- `ce98ab2` feat(desktop): match the canvas radius and add View menu commands
+- `dda8883` feat(browser-ui): redesign the browser frame with per-space appearance
+- `705de1f` feat(browser-ui): start Morph without a form and add the Refine composer
+- `192b820` feat(browser-ui): refine the palette, settings and new tab page
+- `8c2ec18` test: cover P14E interactions and capture the shell
+- `aef7785` docs(design): add P14E before and after captures and refresh replay captures
+- `afc9946` docs: record Phase 14E under AD-52 with report, decisions and handoff
