@@ -47,7 +47,13 @@ export async function gatherCollections(
     // Nothing to add when the pack already holds every captured member.
     if (result.records.length <= members) continue;
     const alias = `c${summaries.length + 1}`;
-    summaries.push({ alias, source, host, available: result.records.length });
+    summaries.push({
+      alias,
+      source,
+      host,
+      available: result.records.length,
+      ...(result.limited ? { limited: true } : {}),
+    });
     local.push({ alias, key, host, records: result.records, limited: result.limited });
   }
   signal.throwIfAborted();

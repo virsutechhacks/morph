@@ -130,7 +130,13 @@ test("collections expose counts and sampled ids while the renderer owns the rema
   const sampled = data.records.filter((r: { collection?: string }) => r.collection === "c1");
   expect(sampled.length).toBeGreaterThan(0);
   expect(data.collections).toEqual([
-    { id: "c1", source, available, sampled: sampled.map((r: { id: string }) => r.id) },
+    {
+      id: "c1",
+      source,
+      available,
+      sampled: sampled.map((r: { id: string }) => r.id),
+      capture: "every record on the page",
+    },
   ]);
   expect(view.content).not.toMatch(/"confidence":"strong"|"presence":"present"|"headings":\[\]/);
   for (const invalid of [

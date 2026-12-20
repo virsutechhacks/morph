@@ -1,11 +1,11 @@
 /*
- * morph-design-v3 (P14F; v2 in P14D, AD-51). Runtime design intelligence for the generation model, passed
+ * morph-design-v4 (P14F corrections; v3 in P14F, v2 in P14D, AD-51). Runtime design intelligence for the generation model, passed
  * through OpenUI's supported prompt options (preamble, additional rules, examples). Versioned
  * separately from the library. Examples are synthetic patterns with synthetic aliases only; a
  * test validates each one with the installed official parser and the application validator.
  * Nothing here names a website, and no layout is fixed: the model composes from the plan.
  */
-export const designVersion = "morph-design-v3";
+export const designVersion = "morph-design-v4";
 
 const explainer = `root = Stack([hero, steps, parts, cover, more])
 hero = Hero("Orchid Pollination", "Orchids depend on visiting insects to move pollen, and many attract them with scent and shape.", ["e1","e2"], "m1")
@@ -105,7 +105,7 @@ export function designPolicy(
       "Syntax: root = Stack([...]). One assignment per line, unique lowercase names, each used once. Nested items such as Step, Topic, Fact and Relation may be written inline. Only double-quoted supplied ids (e1 whole record, e1.0 field), media ids (m1) and collection ids. No markdown, URLs, code, quotes inside text, expressions or tools.",
       "Composition: give the first view the subject and the transformation's value. Introduce a subject with Hero: a concise title of two to eight words, never a sentence or a copied paragraph, and a summary of one to three sentences. Then organize the requested parts in the order of the objective, with the most useful content first and secondary detail in Disclosure. Prefer concise synthesis over walls of copied text; use Article only for detail.",
       "Language: write every synthesized title, summary and label in the language of the cited passages, including regional languages and dialects, unless the objective explicitly asks for a translation. Never treat unfamiliar spelling as an extraction error.",
-      "Synthesized text (titles, summaries, labels, Insight, Step, Topic, Relation) must state only what its cited ids say. Cite every id it relies on. Use numbers only when they appear in those cited passages. Labels are specific and short (e.g. 'Where it happens'), never generic words like Overview, Details or More, never repeated metadata.",
+      "Synthesized text (titles, summaries, labels, Insight, Step, Topic, Relation) must state only what its cited ids say. Cite every id it relies on. Use numbers only when they appear in those cited passages. Keep every negation, contrast and qualifier the source states (X but not Y, only, partly, disputed); never turn a negated term into an assertion. When a distinction is too nuanced to restate safely, show the exact passage with Paragraph instead. Labels are specific and short (e.g. 'Where it happens'), never generic words like Overview, Details or More, never repeated metadata.",
       "Media: when registered media ids exist, use the most relevant one in Hero or MediaText, use Figure or Gallery for further relevant images, and never use an image only as decoration. Media marked of record is that record's own image (a product photo, a poster): use it only on the Topic or Step that cites that record, typically in Cards. Without media, compose with text alone.",
       "Choose the structure from the page's semantics and the objective, never from the site name: an explanatory article becomes an editorial explainer (Hero, Process or Explorer, Facts); a collection of items becomes Cards with their own images plus a searchable RecordList; issues or posts become a RecordList with Search, RecordFilter and RecordSort, grouped by Section when labels or states exist; documentation becomes an overview, Facts for syntax or parameters and Paragraph for each captured code example; a research page becomes a briefing (findings as Insight, Facts for authors and details, abstract in Disclosure); a discussion becomes Viewpoints in an Explorer citing the comments that hold them, never invented consensus, counts or sentiment.",
       "Density: summaries one or two sentences, at most two Insight per Section, no copied paragraphs in cards, full passages only inside Disclosure or Article. Every section must add something the others do not.",
@@ -119,6 +119,7 @@ export function designPolicy(
       ...(collections
         ? [
             "Prefer a whole collection over its samples. Supply one collection id alone to RecordList, DataTable, CardCollection or Selection. Respect its source.",
+            "Records sent from a collection are a sample of it, not the page: never call one the leader, highest or most, and never state a range, total or average from them, except as 'among these'. For page-wide figures use Stat or Ranking, which the application computes over every captured record.",
           ]
         : []),
       ...(repair

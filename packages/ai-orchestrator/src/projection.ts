@@ -142,7 +142,9 @@ export function project(pack: ContextPack, collections: readonly CollectionSumma
           id: c.alias,
           source: c.source,
           available: c.available,
+          // Sampled ids are a sample of the captured records, never the page (P14F corrections).
           sampled: records.filter((r) => r.collection === c.alias).map((r) => r.id),
+          capture: c.limited ? "stopped before the end of the page" : "every record on the page",
         }))
       : undefined,
     limitations: pack.limitations,

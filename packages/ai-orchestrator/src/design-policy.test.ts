@@ -36,7 +36,9 @@ test.each([1, 2])("validate every cloud design example with %i sources", async (
     });
     expect(prompt).toContain(designVersion);
     // morph-v3 adds the experience components and design-v2 its examples (measured in P14D).
-    expect(Buffer.byteLength(prompt)).toBeLessThan(26000);
+    // P14F corrections add Stat and Ranking to every container signature and the sampling and
+    // negation rules: measured 25.9 KB for one source and 27.9 KB for two, with all examples.
+    expect(Buffer.byteLength(prompt)).toBeLessThan(28500);
     console.info({ sources: n, collections: collections.length, bytes: Buffer.byteLength(prompt) });
     for (const example of options.examples) {
       expect(prompt).toContain(JSON.stringify(example).slice(1, -1));
