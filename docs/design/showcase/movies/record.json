@@ -1,0 +1,35 @@
+{
+  "site": "TMDB",
+  "url": "https://www.themoviedb.org/movie",
+  "origin": "live",
+  "model": {
+    "analysis": "google/gemini-3.6-flash-free",
+    "generation": "google/gemini-4-neon-free"
+  },
+  "startedAt": "2026-12-20T07:47:20.846Z",
+  "claimsBefore": 5,
+  "finalUrl": "https://www.themoviedb.org/movie",
+  "state": "failed",
+  "finishedAt": "2026-12-20T07:47:29.013Z",
+  "claimsUsed": 0,
+  "diagnostics": [],
+  "timing": {
+    "firstComponentMs": null,
+    "completionMs": null,
+    "terminalMs": 77.19999998807907,
+    "previews": 0
+  },
+  "evidence": {
+    "bindings": 0,
+    "matched": 0,
+    "pinned": false,
+    "citations": 0
+  },
+  "components": [],
+  "message": "Only eligible public evidence and a non-sensitive objective can be analyzed.",
+  "screenshots": {
+    "original-light": "native",
+    "original-dark": "native",
+    "failure": "native"
+  }
+}

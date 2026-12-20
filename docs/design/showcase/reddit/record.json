@@ -1,0 +1,176 @@
+{
+  "site": "Reddit",
+  "url": "https://www.reddit.com/r/programming/top/?t=year",
+  "origin": "live",
+  "model": {
+    "analysis": "google/gemini-3.6-flash-free",
+    "generation": "google/gemini-4-neon-free"
+  },
+  "startedAt": "2026-12-20T07:49:59.553Z",
+  "claimsBefore": 15,
+  "finalUrl": "https://www.reddit.com/r/programming/top/?solution=9ebc9d2ba5f9b1e09ebc9d2ba5f9b1e0&js_challenge=1&jsc_token=2824be10929bdc604753c70a67a1c33122cad3895d9172e7a0b994c91f2b45c0&jsc_orig_r=&t=year",
+  "state": "failed",
+  "finishedAt": "2026-12-20T07:50:34.909Z",
+  "claimsUsed": 3,
+  "objective": "Understand programming: the main ideas, how it works, and why it matters.",
+  "diagnostics": [
+    {
+      "stage": "analysis",
+      "requested": "google/gemini-3.6-flash-free",
+      "returned": "google/gemini-3.6-flash-free",
+      "status": 201,
+      "providerCode": null,
+      "finish": "stop",
+      "interimChoices": 0,
+      "chunks": 0,
+      "characters": 756,
+      "maxTokens": 2048,
+      "promptBytes": 18226,
+      "firstContentMs": 2954.723958000017,
+      "durationMs": 2954.7250829999975,
+      "termination": "stop",
+      "previewErrors": 0,
+      "parserError": null,
+      "usage": {
+        "prompt": 4170,
+        "completion": 263,
+        "total": 4433
+      }
+    },
+    {
+      "stage": "generation",
+      "requested": "google/gemini-4-neon-free",
+      "returned": "google/gemini-4-neon-free",
+      "status": 200,
+      "providerCode": null,
+      "finish": "stop",
+      "interimChoices": 9,
+      "chunks": 10,
+      "characters": 881,
+      "maxTokens": 8192,
+      "promptBytes": 40404,
+      "firstContentMs": 8086.425125000009,
+      "durationMs": 9427.974208,
+      "termination": "parser",
+      "previewErrors": 6,
+      "parserError": "structure",
+      "usage": {
+        "prompt": 7237,
+        "completion": 745,
+        "total": 7982
+      }
+    },
+    {
+      "stage": "generation",
+      "requested": "google/gemini-4-neon-free",
+      "returned": "google/gemini-4-neon-free",
+      "status": 200,
+      "providerCode": null,
+      "finish": "stop",
+      "interimChoices": 8,
+      "chunks": 9,
+      "characters": 784,
+      "maxTokens": 8192,
+      "promptBytes": 40676,
+      "firstContentMs": 11829.791375,
+      "durationMs": 12990.600624999992,
+      "termination": "parser",
+      "previewErrors": 5,
+      "parserError": "structure",
+      "usage": {
+        "prompt": 7296,
+        "completion": 1112,
+        "total": 8408
+      }
+    }
+  ],
+  "timing": {
+    "firstComponentMs": 11716,
+    "completionMs": null,
+    "terminalMs": 25605.29999999702,
+    "previews": 2
+  },
+  "evidence": {
+    "records": 31,
+    "bindings": 0,
+    "matched": 0,
+    "pinned": true,
+    "citations": 0,
+    "requirements": [
+      {
+        "text": "Understand programming",
+        "matched": 24
+      },
+      {
+        "text": "the main ideas",
+        "matched": 0
+      },
+      {
+        "text": "how it works",
+        "matched": 24
+      },
+      {
+        "text": "why it matters",
+        "matched": 24
+      }
+    ],
+    "limitations": [
+      "partial-capture",
+      "requirement-unmatched"
+    ]
+  },
+  "intent": {
+    "pageKind": "empty",
+    "presentation": "overview",
+    "groups": [
+      {
+        "role": "context",
+        "evidence": [
+          "e8"
+        ]
+      }
+    ],
+    "interactions": [],
+    "relationships": [],
+    "uncertainty": [
+      "missing"
+    ],
+    "unsupported": [
+      "missing-evidence"
+    ],
+    "pattern": "explainer",
+    "primary": [],
+    "stages": [],
+    "media": [],
+    "coverage": [
+      {
+        "requirement": "r1",
+        "status": "unsupported",
+        "evidence": []
+      },
+      {
+        "requirement": "r2",
+        "status": "unsupported",
+        "evidence": []
+      },
+      {
+        "requirement": "r3",
+        "status": "unsupported",
+        "evidence": []
+      },
+      {
+        "requirement": "r4",
+        "status": "unsupported",
+        "evidence": []
+      }
+    ]
+  },
+  "program": "root = Stack([Hero(\"r/programming Community Feed\",\"This captured page is a Reddit community for detailed, technical learning and discourse about software engineering, rather than an introduction to programming.\",[\"e8\"])])",
+  "components": [],
+  "message": "The generated layout or its sources could not be verified.",
+  "screenshots": {
+    "original-light": "native",
+    "original-dark": "native",
+    "failure": "native"
+  }
+}

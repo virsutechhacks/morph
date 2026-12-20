@@ -1,0 +1,296 @@
+{
+  "site": "MDN",
+  "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/map",
+  "origin": "live",
+  "model": {
+    "analysis": "google/gemini-3.6-flash-free",
+    "generation": "google/gemini-4-neon-free"
+  },
+  "startedAt": "2026-12-20T07:48:35.073Z",
+  "claimsBefore": 11,
+  "finalUrl": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/map",
+  "state": "completed",
+  "finishedAt": "2026-12-20T07:48:58.288Z",
+  "claimsUsed": 2,
+  "objective": "Learn Array.prototype.map(): what it does, its syntax and parameters, and examples.",
+  "metrics": {
+    "analysis": {
+      "model": "google/gemini-3.6-flash-free",
+      "cache": "miss",
+      "evidence": "verified",
+      "attempts": 1,
+      "consumed": 12,
+      "durationMs": 3207.02962500001,
+      "estimated": {
+        "evidence": 10382,
+        "overhead": 7233,
+        "output": 2048
+      },
+      "usage": [
+        {
+          "prompt": 3914,
+          "completion": 348,
+          "total": 4262
+        }
+      ]
+    },
+    "model": "google/gemini-4-neon-free",
+    "usage": {
+      "prompt": 7248,
+      "completion": 1135,
+      "total": 8383
+    },
+    "consumed": 13,
+    "durationMs": 15104.694249999986
+  },
+  "diagnostics": [
+    {
+      "stage": "analysis",
+      "requested": "google/gemini-3.6-flash-free",
+      "returned": "google/gemini-3.6-flash-free",
+      "status": 201,
+      "providerCode": null,
+      "finish": "stop",
+      "interimChoices": 0,
+      "chunks": 0,
+      "characters": 1022,
+      "maxTokens": 2048,
+      "promptBytes": 17615,
+      "firstContentMs": 3198.2522089999984,
+      "durationMs": 3198.2530839999963,
+      "termination": "stop",
+      "previewErrors": 0,
+      "parserError": null,
+      "usage": {
+        "prompt": 3914,
+        "completion": 348,
+        "total": 4262
+      }
+    },
+    {
+      "stage": "generation",
+      "requested": "google/gemini-4-neon-free",
+      "returned": "google/gemini-4-neon-free",
+      "status": 200,
+      "providerCode": null,
+      "finish": "stop",
+      "interimChoices": 17,
+      "chunks": 18,
+      "characters": 1483,
+      "maxTokens": 8192,
+      "promptBytes": 40423,
+      "firstContentMs": 9221.929499999998,
+      "durationMs": 11877.257916000002,
+      "termination": "stop",
+      "previewErrors": 1,
+      "parserError": null,
+      "usage": {
+        "prompt": 7248,
+        "completion": 1135,
+        "total": 8383
+      }
+    }
+  ],
+  "timing": {
+    "firstComponentMs": 12910.20000000298,
+    "completionMs": 15238.5,
+    "terminalMs": 15238.5,
+    "previews": 6
+  },
+  "evidence": {
+    "records": 42,
+    "bindings": 21,
+    "matched": 21,
+    "pinned": true,
+    "citations": 21,
+    "requirements": [
+      {
+        "text": "Learn Array.prototype.map()",
+        "matched": 29
+      },
+      {
+        "text": "what it does",
+        "matched": 28
+      },
+      {
+        "text": "its syntax and parameters",
+        "matched": 8
+      },
+      {
+        "text": "examples",
+        "matched": 20
+      }
+    ],
+    "limitations": [
+      "partial-capture"
+    ]
+  },
+  "intent": {
+    "pageKind": "code",
+    "presentation": "overview",
+    "groups": [
+      {
+        "role": "topic",
+        "evidence": [
+          "e1",
+          "e15"
+        ]
+      },
+      {
+        "role": "detail",
+        "evidence": [
+          "e8",
+          "e10",
+          "e11",
+          "e12",
+          "e14"
+        ]
+      },
+      {
+        "role": "detail",
+        "evidence": [
+          "e17",
+          "e18",
+          "e19",
+          "e20"
+        ]
+      }
+    ],
+    "interactions": [
+      "inspect-source"
+    ],
+    "relationships": [
+      {
+        "intent": "group",
+        "left": "e8",
+        "right": "e10"
+      },
+      {
+        "intent": "group",
+        "left": "e8",
+        "right": "e11"
+      },
+      {
+        "intent": "group",
+        "left": "e8",
+        "right": "e12"
+      },
+      {
+        "intent": "group",
+        "left": "e8",
+        "right": "e14"
+      },
+      {
+        "intent": "group",
+        "left": "e17",
+        "right": "e18"
+      },
+      {
+        "intent": "group",
+        "left": "e19",
+        "right": "e20"
+      }
+    ],
+    "uncertainty": [],
+    "unsupported": [],
+    "pattern": "explainer",
+    "primary": [
+      "e1",
+      "e8",
+      "e10",
+      "e11",
+      "e12",
+      "e14",
+      "e18",
+      "e20"
+    ],
+    "stages": [],
+    "media": [],
+    "coverage": [
+      {
+        "requirement": "r1",
+        "status": "supported",
+        "evidence": [
+          "e1",
+          "e8",
+          "e10",
+          "e11",
+          "e12",
+          "e14",
+          "e18",
+          "e20"
+        ]
+      },
+      {
+        "requirement": "r2",
+        "status": "supported",
+        "evidence": [
+          "e1",
+          "e14",
+          "e15"
+        ]
+      },
+      {
+        "requirement": "r3",
+        "status": "supported",
+        "evidence": [
+          "e8",
+          "e10",
+          "e11",
+          "e12",
+          "e14"
+        ]
+      },
+      {
+        "requirement": "r4",
+        "status": "supported",
+        "evidence": [
+          "e17",
+          "e18",
+          "e19",
+          "e20"
+        ]
+      }
+    ]
+  },
+  "program": "root = Stack([Hero(\"Array.prototype.map()\",\"Creates a new array populated with the results of calling a provided callback function on every element in the calling array.\",[\"e1\",\"e15\"]),Section(\"What map() does\",[Insight(\"It is an iterative method that calls callbackFn once for each element and constructs a new array from the results.\",[\"e15\"],\"key\"),Insight(\"It is generic and only expects the this value to have a length property and integer-keyed properties.\",[\"e16\"],\"note\")]),Section(\"Syntax and parameters\",[Paragraph(\"e8\"),Facts(\"Callback arguments and return value\",[Fact(\"First argument\",\"e10\"),Fact(\"Second argument\",\"e11\"),Fact(\"Third argument\",\"e12\"),Fact(\"Return value\",\"e14\")])]),Section(\"Code examples\",[Paragraph(\"e17\"),Paragraph(\"e18\"),Paragraph(\"e19\"),Paragraph(\"e20\")]),Disclosure(\"Common pitfalls and edge cases\",[Insight(\"Passing parseInt directly to map() can cause confusion because map() passes element, index, and array, and parseInt uses the second argument as the radix.\",[\"e22\"],\"caution\"),Insight(\"Returning undefined or nothing leaves undefined in the resulting array; chain filter() or use flatMap() to delete elements instead.\",[\"e25\"],\"note\")]),Disclosure(\"Full reference passages\",[Article([\"e1\",\"e14\",\"e15\",\"e16\",\"e32\",\"e34\"])])])",
+  "components": [
+    "Stack",
+    "Hero",
+    "Section",
+    "Insight",
+    "Insight",
+    "Section",
+    "Paragraph",
+    "Facts",
+    "Fact",
+    "Fact",
+    "Fact",
+    "Fact",
+    "Section",
+    "Paragraph",
+    "Paragraph",
+    "Paragraph",
+    "Paragraph",
+    "Disclosure",
+    "Insight",
+    "Insight",
+    "Map",
+    "Disclosure",
+    "Article"
+  ],
+  "images": {
+    "shown": 0,
+    "unavailable": 0
+  },
+  "interaction": "Citation: opened source inspection",
+  "narrowOverflow": false,
+  "screenshots": {
+    "original-light": "native",
+    "original-dark": "native",
+    "morph-light": "native",
+    "interaction": "native",
+    "morph-dark": "native",
+    "morph-narrow": "native"
+  }
+}

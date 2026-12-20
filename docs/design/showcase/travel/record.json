@@ -1,0 +1,248 @@
+{
+  "site": "Wikivoyage",
+  "url": "https://en.wikivoyage.org/wiki/Kyoto",
+  "origin": "live",
+  "model": {
+    "analysis": "google/gemini-3.6-flash-free",
+    "generation": "google/gemini-4-neon-free"
+  },
+  "startedAt": "2026-12-20T07:46:48.121Z",
+  "claimsBefore": 3,
+  "finalUrl": "https://en.wikivoyage.org/wiki/Kyoto",
+  "state": "completed",
+  "finishedAt": "2026-12-20T07:47:14.493Z",
+  "claimsUsed": 2,
+  "objective": "Understand Kyoto: the main ideas, how it works, and why it matters.",
+  "metrics": {
+    "analysis": {
+      "model": "google/gemini-3.6-flash-free",
+      "cache": "miss",
+      "evidence": "verified",
+      "attempts": 1,
+      "consumed": 4,
+      "durationMs": 2827.011459000001,
+      "estimated": {
+        "evidence": 10664,
+        "overhead": 7583,
+        "output": 2048
+      },
+      "usage": [
+        {
+          "prompt": 4229,
+          "completion": 181,
+          "total": 4410
+        }
+      ]
+    },
+    "model": "google/gemini-4-neon-free",
+    "usage": {
+      "prompt": 7393,
+      "completion": 1365,
+      "total": 8758
+    },
+    "consumed": 5,
+    "durationMs": 17462.599457999997
+  },
+  "diagnostics": [
+    {
+      "stage": "analysis",
+      "requested": "google/gemini-3.6-flash-free",
+      "returned": "google/gemini-3.6-flash-free",
+      "status": 201,
+      "providerCode": null,
+      "finish": "stop",
+      "interimChoices": 0,
+      "chunks": 0,
+      "characters": 709,
+      "maxTokens": 2048,
+      "promptBytes": 18247,
+      "firstContentMs": 2810.8400409999995,
+      "durationMs": 2810.8595000000005,
+      "termination": "stop",
+      "previewErrors": 0,
+      "parserError": null,
+      "usage": {
+        "prompt": 4229,
+        "completion": 181,
+        "total": 4410
+      }
+    },
+    {
+      "stage": "generation",
+      "requested": "google/gemini-4-neon-free",
+      "returned": "google/gemini-4-neon-free",
+      "status": 200,
+      "providerCode": null,
+      "finish": "stop",
+      "interimChoices": 21,
+      "chunks": 22,
+      "characters": 2085,
+      "maxTokens": 8192,
+      "promptBytes": 40701,
+      "firstContentMs": 10519.740291999999,
+      "durationMs": 14604.560207999999,
+      "termination": "stop",
+      "previewErrors": 1,
+      "parserError": null,
+      "usage": {
+        "prompt": 7393,
+        "completion": 1365,
+        "total": 8758
+      }
+    }
+  ],
+  "timing": {
+    "firstComponentMs": 14263.70000000298,
+    "completionMs": 17682.70000000298,
+    "terminalMs": 17682.70000000298,
+    "previews": 5
+  },
+  "evidence": {
+    "records": 35,
+    "bindings": 15,
+    "matched": 15,
+    "pinned": true,
+    "citations": 22,
+    "requirements": [
+      {
+        "text": "Understand Kyoto",
+        "matched": 19
+      },
+      {
+        "text": "the main ideas",
+        "matched": 5
+      },
+      {
+        "text": "how it works",
+        "matched": 23
+      },
+      {
+        "text": "why it matters",
+        "matched": 23
+      }
+    ],
+    "limitations": [
+      "partial-capture",
+      "missing-values"
+    ]
+  },
+  "intent": {
+    "pageKind": "article",
+    "presentation": "overview",
+    "groups": [
+      {
+        "role": "topic",
+        "evidence": [
+          "e1",
+          "e2"
+        ]
+      },
+      {
+        "role": "detail",
+        "evidence": [
+          "e4",
+          "e6"
+        ]
+      },
+      {
+        "role": "context",
+        "evidence": [
+          "e21"
+        ]
+      }
+    ],
+    "interactions": [],
+    "relationships": [
+      {
+        "intent": "group",
+        "left": "e1",
+        "right": "e2"
+      },
+      {
+        "intent": "inspect-together",
+        "left": "e4",
+        "right": "e6"
+      }
+    ],
+    "uncertainty": [
+      "incomplete"
+    ],
+    "unsupported": [
+      "missing-evidence"
+    ],
+    "pattern": "explainer",
+    "primary": [
+      "e1",
+      "e2"
+    ],
+    "stages": [],
+    "media": [
+      "m1"
+    ],
+    "coverage": [
+      {
+        "requirement": "r1",
+        "status": "supported",
+        "evidence": [
+          "e1",
+          "e2"
+        ]
+      },
+      {
+        "requirement": "r2",
+        "status": "supported",
+        "evidence": [
+          "e1",
+          "e2"
+        ]
+      },
+      {
+        "requirement": "r3",
+        "status": "partial",
+        "evidence": [
+          "e6"
+        ]
+      },
+      {
+        "requirement": "r4",
+        "status": "supported",
+        "evidence": [
+          "e1"
+        ]
+      }
+    ]
+  },
+  "program": "root = Stack([Hero(\"Kyoto, Japan's Cultural Capital\",\"Kyoto served as Japan's capital for over a millennium and remains its cultural capital, housing the national Agency for Cultural Affairs since 2023. While central Kyoto greets visitors with urban sprawl around its modern train station, temples and parks ring the city center.\",[\"e1\",\"e2\"],\"m1\"),Section(\"Why Kyoto matters\",[Insight(\"Over a millennium as Japan's capital and the 2023 move of the Agency for Cultural Affairs underscore Kyoto's role as the nation's cultural capital.\",[\"e1\"],\"key\"),Insight(\"Visitors first encounter urban sprawl around the glass-and-steel station, while temples and parks ring the city center.\",[\"e1\",\"e2\"],\"note\")]),Section(\"How the city works\",[Explorer(\"Layout, landmarks, and getting around\",[Topic(\"The 794 grid pattern\",\"In 794, city planners copied Chang'an to create a grid that still defines the city core. West-east streets are numbered from Ichijo-dori in the north to Jujo-dori in the south, while north-south street names have no obvious pattern.\",[\"e6\"],\"m1\"),Topic(\"Central district landmarks\",\"Central Kyoto is home to Nijo Castle, a former residence of the Tokugawa shoguns, and the Imperial Palace grounds. Kyoto Station anchors the southern end of the district.\",[\"e4\"],\"m2\"),Topic(\"Bus navigation\",\"The municipal transport company publishes a Bus Navi leaflet with route maps to most sights, available at the information center in front of the main station.\",[\"e20\"],\"m5\"),Topic(\"Language and communication\",\"Staff at major hotels and attractions typically have a functional command of English, and English menus and signage are common along the tourist trail, though English is rarely spoken outside it.\",[\"e21\"])])]),Section(\"Sights and transit views\",[Gallery([\"m6\",\"m3\",\"m4\"])]),Coverage(),Disclosure(\"Source passages\",[Article([\"e1\",\"e2\",\"e4\",\"e6\",\"e20\",\"e21\"])])])",
+  "components": [
+    "Stack",
+    "Hero",
+    "Section",
+    "Insight",
+    "Insight",
+    "Section",
+    "Explorer",
+    "Topic",
+    "Topic",
+    "Topic",
+    "Topic",
+    "Section",
+    "Gallery",
+    "Coverage",
+    "Disclosure",
+    "Article"
+  ],
+  "images": {
+    "shown": 6,
+    "unavailable": 0
+  },
+  "interaction": "Explorer: selected topic 2",
+  "narrowOverflow": false,
+  "screenshots": {
+    "original-light": "native",
+    "original-dark": "native",
+    "morph-light": "native",
+    "interaction": "native",
+    "morph-dark": "native",
+    "morph-narrow": "native"
+  }
+}

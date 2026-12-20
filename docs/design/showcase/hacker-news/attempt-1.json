@@ -1,0 +1,82 @@
+{
+  "site": "Hacker News",
+  "url": "https://news.ycombinator.com/",
+  "origin": "live",
+  "model": {
+    "analysis": "google/gemini-3.6-flash-free",
+    "generation": "google/gemini-4-neon-free"
+  },
+  "startedAt": "2026-12-20T07:48:05.189Z",
+  "claimsBefore": 7,
+  "finalUrl": "https://news.ycombinator.com/",
+  "state": "failed",
+  "finishedAt": "2026-12-20T07:48:19.451Z",
+  "claimsUsed": 2,
+  "diagnostics": [
+    {
+      "stage": "analysis",
+      "requested": "google/gemini-3.6-flash-free",
+      "returned": "google/gemini-3.6-flash-free",
+      "status": 201,
+      "providerCode": null,
+      "finish": "stop",
+      "interimChoices": 0,
+      "chunks": 0,
+      "characters": 1347,
+      "maxTokens": 2048,
+      "promptBytes": 10682,
+      "firstContentMs": 3640.6953340000036,
+      "durationMs": 3640.7003750000003,
+      "termination": "parser",
+      "previewErrors": 0,
+      "parserError": "semantic",
+      "usage": {
+        "prompt": 2496,
+        "completion": 575,
+        "total": 3071
+      }
+    },
+    {
+      "stage": "analysis",
+      "requested": "google/gemini-3.6-flash-free",
+      "returned": "google/gemini-3.6-flash-free",
+      "status": 201,
+      "providerCode": null,
+      "finish": "stop",
+      "interimChoices": 0,
+      "chunks": 0,
+      "characters": 1363,
+      "maxTokens": 2048,
+      "promptBytes": 10923,
+      "firstContentMs": 2738.785082999995,
+      "durationMs": 2738.787375,
+      "termination": "parser",
+      "previewErrors": 0,
+      "parserError": "semantic",
+      "usage": {
+        "prompt": 2551,
+        "completion": 543,
+        "total": 3094
+      }
+    }
+  ],
+  "timing": {
+    "firstComponentMs": null,
+    "completionMs": null,
+    "terminalMs": 6549,
+    "previews": 0
+  },
+  "evidence": {
+    "bindings": 0,
+    "matched": 0,
+    "pinned": false,
+    "citations": 0
+  },
+  "components": [],
+  "message": "Expected a valid semantic JSON object.",
+  "screenshots": {
+    "original-light": "native",
+    "original-dark": "native",
+    "failure": "native"
+  }
+}

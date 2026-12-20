@@ -1,0 +1,238 @@
+{
+  "site": "arXiv",
+  "url": "https://arxiv.org/abs/1706.03762",
+  "origin": "live",
+  "model": {
+    "analysis": "google/gemini-3.6-flash-free",
+    "generation": "google/gemini-4-neon-free"
+  },
+  "startedAt": "2026-12-20T07:49:16.729Z",
+  "claimsBefore": 13,
+  "finalUrl": "https://arxiv.org/abs/1706.03762",
+  "state": "completed",
+  "finishedAt": "2026-12-20T07:49:41.027Z",
+  "claimsUsed": 2,
+  "objective": "Understand [1706.03762] Attention Is All You Need: the main ideas, how it works, and why it matters.",
+  "metrics": {
+    "analysis": {
+      "model": "google/gemini-3.6-flash-free",
+      "cache": "miss",
+      "evidence": "verified",
+      "attempts": 1,
+      "consumed": 14,
+      "durationMs": 2315.8931250000023,
+      "estimated": {
+        "evidence": 6101,
+        "overhead": 6802,
+        "output": 2048
+      },
+      "usage": [
+        {
+          "prompt": 3012,
+          "completion": 165,
+          "total": 3177
+        }
+      ]
+    },
+    "model": "google/gemini-4-neon-free",
+    "usage": {
+      "prompt": 6164,
+      "completion": 1497,
+      "total": 7661
+    },
+    "consumed": 15,
+    "durationMs": 17096.345582999988
+  },
+  "diagnostics": [
+    {
+      "stage": "analysis",
+      "requested": "google/gemini-3.6-flash-free",
+      "returned": "google/gemini-3.6-flash-free",
+      "status": 201,
+      "providerCode": null,
+      "finish": "stop",
+      "interimChoices": 0,
+      "chunks": 0,
+      "characters": 640,
+      "maxTokens": 2048,
+      "promptBytes": 12903,
+      "firstContentMs": 2305.2843339999963,
+      "durationMs": 2305.285084000003,
+      "termination": "stop",
+      "previewErrors": 0,
+      "parserError": null,
+      "usage": {
+        "prompt": 3012,
+        "completion": 165,
+        "total": 3177
+      }
+    },
+    {
+      "stage": "generation",
+      "requested": "google/gemini-4-neon-free",
+      "returned": "google/gemini-4-neon-free",
+      "status": 200,
+      "providerCode": null,
+      "finish": "stop",
+      "interimChoices": 17,
+      "chunks": 18,
+      "characters": 1686,
+      "maxTokens": 8192,
+      "promptBytes": 35270,
+      "firstContentMs": 11729.056959000009,
+      "durationMs": 14762.08929199999,
+      "termination": "stop",
+      "previewErrors": 3,
+      "parserError": null,
+      "usage": {
+        "prompt": 6164,
+        "completion": 1497,
+        "total": 7661
+      }
+    }
+  ],
+  "timing": {
+    "firstComponentMs": 14597.20000000298,
+    "completionMs": 17170.20000000298,
+    "terminalMs": 17170.20000000298,
+    "previews": 7
+  },
+  "evidence": {
+    "records": 21,
+    "bindings": 12,
+    "matched": 12,
+    "pinned": true,
+    "citations": 18,
+    "requirements": [
+      {
+        "text": "Understand [1706.03762] Attention Is All You Need",
+        "matched": 18
+      },
+      {
+        "text": "the main ideas",
+        "matched": 0
+      },
+      {
+        "text": "how it works",
+        "matched": 18
+      },
+      {
+        "text": "why it matters",
+        "matched": 18
+      }
+    ],
+    "limitations": [
+      "missing-values",
+      "requirement-unmatched"
+    ]
+  },
+  "intent": {
+    "pageKind": "article",
+    "presentation": "overview",
+    "groups": [
+      {
+        "role": "topic",
+        "evidence": [
+          "e3",
+          "e4"
+        ]
+      },
+      {
+        "role": "qualification",
+        "evidence": [
+          "e2",
+          "e6.1",
+          "e7.1"
+        ]
+      }
+    ],
+    "interactions": [
+      "inspect-source"
+    ],
+    "relationships": [
+      {
+        "intent": "group",
+        "left": "e3",
+        "right": "e4"
+      }
+    ],
+    "uncertainty": [
+      "incomplete"
+    ],
+    "unsupported": [
+      "missing-evidence"
+    ],
+    "pattern": "explainer",
+    "primary": [
+      "e3",
+      "e4"
+    ],
+    "stages": [],
+    "media": [],
+    "coverage": [
+      {
+        "requirement": "r1",
+        "status": "partial",
+        "evidence": [
+          "e3",
+          "e4",
+          "e6.1"
+        ]
+      },
+      {
+        "requirement": "r2",
+        "status": "partial",
+        "evidence": [
+          "e4"
+        ]
+      },
+      {
+        "requirement": "r3",
+        "status": "partial",
+        "evidence": [
+          "e4"
+        ]
+      },
+      {
+        "requirement": "r4",
+        "status": "partial",
+        "evidence": [
+          "e4"
+        ]
+      }
+    ]
+  },
+  "program": "root = Stack([Hero(\"Attention Is All You Need\",\"This paper introduces the Transformer, a sequence transduction architecture built solely on attention mechanisms without recurrence or convolutions. On machine translation tasks, it delivers higher quality while being more parallelizable and requiring significantly less training time.\",[\"e3\",\"e4\"]),Section(\"Main idea and how it works\",[Insight(\"Unlike dominant encoder-decoder models based on complex recurrent or convolutional neural networks, the Transformer relies solely on attention mechanisms.\",[\"e4\"],\"key\"),Insight(\"Removing recurrence and convolutions makes the model more parallelizable and cuts training time to a small fraction of prior best models.\",[\"e4\"],\"note\")]),Section(\"Why it matters\",[Insight(\"It achieves 28.4 BLEU on WMT 2014 English-to-German, improving over prior best results including ensembles by over 2 BLEU, and 41.8 BLEU on English-to-French after 3.5 days on eight GPUs.\",[\"e4\"],\"key\"),Insight(\"The architecture generalizes beyond translation, performing well on English constituency parsing with both large and limited training data.\",[\"e4\"],\"note\")]),Facts(\"Paper details\",[Fact(\"Subjects\",\"e5.1\"),Fact(\"Citation\",\"e6.1\"),Fact(\"DOI\",\"e7.1\"),Fact(\"Submission dates\",\"e2\")]),Coverage(),Disclosure(\"Full abstract and submission history\",[Article([\"e4\",\"e8\"])])])",
+  "components": [
+    "Stack",
+    "Hero",
+    "Section",
+    "Insight",
+    "Insight",
+    "Section",
+    "Insight",
+    "Insight",
+    "Facts",
+    "Fact",
+    "Fact",
+    "Fact",
+    "Fact",
+    "Coverage",
+    "Disclosure",
+    "Article"
+  ],
+  "images": {
+    "shown": 0,
+    "unavailable": 0
+  },
+  "interaction": "Citation: opened source inspection",
+  "narrowOverflow": false,
+  "screenshots": {
+    "original-light": "native",
+    "original-dark": "native",
+    "morph-light": "native",
+    "interaction": "native",
+    "morph-dark": "native",
+    "morph-narrow": "native"
+  }
+}

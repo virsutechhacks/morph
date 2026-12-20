@@ -1,0 +1,82 @@
+{
+  "site": "GitHub",
+  "url": "https://github.com/electron/electron/issues",
+  "origin": "live",
+  "model": {
+    "analysis": "google/gemini-3.6-flash-free",
+    "generation": "google/gemini-4-neon-free"
+  },
+  "startedAt": "2026-12-20T07:48:20.227Z",
+  "claimsBefore": 9,
+  "finalUrl": "https://github.com/electron/electron/issues",
+  "state": "failed",
+  "finishedAt": "2026-12-20T07:48:34.385Z",
+  "claimsUsed": 2,
+  "diagnostics": [
+    {
+      "stage": "analysis",
+      "requested": "google/gemini-3.6-flash-free",
+      "returned": "google/gemini-3.6-flash-free",
+      "status": 201,
+      "providerCode": null,
+      "finish": "stop",
+      "interimChoices": 0,
+      "chunks": 0,
+      "characters": 1273,
+      "maxTokens": 2048,
+      "promptBytes": 10841,
+      "firstContentMs": 3568.078459000011,
+      "durationMs": 3568.0838340000046,
+      "termination": "parser",
+      "previewErrors": 0,
+      "parserError": "semantic",
+      "usage": {
+        "prompt": 2500,
+        "completion": 516,
+        "total": 3016
+      }
+    },
+    {
+      "stage": "analysis",
+      "requested": "google/gemini-3.6-flash-free",
+      "returned": "google/gemini-3.6-flash-free",
+      "status": 201,
+      "providerCode": null,
+      "finish": "stop",
+      "interimChoices": 0,
+      "chunks": 0,
+      "characters": 1385,
+      "maxTokens": 2048,
+      "promptBytes": 11082,
+      "firstContentMs": 2836.344709000012,
+      "durationMs": 2836.346292000002,
+      "termination": "parser",
+      "previewErrors": 0,
+      "parserError": "semantic",
+      "usage": {
+        "prompt": 2555,
+        "completion": 541,
+        "total": 3096
+      }
+    }
+  ],
+  "timing": {
+    "firstComponentMs": null,
+    "completionMs": null,
+    "terminalMs": 6552,
+    "previews": 0
+  },
+  "evidence": {
+    "bindings": 0,
+    "matched": 0,
+    "pinned": false,
+    "citations": 0
+  },
+  "components": [],
+  "message": "Expected a valid semantic JSON object.",
+  "screenshots": {
+    "original-light": "native",
+    "original-dark": "native",
+    "failure": "native"
+  }
+}

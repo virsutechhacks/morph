@@ -1,0 +1,348 @@
+{
+  "site": "Hacker News",
+  "url": "https://news.ycombinator.com/",
+  "origin": "live",
+  "model": {
+    "analysis": "google/gemini-3.6-flash-free",
+    "generation": "google/gemini-4-neon-free"
+  },
+  "startedAt": "2026-12-20T07:55:14.834Z",
+  "claimsBefore": 18,
+  "finalUrl": "https://news.ycombinator.com/",
+  "state": "completed",
+  "finishedAt": "2026-12-20T07:56:01.545Z",
+  "claimsUsed": 3,
+  "objective": "Browse Hacker News: the notable items, their key details, and how they compare.",
+  "metrics": {
+    "analysis": {
+      "model": "google/gemini-3.6-flash-free",
+      "cache": "miss",
+      "evidence": "verified",
+      "attempts": 1,
+      "consumed": 19,
+      "durationMs": 3736.9665000000005,
+      "estimated": {
+        "evidence": 3850,
+        "overhead": 6833,
+        "output": 2048
+      },
+      "usage": [
+        {
+          "prompt": 2497,
+          "completion": 531,
+          "total": 3028
+        }
+      ]
+    },
+    "model": "google/gemini-4-neon-free",
+    "usage": {
+      "prompt": 12088,
+      "completion": 3691,
+      "total": 15779
+    },
+    "consumed": 21,
+    "durationMs": 38725.433916
+  },
+  "diagnostics": [
+    {
+      "stage": "analysis",
+      "requested": "google/gemini-3.6-flash-free",
+      "returned": "google/gemini-3.6-flash-free",
+      "status": 201,
+      "providerCode": null,
+      "finish": "stop",
+      "interimChoices": 0,
+      "chunks": 0,
+      "characters": 1310,
+      "maxTokens": 2048,
+      "promptBytes": 10683,
+      "firstContentMs": 3720.856458,
+      "durationMs": 3720.863542000001,
+      "termination": "stop",
+      "previewErrors": 0,
+      "parserError": null,
+      "usage": {
+        "prompt": 2497,
+        "completion": 531,
+        "total": 3028
+      }
+    },
+    {
+      "stage": "generation",
+      "requested": "google/gemini-4-neon-free",
+      "returned": "google/gemini-4-neon-free",
+      "status": 200,
+      "providerCode": null,
+      "finish": "stop",
+      "interimChoices": 23,
+      "chunks": 24,
+      "characters": 1621,
+      "maxTokens": 8192,
+      "promptBytes": 33928,
+      "firstContentMs": 11482.485708000002,
+      "durationMs": 16312.4085,
+      "termination": "parser",
+      "previewErrors": 9,
+      "parserError": "text",
+      "usage": {
+        "prompt": 6019,
+        "completion": 1688,
+        "total": 7707
+      }
+    },
+    {
+      "stage": "generation",
+      "requested": "google/gemini-4-neon-free",
+      "returned": "google/gemini-4-neon-free",
+      "status": 200,
+      "providerCode": null,
+      "finish": "stop",
+      "interimChoices": 19,
+      "chunks": 20,
+      "characters": 1366,
+      "maxTokens": 8192,
+      "promptBytes": 34166,
+      "firstContentMs": 15524.597583000002,
+      "durationMs": 18633.121416,
+      "termination": "stop",
+      "previewErrors": 3,
+      "parserError": null,
+      "usage": {
+        "prompt": 6069,
+        "completion": 2003,
+        "total": 8072
+      }
+    }
+  ],
+  "timing": {
+    "firstComponentMs": 16119.300000011921,
+    "completionMs": 38832.20000001788,
+    "terminalMs": 38832.20000001788,
+    "previews": 8
+  },
+  "evidence": {
+    "records": 4,
+    "bindings": 25,
+    "matched": 25,
+    "pinned": true,
+    "citations": 51,
+    "requirements": [
+      {
+        "text": "Browse Hacker News",
+        "matched": 0
+      },
+      {
+        "text": "the notable items",
+        "matched": 0
+      },
+      {
+        "text": "their key details",
+        "matched": 0
+      },
+      {
+        "text": "how they compare",
+        "matched": 0
+      }
+    ],
+    "limitations": [
+      "missing-values",
+      "mixed-units",
+      "requirement-unmatched"
+    ]
+  },
+  "intent": {
+    "pageKind": "listing",
+    "presentation": "exploration",
+    "groups": [
+      {
+        "role": "entity",
+        "evidence": [
+          "e1.2",
+          "e1.0",
+          "e1.4",
+          "e1.6",
+          "e1.8",
+          "e1.9"
+        ]
+      },
+      {
+        "role": "entity",
+        "evidence": [
+          "e2.2",
+          "e2.0",
+          "e2.6",
+          "e2.8",
+          "e2.9"
+        ]
+      },
+      {
+        "role": "entity",
+        "evidence": [
+          "e3.2",
+          "e3.0",
+          "e3.4",
+          "e3.6",
+          "e3.8",
+          "e3.9"
+        ]
+      },
+      {
+        "role": "entity",
+        "evidence": [
+          "e4.2",
+          "e4.0",
+          "e4.4",
+          "e4.6",
+          "e4.8",
+          "e4.9"
+        ]
+      }
+    ],
+    "interactions": [
+      "filter",
+      "sort",
+      "inspect-source"
+    ],
+    "relationships": [
+      {
+        "intent": "compare",
+        "left": "e1.6",
+        "right": "e4.6"
+      },
+      {
+        "intent": "compare",
+        "left": "e1.9",
+        "right": "e4.9"
+      },
+      {
+        "intent": "group",
+        "left": "e1.2",
+        "right": "e1.6"
+      },
+      {
+        "intent": "group",
+        "left": "e2.2",
+        "right": "e2.6"
+      },
+      {
+        "intent": "group",
+        "left": "e3.2",
+        "right": "e3.6"
+      },
+      {
+        "intent": "group",
+        "left": "e4.2",
+        "right": "e4.6"
+      }
+    ],
+    "uncertainty": [
+      "incomplete"
+    ],
+    "unsupported": [],
+    "pattern": "collection",
+    "primary": [
+      "e1.2",
+      "e2.2",
+      "e3.2",
+      "e4.2"
+    ],
+    "stages": [],
+    "media": [],
+    "coverage": [
+      {
+        "requirement": "r1",
+        "status": "supported",
+        "evidence": [
+          "e1.2",
+          "e2.2",
+          "e3.2",
+          "e4.2"
+        ]
+      },
+      {
+        "requirement": "r2",
+        "status": "supported",
+        "evidence": [
+          "e1.2",
+          "e2.2",
+          "e3.2",
+          "e4.2"
+        ]
+      },
+      {
+        "requirement": "r3",
+        "status": "supported",
+        "evidence": [
+          "e1.0",
+          "e1.4",
+          "e1.6",
+          "e1.8",
+          "e1.9",
+          "e2.0",
+          "e2.6",
+          "e2.8",
+          "e2.9",
+          "e3.0",
+          "e3.4",
+          "e3.6",
+          "e3.8",
+          "e3.9",
+          "e4.0",
+          "e4.4",
+          "e4.6",
+          "e4.8",
+          "e4.9"
+        ]
+      },
+      {
+        "requirement": "r4",
+        "status": "supported",
+        "evidence": [
+          "e1.6",
+          "e1.9",
+          "e2.6",
+          "e3.6",
+          "e3.9",
+          "e4.6",
+          "e4.9"
+        ]
+      }
+    ]
+  },
+  "program": "root = Stack([Hero(\"Hacker News Front Page\",\"Four sampled stories span mathematics, programming language history, processor architecture, and community wikis, with scores ranging from 11 to 255 points.\",[\"e1\",\"e2\",\"e3\",\"e4\"]),Cards(\"Notable items\",[Topic(\"Birch and Swinnerton-Dyer\",\"Ranked 3 with 222 points and 180 comments after 6 hours.\",[\"e1\"]),Topic(\"Simula 1986 standard\",\"Ranked 4 with 11 points after 1 hour and open for discussion.\",[\"e2\"]),Topic(\"AMD Venice SoC\",\"Ranked 7 with 45 points and 7 comments after 4 hours.\",[\"e3\"]),Topic(\"City Wikis\",\"Ranked 9 with 255 points and 83 comments after 12 hours.\",[\"e4\"])]),Section(\"How the stories compare\",[Insight(\"City Wikis leads with 255 points, while the Birch and Swinnerton-Dyer paper draws the most discussion at 180 comments.\",[\"e1.2\",\"e1.6\",\"e1.9\",\"e4.2\",\"e4.6\",\"e4.9\"],\"key\"),Grid([BarChart([\"e1.6\",\"e2.6\",\"e3.6\",\"e4.6\"]),BarChart([\"e1.9\",\"e3.9\",\"e4.9\"])]),ComparisonTable([\"e1\",\"e2\",\"e3\",\"e4\"])]),Section(\"Browse all stories\",[Grid([Search(),RecordFilter(),RecordSort()]),RecordList([\"c1\"])])])",
+  "components": [
+    "Stack",
+    "Hero",
+    "Cards",
+    "Topic",
+    "Topic",
+    "Topic",
+    "Topic",
+    "Section",
+    "Insight",
+    "Grid",
+    "BarChart",
+    "BarChart",
+    "ComparisonTable",
+    "Section",
+    "Grid",
+    "Search",
+    "RecordFilter",
+    "RecordSort",
+    "RecordList"
+  ],
+  "images": {
+    "shown": 0,
+    "unavailable": 0
+  },
+  "interaction": "RecordSort: descending",
+  "narrowOverflow": false,
+  "screenshots": {
+    "original-light": "native",
+    "original-dark": "native",
+    "morph-light": "native",
+    "interaction": "native",
+    "morph-dark": "native",
+    "morph-narrow": "native"
+  }
+}

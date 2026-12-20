@@ -1,0 +1,303 @@
+{
+  "site": "Wikipedia",
+  "url": "https://en.wikipedia.org/wiki/Pluto",
+  "origin": "live",
+  "model": {
+    "analysis": "google/gemini-3.6-flash-free",
+    "generation": "google/gemini-4-neon-free"
+  },
+  "startedAt": "2026-12-20T07:45:32.282Z",
+  "claimsBefore": 0,
+  "finalUrl": "https://en.wikipedia.org/wiki/Pluto",
+  "state": "completed",
+  "finishedAt": "2026-12-20T07:46:16.796Z",
+  "claimsUsed": 3,
+  "objective": "Understand Pluto: the main ideas, how it works, and why it matters.",
+  "metrics": {
+    "analysis": {
+      "model": "google/gemini-3.6-flash-free",
+      "cache": "miss",
+      "evidence": "verified",
+      "attempts": 1,
+      "consumed": 1,
+      "durationMs": 3320.5735830000003,
+      "estimated": {
+        "evidence": 10752,
+        "overhead": 7206,
+        "output": 2048
+      },
+      "usage": [
+        {
+          "prompt": 4098,
+          "completion": 297,
+          "total": 4395
+        }
+      ]
+    },
+    "model": "google/gemini-4-neon-free",
+    "usage": {
+      "prompt": 14784,
+      "completion": 3263,
+      "total": 18047
+    },
+    "consumed": 3,
+    "durationMs": 36711.205875
+  },
+  "diagnostics": [
+    {
+      "stage": "analysis",
+      "requested": "google/gemini-3.6-flash-free",
+      "returned": "google/gemini-3.6-flash-free",
+      "status": 201,
+      "providerCode": null,
+      "finish": "stop",
+      "interimChoices": 0,
+      "chunks": 0,
+      "characters": 913,
+      "maxTokens": 2048,
+      "promptBytes": 17958,
+      "firstContentMs": 3297.762917,
+      "durationMs": 3297.769375,
+      "termination": "stop",
+      "previewErrors": 0,
+      "parserError": null,
+      "usage": {
+        "prompt": 4098,
+        "completion": 297,
+        "total": 4395
+      }
+    },
+    {
+      "stage": "generation",
+      "requested": "google/gemini-4-neon-free",
+      "returned": "google/gemini-4-neon-free",
+      "status": 200,
+      "providerCode": null,
+      "finish": "stop",
+      "interimChoices": 33,
+      "chunks": 34,
+      "characters": 3156,
+      "maxTokens": 8192,
+      "promptBytes": 40672,
+      "firstContentMs": 12543.080541999998,
+      "durationMs": 18240.245792,
+      "termination": "parser",
+      "previewErrors": 9,
+      "parserError": "text",
+      "usage": {
+        "prompt": 7367,
+        "completion": 1856,
+        "total": 9223
+      }
+    },
+    {
+      "stage": "generation",
+      "requested": "google/gemini-4-neon-free",
+      "returned": "google/gemini-4-neon-free",
+      "status": 200,
+      "providerCode": null,
+      "finish": "stop",
+      "interimChoices": 26,
+      "chunks": 27,
+      "characters": 2523,
+      "maxTokens": 8192,
+      "promptBytes": 40910,
+      "firstContentMs": 8978.970125,
+      "durationMs": 15079.870833,
+      "termination": "stop",
+      "previewErrors": 1,
+      "parserError": null,
+      "usage": {
+        "prompt": 7417,
+        "completion": 1407,
+        "total": 8824
+      }
+    }
+  ],
+  "timing": {
+    "firstComponentMs": 17237.70000000298,
+    "completionMs": 37014.5,
+    "terminalMs": 37014.5,
+    "previews": 7
+  },
+  "evidence": {
+    "records": 31,
+    "bindings": 26,
+    "matched": 26,
+    "pinned": true,
+    "citations": 27,
+    "requirements": [
+      {
+        "text": "Understand Pluto",
+        "matched": 20
+      },
+      {
+        "text": "the main ideas",
+        "matched": 6
+      },
+      {
+        "text": "how it works",
+        "matched": 20
+      },
+      {
+        "text": "why it matters",
+        "matched": 20
+      }
+    ],
+    "limitations": [
+      "missing-values"
+    ]
+  },
+  "intent": {
+    "pageKind": "article",
+    "presentation": "overview",
+    "groups": [
+      {
+        "role": "topic",
+        "evidence": [
+          "e11"
+        ]
+      },
+      {
+        "role": "detail",
+        "evidence": [
+          "e12",
+          "e19"
+        ]
+      },
+      {
+        "role": "qualification",
+        "evidence": [
+          "e15",
+          "e16"
+        ]
+      },
+      {
+        "role": "detail",
+        "evidence": [
+          "e21",
+          "e25",
+          "e28",
+          "e29"
+        ]
+      }
+    ],
+    "interactions": [],
+    "relationships": [
+      {
+        "intent": "group",
+        "left": "e11",
+        "right": "e12"
+      },
+      {
+        "intent": "inspect-together",
+        "left": "e12",
+        "right": "e19"
+      },
+      {
+        "intent": "inspect-together",
+        "left": "e28",
+        "right": "e29"
+      }
+    ],
+    "uncertainty": [],
+    "unsupported": [],
+    "pattern": "explainer",
+    "primary": [
+      "e11",
+      "e12",
+      "e16"
+    ],
+    "stages": [],
+    "media": [
+      "m1",
+      "m2",
+      "m3",
+      "m4",
+      "m5"
+    ],
+    "coverage": [
+      {
+        "requirement": "r1",
+        "status": "supported",
+        "evidence": [
+          "e11",
+          "e12",
+          "e16",
+          "e21",
+          "e25",
+          "e28",
+          "e29"
+        ]
+      },
+      {
+        "requirement": "r2",
+        "status": "supported",
+        "evidence": [
+          "e11",
+          "e16"
+        ]
+      },
+      {
+        "requirement": "r3",
+        "status": "supported",
+        "evidence": [
+          "e12",
+          "e19",
+          "e21",
+          "e25",
+          "e29"
+        ]
+      },
+      {
+        "requirement": "r4",
+        "status": "supported",
+        "evidence": [
+          "e11",
+          "e16",
+          "e28",
+          "e29"
+        ]
+      }
+    ]
+  },
+  "program": "root = Stack([Hero(\"Pluto the Dwarf Planet\",\"Pluto is a dwarf planet in the Kuiper belt beyond Neptune, made primarily of ice and rock. It is the largest known trans-Neptunian object by volume and follows an eccentric orbit that takes sunlight 5.5 hours to reach.\",[\"e11\",\"e12\"],\"m4\"),Section(\"Size and identity\",[MediaText(\"m3\",[Insight(\"Pluto has roughly one-sixth the mass of the Moon and one-third of its volume, making it much smaller than the inner planets.\",[\"e11\"],\"key\"),Facts(\"Key identifiers\",[Fact(\"Alternative designation\",\"e6.2\"),Fact(\"Discovery date\",\"e3.2\"),Fact(\"Earliest precovery\",\"e10.2\")])])]),Explorer(\"How Pluto works\",[Topic(\"Orbit and Neptune\",\"Pluto orbits between 30 and 49 astronomical units from the Sun and periodically moves closer than Neptune, yet a stable orbital resonance keeps them from colliding over a 495-year cycle.\",[\"e12\",\"e19\"],\"m1\"),Topic(\"Internal structure\",\"Models of Pluto show a water ice crust over a liquid water ocean and a silicate core.\",[\"e21\"],\"m2\"),Topic(\"Atmosphere and haze\",\"New Horizons captured layers of blue haze floating in Pluto atmosphere above mountains and shadows, while the solar wind gradually blows its surface into space.\",[\"e25\",\"e29\"],\"m4\"),Topic(\"Five moons\",\"Pluto is orbited by five known natural satellites.\",[\"e27\"],\"m5\")]),Section(\"Why Pluto matters\",[Cards(\"Scientific debates and origins\",[Topic(\"Planetary classification\",\"Originally called a planet, Pluto lost that status under new criteria after astronomers found other Kuiper belt objects large enough to challenge dynamical ideas of planethood.\",[\"e11\",\"e16\"]),Topic(\"Rethinking Planet X\",\"Pluto faintness and lack of a viewable disc cast doubt on it being Lowell Planet X, and its estimated mass was revised downward through the 20th century.\",[\"e15\"]),Topic(\"Origin and comets\",\"Dynamical studies ruled out Pluto being an escaped moon of Neptune, and researchers have proposed it formed from the agglomeration of numerous comets and Kuiper belt objects.\",[\"e28\",\"e29\"]),Topic(\"Observation limits\",\"Because of its distance and small angular size, Pluto looks star-like even in large telescopes and requires an aperture around 30 cm to observe.\",[\"e30\"])])]),Disclosure(\"Source passages\",[Article([\"e11\",\"e12\",\"e15\",\"e16\",\"e19\",\"e28\",\"e29\",\"e30\"])])])",
+  "components": [
+    "Stack",
+    "Hero",
+    "Section",
+    "MediaText",
+    "Insight",
+    "Facts",
+    "Fact",
+    "Fact",
+    "Fact",
+    "Explorer",
+    "Topic",
+    "Topic",
+    "Topic",
+    "Topic",
+    "Section",
+    "Cards",
+    "Topic",
+    "Topic",
+    "Topic",
+    "Topic",
+    "Disclosure",
+    "Article"
+  ],
+  "images": {
+    "shown": 3,
+    "unavailable": 0
+  },
+  "interaction": "Explorer: selected topic 2",
+  "narrowOverflow": false,
+  "screenshots": {
+    "original-light": "native",
+    "original-dark": "native",
+    "morph-light": "native",
+    "interaction": "native",
+    "morph-dark": "native",
+    "morph-narrow": "native"
+  }
+}
