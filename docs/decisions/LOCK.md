@@ -331,6 +331,30 @@ The owner instructed one comprehensive audit-and-correction cycle against the of
   - A live allowance of at most eight further attempts (six for three workflows, two for bounded repairs, under a combined ceiling of 94 with one protected reserve) may be proposed. It needs the owner's explicit approval and its own recorded decision before any dispatch.
 - **Stop.** One cycle. Phase 15 does not begin until the owner reviews it.
 
+## AD-59 — Phase 14H final live acceptance (owner authorization, 2026-12-21)
+
+The owner approved the P14H proposal ("Approve 8 attempts") and chose the third page.
+
+- **Ledger, read before the request.**
+  - The ledger held exactly 85 claims: the 78 frozen by AD-57, plus 7 P14G claims.
+  - The eighth P14G claim (86) was unused, and the 87th attempt, the protected reserve, was untouched.
+- **Budget.**
+  - The P14G ledger is closed at exactly 7.
+  - A P14H ledger (`.p14h-budget`) allows 8 claims, combined 86–93, under a combined ceiling of 94. The 94th attempt is the protected reserve.
+  - P14H claims require every earlier ledger exactly as recorded.
+  - Development dispatch spends only P14H claims (`MORPH_P14H_AUTHORIZED=yes`), and earlier phase flags no longer dispatch.
+  - A packaged build given an operator benchmark ledger spends the same P14H ledger.
+- **Workflows,** run in order. One run each; a workflow starts only while at least 3 claims remain.
+  1. **A multi-tab comparison with source images:** Wikipedia "Jupiter" and "Saturn" in a workspace.
+  2. **A collection where price, ranking and sampling matter:** IKEA sofas.
+  3. **An unfamiliar page, chosen by the owner:** a BBC Good Food recipe page.
+  - The Kyoto pair (AD-57) is reused, not rerun.
+- **Rules.**
+  - The approved promotional-free models only: Flash for analysis and Neon for generation (AD-54).
+  - Every attempt counts, including the one bounded repair. There is no paid model, BYOK, provider switch, fallback or implicit retry.
+  - Stop on any authentication, billing, quota or promotional-eligibility refusal.
+  - Results are reported as they are, including failures.
+
 ## Change control
 
-A proposal requires an ID, problem/evidence, options, selected outcome, owner/orchestrator approval, impacted contracts and migration/test plan. Record the approved decision before implementing. Agents cannot approve their own proposal. Schedules do not amend this document. Implementation is authorized only by recorded decisions (currently AD-58 for the Phase 14H quality gate; AD-57 still governs development dispatch). Phase 0 decision register: docs/decisions/OPEN_ITEMS.md. Candidate versions and the pending experiments: docs/decisions/COMPATIBILITY.md (candidates, not locked).
+A proposal requires an ID, problem/evidence, options, selected outcome, owner/orchestrator approval, impacted contracts and migration/test plan. Record the approved decision before implementing. Agents cannot approve their own proposal. Schedules do not amend this document. Implementation is authorized only by recorded decisions (currently AD-58 for the Phase 14H quality gate; AD-59 governs development dispatch). Phase 0 decision register: docs/decisions/OPEN_ITEMS.md. Candidate versions and the pending experiments: docs/decisions/COMPATIBILITY.md (candidates, not locked).
