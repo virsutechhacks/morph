@@ -97,3 +97,8 @@ ADR-001 to ADR-008 and AD-01 to AD-25 in LOCK.md, plus the architect-specified b
     - Media for workspaces (`morph:media` is single-tab only).
     - Whether to rasterize SVG-only and WebP-only sources. This needs an approved decoder; they currently fall back honestly.
     - Amendment (premium loading and experience quality): implemented and verified by deterministic replay only. A bounded live allowance is needed for the architect's acceptance of real generated quality. See report section 11.
+40. **Phase 14E recorded on 2026-12-20 under AD-52.** See the [Phase 14E report](../engineering/P14E_REPORT.md). Open for owner decision:
+    - Architect visual acceptance of the redesigned shell (after captures are native windows; before captures are composited).
+    - Whether the Refine row and the spaces row should move off the bottom edge (an HIG trade-off kept for the owner's reference layout).
+    - Tinting Settings and the palette with the active space (they render outside the shell root today).
+    - A bounded live allowance to confirm Morph's no-form start and generated quality on real pages.

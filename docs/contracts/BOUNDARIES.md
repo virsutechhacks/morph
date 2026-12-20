@@ -127,3 +127,10 @@ Development dispatch requires `MORPH_P10_AUTHORIZED=yes` and a provisioned `apps
   - Replay (`MORPH_REPLAY_FILE`) and the media trace (`MORPH_MEDIA_TRACE`) exist only when `app.isPackaged` is false. Neither is reachable from any renderer. Replay sends nothing over the network, and its scripts resolve evidence and media only from the live pack.
   - Layout profiles hold block kinds, heights and counts only, never text, evidence or addresses.
   - Transient media failures (network, timeout, status) are not cached. Policy refusals remain cached per snapshot.
+
+## P14E appearance and Morph start (AD-52)
+
+- **`browser.appearance.spaces`.** A record of space id to `{ palette: mist|lavender|sage|ocean|sand|rose|graphite|custom, custom: #RRGGBB | null, gradient: boolean, intensity: 0–100 }`, with at most 32 entries. A custom palette requires a colour. A patch replaces the whole map; the shell prunes it to existing spaces. Spaces absent from the map use `defaultSpaceAppearance(index)`, which is computed, never stored.
+- **`browser.morph.disclosureAcknowledged`.** A boolean, false by default. It is set by the first explicit Continue, Morph or Refine action shown beside the disclosure, and reset by Settings › Morph.
+- **Migration.** v2 files are read with their own three-group shape, and v3 files without the new sections load with the defaults. Stored sidebar widths of 200–340 stay valid and display clamped to 210–320.
+- **UI commands.** `uiCommandSchema` adds `toggle-morph`, `space-appearance` and `new-workspace`.

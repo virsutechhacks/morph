@@ -266,3 +266,10 @@ morph/
 - OpenUI runtime architecture: https://www.openui.com/docs/openui-lang/architecture
 - OpenUI incremental editing: https://www.openui.com/docs/openui-lang/incremental-editing
 - OpenUI Gateway pricing/free-model data conditions: https://www.openui.com/docs/gateway/pricing-credits
+
+### Browser experience (P14E, AD-52)
+
+- **Appearance.** Per-space appearance lives in main's validated preferences (`browser.appearance.spaces`). The renderer computes chrome colours (`@morph/design-system` `spaceChrome`) and applies them as CSS variables on the trusted shell root only. Websites, native views, Morph evidence and requests never see them.
+- **Popover layering.** The appearance popover is a menu-class shell overlay, so main detaches the native view beneath it, exactly like the palette.
+- **Morph start.** Morph starts on open after the one-time disclosure (`browser.morph.disclosureAcknowledged`); every request still carries `consent: true` from that acknowledged, visible disclosure. The toolbar's compact Stop reads per-tab activity reported by each Morph view.
+- **Menu bar.** New View items send typed UI commands (`toggle-morph`, `space-appearance`, `new-workspace`) through the existing `ui:command` channel.

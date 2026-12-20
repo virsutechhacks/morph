@@ -234,6 +234,19 @@ The owner accepts Phase 14A–C engineering with product experience acceptance p
   - development-only deterministic replay behind the API port (`MORPH_REPLAY_FILE`, unpackaged builds only);
   - verified by replay in the real application. See report section 11.
 
+## AD-52 — Phase 14E premium browser experience (owner instruction, 2026-12-20)
+
+The owner authorizes Phase 14E only, on `phase-7-context`: redesign the trusted browser chrome as a personalized macOS browser, using Arc for organization and interaction and Apple's Human Interface Guidelines (through the installed apple-design skill) for craft and accessibility. The existing architecture, IPC and security boundaries, OpenUI parser and Renderer, page graph, media registry, context and Gateway integration, layout memory, per-tab state, source inspection, Original/Morph switching and skeleton loading are preserved.
+
+- **Appearance.** Per-space palettes are bounded, validated preferences (`browser.appearance.spaces`, at most 32, palette or hex colour, gradient, intensity 0–100), with safe defaults by position for existing users. They are purely visual: a theme is not a browser profile and never triggers requests, regenerations, reloads, tab resets, evidence changes or website styling.
+- **Morph start (owner decision during the phase, 2026-12-20).** Morph no longer asks for an objective or a per-request checkbox. It starts when opened, using an objective built from the page's own title. A one-time Gateway notice must be acknowledged first (`browser.morph.disclosureAcknowledged`), it is revocable in Settings › Morph, and the disclosure remains visible in the Refine composer. Auto Morph keeps its separate opt-in (AD-47), and workspaces keep per-request consent (AD-46).
+- **Not authorized:** live Gateway requests, new dependencies, framework changes, push, merge, amendment, history rewrite, remote changes, landing pages or Phase 15.
+
+### AD-52 verification outcome
+
+- Implemented and verified offline and by deterministic replay in the real application. No Gateway request was made: combined usage remains 42/43, with the reserve intact.
+- Before and after captures are in `docs/design/screenshots/p14e/` (after: native windows). See the [Phase 14E report](../engineering/P14E_REPORT.md). Awaiting architect visual acceptance.
+
 ## Change control
 
-A proposal requires an ID, problem/evidence, options, selected outcome, owner/orchestrator approval, impacted contracts and migration/test plan. Record the approved decision before implementing. Agents cannot approve their own proposal. Schedules do not amend this document. Implementation is authorized only by recorded decisions (currently AD-51 for Phase 14D). Phase 0 decision register: docs/decisions/OPEN_ITEMS.md. Candidate versions and the pending experiments: docs/decisions/COMPATIBILITY.md (candidates, not locked).
+A proposal requires an ID, problem/evidence, options, selected outcome, owner/orchestrator approval, impacted contracts and migration/test plan. Record the approved decision before implementing. Agents cannot approve their own proposal. Schedules do not amend this document. Implementation is authorized only by recorded decisions (currently AD-52 for Phase 14E). Phase 0 decision register: docs/decisions/OPEN_ITEMS.md. Candidate versions and the pending experiments: docs/decisions/COMPATIBILITY.md (candidates, not locked).

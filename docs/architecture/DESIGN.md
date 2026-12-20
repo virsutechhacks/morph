@@ -219,3 +219,19 @@ The browser chrome stays neutral; the generated content may be expressive within
   - Synthesized text keeps the source's language.
 
 See the [Phase 14D report](../engineering/P14D_REPORT.md).
+
+## 12. Browser experience (AD-52, Phase 14E)
+
+The browser is quiet, precise and personal; the page or Morph result is the focus.
+
+- **Frame.** Real macOS window controls, never drawn. One continuous tinted chrome (`--shell-chrome`, with an optional two-stop gradient, never animated) frames an inset canvas: 8 px spacing, a 14 px radius (the native view uses the same radius), a hairline and restrained elevation.
+- **Tokens.** Neutral chrome `#EDEDEA` / `#171717`, labels `#1A1A19` / `#F2F2F0`, secondary labels `#5C5C58` / `#A6A6A2`. A space palette tints the chrome only, and `spaceChrome` keeps primary labels at 7:1 and secondary at 4.5:1 on both stops, the focus ring at 3:1 and the accent at 3:1 against the canvas. Radius: control 6, menu 8, tab 9, popover and dialog 12, canvas 14. Motion: hover 120, press 90, selection 160, reveal 150, popover 180, sidebar and space 220, theme 300 ms; reduced motion sets 0.
+- **Type.** Chrome controls use the system font stack at 13–14 px (400/500/600); content keeps Inter and Geist Mono.
+- **Sidebar.** Window-control clearance; then the space name with an accent dot and an appearance control; a favourites grid; pinned tabs (pin mark); a separator; open tabs (34 px rows, 9 px radius, a reserved trailing area so Close never shifts the title); New Tab; and space dots in each space's accent. Width 244, resizable 210–320.
+- **Toolbar.** 18 px icons; an address field showing the true origin in full weight and the path secondary; the Original / Morph signature control with a sliding thumb and a space-accent diamond; compact Stop while generating.
+- **Personalization.** Seven palettes (Mist, Lavender, Sage, Ocean, Sand, Rose, Graphite) plus a custom colour from the native colour well, gradient, intensity and reset. Changes preview live and save when the popover closes.
+- **Morph.** A compact source header; Morph starts without a form after a one-time notice; refinement rests as one row and opens in flow with the disclosure visible.
+- **Materials.** Translucent blur only on transient overlays (palette, popover, notices) above the detached native view; opaque under reduced transparency and increased contrast. Everything else is solid.
+- **Accessibility.** Native radios and switches, named icon controls with tooltips, visible focus, no state carried by colour alone, light plates behind favicons in dark mode, and Increase Contrast support.
+
+See the [Phase 14E report](../engineering/P14E_REPORT.md).
