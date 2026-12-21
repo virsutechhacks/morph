@@ -5,6 +5,8 @@ out/
 public/audio/music/
 public/audio/sfx/mixkit-*
 public/audio/sfx/remotion-*
+# Built by scripts/mix.py from Mixkit recordings, so it is regenerated rather than redistributed.
+public/audio/sfx/morph-signature.wav
 public/audio/mix/
 deliverables/*.mp4
 test-results/

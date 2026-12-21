@@ -36,7 +36,7 @@ One timeline (`src/films.ts`) drives the picture and every sound cue for both fi
 | MORPH signature | `scripts/mix.py`: riser + sparkle whoosh + sub + crystal chime + interface tone | Derived from the assets above |
 | Narration | Kokoro-82M, voice `af_heart`, via `kokoro-onnx` | Apache-2.0 model weights; a synthetic voice, not a real person's |
 
-Raw recordings are not committed. `scripts/fetch-audio.sh` fetches them again.
+Licensed recordings, and the MORPH signature mixed from them, are not committed. `scripts/fetch-audio.sh` fetches the recordings again, and `scripts/mix.py` rebuilds the signature.
 
 ## Mix and verification
 
