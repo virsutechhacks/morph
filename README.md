@@ -2,24 +2,30 @@
   <img src="docs/media/wordmark.jpg" alt="MORPH" width="100%">
 </p>
 
+<p align="center"><b>Built by Vinay Vora · Vinisha Bhagwani · Daksh Jain</b></p>
+
 <h3 align="center">The web was built around pages. MORPH rebuilds it around what you want to do.</h3>
 
 <p align="center">
 MORPH is a desktop browser that turns the page you are on into an interactive interface built for your goal: a lesson, a trip planner, a shopping view, a comparison workspace.<br>
-It is not a chatbot or a summarizer. The page's own content, images and sources become a new interface you can use, generated with OpenUI.
+Every interface is an OpenUI program, composed from the page's own content, images and sources, and cited back to them.
 </p>
 
 <p align="center">
-  <b><a href="../../releases/download/v1.0.0/MORPH_Submission_60s.mp4">Watch the demo (60 s)</a></b>
-  &nbsp;·&nbsp;
-  <b><a href="../../releases/download/v1.0.0/MORPH-macOS-arm64.zip">Download MORPH for macOS</a></b>
-  &nbsp;·&nbsp;
-  <a href="docs/JUDGING.md">Reviewer guide</a>
-  <br>
-  <sub>Film, app and checksums: <a href="../../releases/tag/v1.0.0">v1.0.0 release</a>. macOS on Apple silicon.</sub>
+  <a href="https://youtu.be/_NA7j0-l1UI"><b>▶&nbsp;Watch the demo</b></a>
 </p>
 
-<a href="../../releases/download/v1.0.0/MORPH_Submission_60s.mp4"><img src="docs/media/hero.jpg" alt="MORPH showing the Wikivoyage Kyoto guide as an explorer of districts and sights. Select to watch the demo." width="100%"></a>
+<a href="https://youtu.be/_NA7j0-l1UI"><img src="docs/media/demo-thumbnail.jpg" alt="MORPH demo film: the same Kyoto page as the original website, an Explorer and a two-day Planner. Select to watch on YouTube." width="100%"></a>
+
+<p align="center">
+  <a href="../../releases/download/v1.0.0/MORPH-macOS-arm64.zip">Download for macOS</a>
+  &nbsp;·&nbsp;
+  <a href="docs/JUDGING.md">Reviewer guide</a>
+  &nbsp;·&nbsp;
+  <a href="../../releases/tag/v1.0.0">v1.0.0 release</a>
+  <br>
+  <sub>macOS on Apple silicon. The release also includes the 60 s and 120 s films and SHA-256 checksums.</sub>
+</p>
 
 ## Original vs. MORPH
 
