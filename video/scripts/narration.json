@@ -1,0 +1,21 @@
+{
+  "voice": "af_heart",
+  "speed": 1.0,
+  "lines": {
+    "s1": "The web was built around pages. Morph rebuilds it around what you want to do.",
+    "s2": "Ask to learn photosynthesis, and the article becomes a visual lesson. Its stages, its own diagrams, every claim cited.",
+    "s3": "Same page, different goal. Explore Kyoto, and you get districts and sights. Plan two days, and you get a planner you arrange yourself.",
+    "s4": "Select two documentation tabs, and Morph compares Electron and Tauri in one workspace, each point traced to its source.",
+    "s5": "Real products, real prices. And a complete browser around it all.",
+    "s6": "Morph. The interface is the answer.",
+    "l1": "Every day, we open page after page, and do the same work on each one. Scroll. Search. Compare. Keep track.",
+    "l2": "The web was built around pages. Morph rebuilds it around what you want to do.",
+    "l3": "Ask Morph to explain photosynthesis, and the Wikipedia article becomes a visual lesson. The stages, where they happen in the cell, the article's own images. And every claim links back to the passage it came from.",
+    "l4": "Now open Kyoto on Wikivoyage. To understand the city, you get its districts, landmarks and sights to explore.",
+    "l5": "Change the goal to planning a two-day visit, and the same page becomes a planner. You decide what goes where. A temple on day one, a shopping street on day two, in your order. Nothing is invented. No times or distances the page never gave.",
+    "l6": "Some questions span more than one page. Open the Electron and Tauri docs, select both tabs, and create a workspace. Morph reads them together and builds one comparison, each point tagged to its source, one click from the original.",
+    "l7": "Shopping works the same way. A sofa listing becomes products you can actually compare. Real photos, real prices, filtered and sorted right on your device.",
+    "l8": "And it's a complete browser. Spaces, pinned tabs, themes, a command palette, and the original page always one click away.",
+    "l9": "Morph. The interface is the answer."
+  }
+}
