@@ -2,7 +2,7 @@
 
 ## Requirements
 
-- macOS on Apple silicon. It is the only platform that is built and tested.
+- macOS 13 or later on Apple silicon. It is the only platform that is built and tested.
 - pnpm. The project pins Node 24.24.0 through `devEngines`.
 - An OpenUI Gateway key, for live Morph runs only. Tests do not need one.
 

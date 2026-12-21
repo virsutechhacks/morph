@@ -38,7 +38,7 @@ More live results with full records: [MDN](design/showcase/mdn/), [arXiv](design
 - **The same page, two goals.** On `en.wikivoyage.org/wiki/Kyoto`, "understand" produced an **Explorer** (a district navigator, landmarks and a gallery). "Organize a two-day visit" produced a **Planner** chosen by the model ([records](design/showcase/p14g/)). See [media/kyoto-intents.jpg](media/kyoto-intents.jpg).
 - **Interactions you can perform.** In the Planner, Day buttons place items and arrows reorder them. Clear plan resets the board and Undo clear restores it, and every item keeps its citation. In shopping, search, filter and sort run locally on the captured collection. In a workspace, you can search, filter and sort within each source, switch source tabs and open the evidence panel. Any citation opens its source passage.
 - **Grounding.** The Planner shows no times, distances or opening hours that the page does not state. A category such as "Temples and Parks" becomes a "Good to know" note, not a placeable item ([P14H §2](engineering/P14H_REPORT.md)).
-- **Code.** [Component library](../packages/openui-library/src/library.tsx) (27 registered OpenUI components) · [Planner and Explorer](../packages/openui-library/src/experience.tsx) · [validation](../packages/openui-runtime/src/validate.ts) · [renderer](../packages/openui-runtime/src/renderer.tsx).
+- **Code.** [Component library](../packages/openui-library/src/library.tsx) (44 registered OpenUI components) · [Planner and Explorer](../packages/openui-library/src/experience.tsx) · [validation](../packages/openui-runtime/src/validate.ts) · [renderer](../packages/openui-runtime/src/renderer.tsx).
 - **Reproduce** (replay, no inference; requires `pnpm build` and network):
 
   ```bash
@@ -74,7 +74,7 @@ pnpm run test:e2e         # 83 passed, 0 failed, 81 skipped (21 Dec 2026)
 pnpm run package:dir && pnpm exec playwright test tests/e2e/packaged.spec.ts
 ```
 
-The 81 skipped tests are the opt-in suites, which a default run does not execute; they are not counted as passed. The real-page replay suites run with `MORPH_PUBLIC_COMPAT=1` (17 passed in Phase 14H), and each live suite runs only when its environment variable enables it and a Gateway key is configured.
+The 81 skipped tests are the opt-in suites, which a default run does not execute; they are not counted as passed. The real-page replay suites run with `MORPH_PUBLIC_COMPAT=1` (17 passed, 21 Dec 2026), and each live suite runs only when its environment variable enables it and a Gateway key is configured.
 
 Live runs need your own Gateway key (Settings → API connection) and spend Gateway requests. The recorded live runs, including failures, are kept in full in [showcase](design/showcase/MANIFEST.md) and the [Phase 14H report](engineering/P14H_REPORT.md).
 
@@ -85,7 +85,7 @@ Current:
 - **Unfamiliar page types.** Generation is less reliable on page types the component library was not tuned for. In the final live check, the BBC Good Food recipe page failed validation. MORPH does not keep a program that fails validation: it leaves the page unchanged, says why, and offers Try again and Back to original. Per-run results: [Phase 14H report §10](engineering/P14H_REPORT.md).
 - **Not yet verified live.** Cited images in workspaces and the IKEA price-ranking path are implemented and covered by offline tests only.
 - **Session results.** Results are reused within a session and are not saved across restarts.
-- **Platform.** macOS on Apple silicon only. The app is ad-hoc signed, not notarized by Apple.
+- **Platform.** macOS 13 or later on Apple silicon only. The app is ad-hoc signed, not notarized by Apple.
 
 Resolved:
 
