@@ -1,6 +1,6 @@
 import type React from "react";
-import { AbsoluteFill, Still } from "remotion";
-import { Backdrop, C, inter, mono, Win } from "./kit.tsx";
+import { AbsoluteFill, Img, Still, staticFile } from "remotion";
+import { Backdrop, C, inter, Mark, mono, Win } from "./kit.tsx";
 
 /**
  * README and judging-guide images. Every panel is a genuine, unedited capture of the real app
@@ -42,6 +42,59 @@ const Row: React.FC<{ panels: Panel[]; foot?: string }> = ({ panels, foot }) => 
   );
 };
 
+
+/** A 3x2 grid of labelled native captures. */
+const Grid: React.FC<{ panels: Panel[]; foot: string }> = ({ panels, foot }) => {
+  const w = panelW(3);
+  const h = w / 1.6;
+  return (
+    <AbsoluteFill>
+      <Backdrop tint={0.7} />
+      <div style={{ position: "absolute", left: 60, right: 60, top: 56, display: "flex", flexWrap: "wrap", columnGap: GAP, rowGap: 44 }}>
+        {panels.map((p, i) => (
+          <div key={i} style={{ width: w }}>
+            <Label p={p} />
+            <Win src={p.src} w={w} h={h} radius={12} style={{ position: "relative" }} />
+          </div>
+        ))}
+      </div>
+      <div style={{ position: "absolute", left: 60, bottom: 34, fontFamily: mono, fontSize: 18, letterSpacing: "0.05em", color: "rgba(244,244,246,0.5)" }}>{foot}</div>
+    </AbsoluteFill>
+  );
+};
+const gridHeight = Math.round(56 + 2 * (panelW(3) / 1.6 + 108) + 44 + 90);
+
+/** Wordmark banner for the README. */
+const Wordmark: React.FC = () => (
+  <AbsoluteFill>
+    <Backdrop />
+    <AbsoluteFill style={{ alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 54 }}>
+      <Mark p={1} size={150} />
+      <div style={{ fontFamily: inter, fontWeight: 700, fontSize: 200, letterSpacing: "-0.035em", color: C.ink, lineHeight: 1 }}>MORPH</div>
+    </AbsoluteFill>
+  </AbsoluteFill>
+);
+
+/** Two original documentation tabs, cascaded, on the light browser canvas (1440x900 cell). */
+const TabsPair: React.FC = () => {
+  const win = (src: string, left: number, top: number) => (
+    <div style={{ position: "absolute", left, top, width: 1040, height: 650, borderRadius: 14, overflow: "hidden", boxShadow: "0 30px 70px rgba(20,24,40,0.28), 0 0 0 1px rgba(20,24,40,0.12)" }}>
+      <Img src={staticFile(src)} style={{ width: "100%", height: "100%", display: "block" }} />
+    </div>
+  );
+  const tag = (text: string, left: number, top: number) => (
+    <div style={{ position: "absolute", left, top, fontFamily: mono, fontSize: 26, color: "#3b3f4c", letterSpacing: "0.02em" }}>{text}</div>
+  );
+  return (
+    <AbsoluteFill style={{ background: "linear-gradient(160deg, #f3f4f7, #e6e8ee)" }}>
+      {tag("Tab 1 · electronjs.org", 56, 34)}
+      {win("footage/cap/electron-original.jpg", 56, 84)}
+      {tag("Tab 2 · v2.tauri.app", 1040, 34)}
+      {win("footage/cap/tauri-original.jpg", 344, 220)}
+    </AbsoluteFill>
+  );
+};
+
 const Hero: React.FC = () => (
   <AbsoluteFill>
     <Backdrop />
@@ -51,15 +104,7 @@ const Hero: React.FC = () => (
 
 const media: Record<string, [React.FC, number]> = {
   "media-hero": [Hero, 1470],
-  "media-wikipedia": [() => (
-    <Row
-      panels={[
-        { src: "footage/cap/photosynthesis-original.jpg", label: "Original", note: "en.wikipedia.org/wiki/Photosynthesis" },
-        { src: "footage/live/photo-morph-1.jpg", label: "Morph · Learn", note: "\"Learn how photosynthesis works\"", accent: true },
-      ]}
-      foot="Morph: live result (Phase 14D) · the article's own images, staged structure, every claim cited"
-    />
-  ), heightFor(2)],
+  "media-wordmark": [Wordmark, 420],
   "media-kyoto-intents": [() => (
     <Row
       panels={[
@@ -89,27 +134,19 @@ const media: Record<string, [React.FC, number]> = {
       foot="Composer: real app capture, 21 Dec 2026 (not submitted) · Comparison and evidence: live result (Phase 14)"
     />
   ), heightFor(3)],
-  "media-ikea": [() => (
-    <Row
-      panels={[
-        { src: "footage/live/ikea-original.jpg", label: "Original", note: "ikea.com/us/en/cat/sofas" },
-        { src: "footage/live/ikea-morph.jpg", label: "Morph · Browse", note: "Product photos, real prices", accent: true },
-        { src: "footage/live/ikea-interaction.jpg", label: "Search, filter, sort", note: "Runs locally on the captured listing", accent: true },
-      ]}
-      foot="Live result (Phase 14F) · prices and photos read from the captured listing"
-    />
-  ), heightFor(3)],
   "media-browser": [() => (
-    <Row
+    <Grid
       panels={[
         { src: "footage/shell/03-tabs-pinned-favorites.jpg", label: "Spaces & pinned tabs", note: "Sidebar-first browsing" },
         { src: "footage/shell/08-theme-ocean-gradient-light.jpg", label: "Themes & gradients", note: "Ocean gradient · light" },
         { src: "footage/shell/07-theme-sage-dark.jpg", label: "Dark mode", note: "Sage · dark" },
+        { src: "footage/shell/17-source-inspection.jpg", label: "Source inspection", note: "Every citation opens its passage" },
+        { src: "footage/shell/replay-1-skeleton-light.jpg", label: "Loading states", note: "A skeleton while the page is read" },
         { src: "footage/shell/10-command-palette.jpg", label: "Command palette", note: "Keyboard-first" },
       ]}
-      foot="Real app · Phase 14E native window captures"
+      foot="Real app · native window captures (Phase 14E) · loading state from the replay harness (Phase 14D)"
     />
-  ), heightFor(4)],
+  ), gridHeight],
 };
 
 export const MediaStills: React.FC = () => (
@@ -117,5 +154,6 @@ export const MediaStills: React.FC = () => (
     {Object.entries(media).map(([id, [Comp, height]]) => (
       <Still key={id} id={id} component={Comp} width={MW} height={height} />
     ))}
+    <Still id="media-tabs-pair" component={TabsPair} width={1440} height={900} />
   </>
 );
