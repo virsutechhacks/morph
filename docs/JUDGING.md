@@ -7,7 +7,7 @@ This guide links each Application-category criterion to the evidence for it: wha
 - **Replay:** the real app on the real public page. Capture, retrieval, validation and rendering are real, but the plan comes from a recorded script. Development builds only.
 - **Deterministic:** automated tests on local fixtures.
 
-Films: [60 s submission](https://github.com/virsutechhacks/morph/releases/download/v1.0.0/MORPH_Submission_60s.mp4) · [120 s extended](https://github.com/virsutechhacks/morph/releases/download/v1.0.0/MORPH_Cinematic_Master_120s.mp4). Their footage sources and labels are listed in [video/deliverables/MANIFEST.md](../video/deliverables/MANIFEST.md).
+Films: [60 s submission](https://github.com/wizardsWeb/MORPH/releases/download/v1.0.0/MORPH_Submission_60s.mp4) · [120 s extended](https://github.com/wizardsWeb/MORPH/releases/download/v1.0.0/MORPH_Cinematic_Master_120s.mp4). Their footage sources and labels are listed in [video/deliverables/MANIFEST.md](../video/deliverables/MANIFEST.md).
 
 ## Summary
 

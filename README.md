@@ -10,16 +10,16 @@ It is not a chatbot or a summarizer. The page's own content, images and sources 
 </p>
 
 <p align="center">
-  <b><a href="https://github.com/virsutechhacks/morph/releases/download/v1.0.0/MORPH_Submission_60s.mp4">Watch the demo (60 s)</a></b>
+  <b><a href="https://github.com/wizardsWeb/MORPH/releases/download/v1.0.0/MORPH_Submission_60s.mp4">Watch the demo (60 s)</a></b>
   &nbsp;·&nbsp;
-  <b><a href="https://github.com/virsutechhacks/morph/releases/download/v1.0.0/MORPH-macOS-arm64.zip">Download MORPH for macOS</a></b>
+  <b><a href="https://github.com/wizardsWeb/MORPH/releases/download/v1.0.0/MORPH-macOS-arm64.zip">Download MORPH for macOS</a></b>
   &nbsp;·&nbsp;
   <a href="docs/JUDGING.md">Reviewer guide</a>
   <br>
-  <sub>The film and the app are attached to the <a href="https://github.com/virsutechhacks/morph/releases/tag/v1.0.0">v1.0.0 release</a> (publication pending).</sub>
+  <sub>Film, app and checksums: <a href="https://github.com/wizardsWeb/MORPH/releases/tag/v1.0.0">v1.0.0 release</a>. macOS on Apple silicon.</sub>
 </p>
 
-<a href="https://github.com/virsutechhacks/morph/releases/download/v1.0.0/MORPH_Submission_60s.mp4"><img src="docs/media/hero.jpg" alt="MORPH showing the Wikivoyage Kyoto guide as an explorer of districts and sights. Select to watch the demo." width="100%"></a>
+<a href="https://github.com/wizardsWeb/MORPH/releases/download/v1.0.0/MORPH_Submission_60s.mp4"><img src="docs/media/hero.jpg" alt="MORPH showing the Wikivoyage Kyoto guide as an explorer of districts and sights. Select to watch the demo." width="100%"></a>
 
 ## Original vs. MORPH
 
@@ -112,7 +112,7 @@ flowchart TB
 
 ## Try MORPH
 
-1. **Download** `MORPH-macOS-arm64.zip` from the [v1.0.0 release](https://github.com/virsutechhacks/morph/releases/tag/v1.0.0) and unzip it. It runs on macOS with Apple silicon. The app is unsigned, so macOS blocks the first launch: choose **Open Anyway** in **System Settings → Privacy & Security**.
+1. **Download** `MORPH-macOS-arm64.zip` from the [v1.0.0 release](https://github.com/wizardsWeb/MORPH/releases/tag/v1.0.0) and unzip it. It runs on macOS with Apple silicon. The app is unsigned, so macOS blocks the first launch: choose **Open Anyway** in **System Settings → Privacy & Security**.
 2. **Add your OpenUI Gateway key** in **Settings → API connection**. The key is encrypted on your Mac and used only by MORPH's local service.
 3. **Open a public page**, for example `https://en.wikivoyage.org/wiki/Kyoto`.
 4. **Click Morph** and type your goal.
