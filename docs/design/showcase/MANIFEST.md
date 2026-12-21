@@ -47,4 +47,4 @@ Both remain documented below as genuine benchmark evidence.
 
 ¹ This run predates the AD-54 classification change. Preflight now classifies the page as a listing, with the objective "Browse Sofas & Couches: the notable items, their key details, and how they compare."
 
-There is no landing page and no video.
+The launch films and their footage provenance are recorded in [video/deliverables/MANIFEST.md](../../../video/deliverables/MANIFEST.md).

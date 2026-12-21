@@ -6,6 +6,14 @@ Remain on `phase-7-context`. No push, merge, amendment, dependency change or Pha
 
 [Phase 14H report](../engineering/P14H_REPORT.md) · [Registry](../tasks/REGISTRY.md) · [Decision AD-58](../decisions/LOCK.md) · [Phase 14G report](../engineering/P14G_REPORT.md)
 
+## Submission preparation (21 December 2026, owner-directed)
+
+- **Launch films.** The source is in `video/`. Renders are 60 s and 120 s, 1080p30, mastered to -14 LUFS. See the [film manifest](../../video/deliverables/MANIFEST.md).
+- **Submission docs.** The README is rewritten for the submission, and the reviewer guide is [docs/JUDGING.md](../JUDGING.md). Its images are in `docs/media/`, composed from genuine captures.
+- **Distribution.** The macOS package was rebuilt from the current tree, and 4 of 4 packaged tests pass. The Gateway key was searched for in the app bundle, every archive, Git history and tracked files, with 0 matches.
+- **Release staging.** Release assets are in the git-ignored `release-assets/` folder, with SHA-256 sums. Nothing is pushed or published.
+- **Gateway.** No requests were made. The ledger stays at 93 of 94.
+
 ## Done
 
 - **Baseline audit** in a clean profile, plus every recorded live result: **12/15**. There are 17 objections, and every one stays in the register (report section 2).
