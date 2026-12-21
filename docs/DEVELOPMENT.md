@@ -26,13 +26,15 @@ pnpm run package:dir
 open apps/desktop/release/mac-arm64/MORPH.app
 ```
 
-The package is unsigned and not notarized. To share it, compress the app bundle with `ditto`:
+To share the app, ad-hoc sign it, then compress it with `ditto`. Without the signature, macOS reports a downloaded copy as damaged.
 
 ```bash
+codesign --force --deep --sign - apps/desktop/release/mac-arm64/MORPH.app
+codesign --verify --deep --strict apps/desktop/release/mac-arm64/MORPH.app
 ditto -c -k --sequesterRsrc --keepParent apps/desktop/release/mac-arm64/MORPH.app MORPH-macOS-arm64.zip
 ```
 
-When a downloaded copy is blocked on first launch, choose **Open Anyway** in System Settings → Privacy & Security, or clear the quarantine flag:
+The app is not notarized by Apple, so a downloaded copy is blocked on first launch. Choose **Open Anyway** in System Settings → Privacy & Security, or clear the quarantine flag:
 
 ```bash
 xattr -dr com.apple.quarantine MORPH.app
@@ -44,7 +46,7 @@ xattr -dr com.apple.quarantine MORPH.app
 pnpm test                 # unit tests (Vitest)
 pnpm run typecheck
 pnpm run lint             # Biome
-pnpm run test:e2e         # Electron end-to-end on local fixtures (Playwright)
+pnpm run test:e2e         # Electron end-to-end on local fixtures (Playwright); opt-in suites are reported as skipped
 pnpm exec playwright test tests/e2e/packaged.spec.ts   # after package:dir
 ```
 
@@ -54,7 +56,7 @@ pnpm exec playwright test tests/e2e/packaged.spec.ts   # after package:dir
 MORPH_PUBLIC_COMPAT=1 pnpm exec playwright test tests/e2e/p14g-objectives.spec.ts tests/e2e/p14g-state.spec.ts tests/e2e/p14h-state.spec.ts
 ```
 
-**Live suites.** The `*-live.spec.ts` suites spend Gateway requests. Run them only with authorization. Their recorded results are in the [showcase manifest](design/showcase/MANIFEST.md).
+**Live suites.** The `*-live.spec.ts` suites send real requests through the OpenUI Gateway and spend your key's requests. Each is skipped unless its own `MORPH_P*` environment variable enables it. Their recorded results are in the [showcase manifest](design/showcase/MANIFEST.md).
 
 ## Where to look
 
