@@ -70,7 +70,7 @@ pnpm run build
 pnpm test                 # 602 unit tests (21 Dec 2026)
 pnpm run typecheck
 pnpm run lint             # 0 errors
-pnpm run test:e2e         # Electron E2E: 83 passed in Phase 14H
+pnpm run test:e2e         # Electron E2E: 83 passed, 0 failed (21 Dec 2026)
 pnpm run package:dir && pnpm exec playwright test tests/e2e/packaged.spec.ts
 ```
 
