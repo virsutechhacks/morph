@@ -64,17 +64,17 @@ Each row shows the same page in MORPH's browser, first as the website and then a
 
 <sub>Captured December 2026. The Wikipedia pair is from an earlier build (Phase 14D) with an older toolbar. Run records: <a href="docs/design/showcase/MANIFEST.md">showcase manifest</a>.</sub>
 
-## One webpage. Different intentions.
+## One page, different goals
 
 ![The same Kyoto page as Original, as an Explorer for "understand" and as a Planner for "plan two days"](docs/media/kyoto-intents.jpg)
 
-Ask to *understand* Kyoto, and the model chooses an **Explorer**. Ask to *organize a two-day visit* to the same page, and it chooses a **Planner**. MORPH does not apply a stored redesign to a website: it reads your objective, plans for it, and builds the interface that fits. Switching back to an objective you already used reuses that result, with no new request.
+The interface follows your goal, not the website. On the same Kyoto guide, *understand Kyoto's districts and sights* produced an **Explorer**, and *organize a two-day visit* produced a **Planner**. Both were chosen by the model in live runs. Returning to a goal you already used shows that result again without a new request.
 
-## Interfaces that work
+## Interfaces you can use
 
 ![The Planner before and after arranging two days](docs/media/planner.jpg)
 
-The Kyoto Planner in the table above is a live generation: the model chose a Planner for the goal and built it from the guide's own sights. Every generated interface is usable as soon as it appears:
+The Kyoto Planner in the table above is a live generation, built from the guide's own sights. Generated interfaces respond to you directly:
 
 - **Planner.** Place items on a day, reorder them, then clear the board or undo the clear.
 - **Shopping view.** Search, filter and sort the products.
@@ -92,11 +92,11 @@ Choose the tabs to combine and say what you want to compare. MORPH reads only th
 
 ![Spaces and pinned tabs, a gradient theme, dark mode, source inspection, loading states and the command palette](docs/media/browser.jpg)
 
-Spaces, pinned tabs, light and dark themes with gradients, a command palette, and an **Original / Morph** switch on every tab. You browse normally and use Morph only when it helps.
+Spaces, pinned tabs, light and dark themes with gradients, a command palette, and an **Original / Morph** switch on every tab. You browse normally and use Morph when it helps.
 
-## Powered by OpenUI
+## Built on OpenUI
 
-A Morph result *is* an OpenUI program. MORPH does not generate HTML or describe the page in a chat reply. The model writes OpenUI Lang, and OpenUI's renderer turns it into the interface.
+Every Morph result is an OpenUI program. The model writes **OpenUI Lang**, MORPH validates it, and OpenUI's renderer turns it into the interface you use. No HTML is generated, and there is no chat transcript.
 
 ```mermaid
 flowchart TB
@@ -112,14 +112,16 @@ flowchart TB
 ```
 
 1. **Understand.** MORPH captures the page and sends a compact context pack, with every passage labelled by source, through the **OpenUI Gateway**. An analysis model returns a **Semantic Intent Plan**: what the page is, what you want, and which evidence matters.
-2. **Compose.** A generation model writes **OpenUI Lang** against MORPH's library of [27 OpenUI components](packages/openui-library/src/library.tsx), including Explorer, Planner, Process, Gallery, Ranking and Tabs.
+2. **Compose.** A generation model writes **OpenUI Lang** against MORPH's library of [44 registered OpenUI components](packages/openui-library/src/library.tsx), including Explorer, Planner, Process, Gallery, Ranking and Tabs.
 3. **Validate.** The program is parsed with the official OpenUI parser and checked against the component schemas. Every claim must cite captured evidence, and only allowlisted actions are permitted ([validation](packages/openui-runtime/src/validate.ts)).
 4. **Render.** `@openuidev/react-lang` renders the program progressively as it streams in ([renderer](packages/openui-runtime/src/renderer.tsx)).
 
 ## Try MORPH
 
-1. **Download** `MORPH-macOS-arm64.zip` from the [v1.0.0 release](../../releases/tag/v1.0.0) and unzip it. It runs on macOS with Apple silicon. The app is ad-hoc signed but not notarized by Apple, so macOS blocks the first launch: choose **Open Anyway** in **System Settings → Privacy & Security**.
-2. **Add your OpenUI Gateway key** in **Settings → API connection**. The key is encrypted on your Mac and used only by MORPH's local service.
+You need a Mac with Apple silicon running macOS 13 or later, and an OpenUI Gateway key from [console.thesys.dev](https://console.thesys.dev/keys).
+
+1. **Download** `MORPH-macOS-arm64.zip` from the [v1.0.0 release](../../releases/tag/v1.0.0) and unzip it. The app is ad-hoc signed but not notarized by Apple, so macOS blocks the first launch: choose **Open Anyway** in **System Settings → Privacy & Security**.
+2. **Add your key** in **Settings → API connection**. It is encrypted on your Mac and used only by MORPH's local service.
 3. **Open a public page**, for example `https://en.wikivoyage.org/wiki/Kyoto`.
 4. **Click Morph.** The first time, MORPH explains what it sends to the OpenUI Gateway; choose **Continue**. From then on, one click builds an interface for what the page is about.
 5. **Refine** to change the goal. Open the **Refine** bar at the bottom of the result and type what you want, for example *Help me organize a two-day visit*. Your current result stays on screen until the refined one is complete and validated.
@@ -134,7 +136,7 @@ To build from source and run the tests, see [DEVELOPMENT.md](docs/DEVELOPMENT.md
 | --- | --- |
 | Unit tests | 602 passed (21 Dec 2026) |
 | Electron end-to-end | 83 passed, 0 failed on local fixtures (21 Dec 2026). The 81 opt-in public-page and live tests are skipped in a default run and not counted. |
-| Real-page replays | 17 passed on live Wikipedia and Wikivoyage pages (Phase 14H, opt-in): real capture, validation and rendering, with a recorded plan |
+| Real-page replays | 17 passed on live Wikipedia and Wikivoyage pages (21 Dec 2026, opt-in): real capture, validation and rendering, with a recorded plan and no model requests |
 | Live model runs | Every MORPH result in the comparison table, recorded with model, timing and outcome in the [showcase manifest](docs/design/showcase/MANIFEST.md) |
 | Packaged app | 4 of 4 tests pass on a fresh build (21 Dec 2026), including a check that no credentials are bundled |
 
@@ -147,6 +149,6 @@ To build from source and run the tests, see [DEVELOPMENT.md](docs/DEVELOPMENT.md
 **Limitations.**
 - **Validated fallback.** Every program is checked against the component schemas and citation rules before MORPH keeps it as a result. Generation is less reliable on unfamiliar page types; when a program fails validation, MORPH discards it, says why and offers **Try again** or **Back to original**, which returns the tab to the Original view. Per-run live results are in the [Phase 14H report](docs/engineering/P14H_REPORT.md).
 - **Session results.** Results are kept for the current session, so switching tabs or returning to an earlier goal reuses them without a new request. They are not saved across restarts.
-- **Platform.** macOS on Apple silicon only. The app is ad-hoc signed, not notarized.
+- **Platform.** macOS 13 or later on Apple silicon. The app is ad-hoc signed, not notarized.
 
 Evidence for each judging criterion: [docs/JUDGING.md](docs/JUDGING.md).
