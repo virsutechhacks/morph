@@ -1,0 +1,10 @@
+node_modules/
+.cache/
+out/
+# Licensed recordings are re-fetched by scripts/fetch-audio.sh, never redistributed.
+public/audio/music/
+public/audio/sfx/mixkit-*
+public/audio/sfx/remotion-*
+public/audio/mix/
+deliverables/*.mp4
+test-results/

@@ -12,6 +12,7 @@
       "!.agents",
       "!.claude",
       "!skills-lock.json",
+      "!video",
       "!**/*.spec.json"
     ]
   },
