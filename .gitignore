@@ -104,3 +104,6 @@ Thumbs.db
 /apps/api/.p14g-budget/
 /apps/api/.p14h-budget/
 /apps/api/.planning-diagnostics/
+
+# Submission release staging (videos, app archive): published via GitHub Releases, never committed.
+release-assets/
