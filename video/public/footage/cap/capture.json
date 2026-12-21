@@ -1,0 +1,56 @@
+{
+  "rects": {
+    "p1-kiyomizu-day1": {
+      "x": 419.2265625,
+      "y": 520.78125,
+      "width": 52.5625,
+      "height": 32
+    },
+    "p2-teramachi-day2": {
+      "x": 1146.453125,
+      "y": 616.1953125,
+      "width": 54.2421875,
+      "height": 32
+    },
+    "p3-kinkaku-day1": {
+      "x": 419.2265625,
+      "y": 618.1015625,
+      "width": 52.5625,
+      "height": 32
+    },
+    "p4-kinkaku-up": {
+      "x": 747,
+      "y": 534.5078125,
+      "width": 28,
+      "height": 25.796875
+    },
+    "ws-select-1": {
+      "x": 539,
+      "y": 221,
+      "width": 13,
+      "height": 13
+    },
+    "ws-select-2": {
+      "x": 539,
+      "y": 314,
+      "width": 13,
+      "height": 13
+    },
+    "ws-objective": {
+      "x": 588.9375,
+      "y": 367.5,
+      "width": 195,
+      "height": 58
+    },
+    "ws-create": {
+      "x": 526,
+      "y": 535.5,
+      "width": 139.453125,
+      "height": 32
+    }
+  },
+  "notes": {
+    "kyoto": "Planner interaction rendered by the real app from the P14G replay script kyoto-plan.json (a hand-written composition over the live page's passages). Not a model result.",
+    "composer": "[\"Kyoto – Travel guide at Wikivoyageen.wikivoyage.org\",\"Process Model | Electronwww.electronjs.org\",\"Process Model | Tauriv2.tauri.app\"]"
+  }
+}
