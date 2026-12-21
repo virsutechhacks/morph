@@ -74,13 +74,13 @@ Ask to *understand* Kyoto, and the model chooses an **Explorer**. Ask to *organi
 
 ![The Planner before and after arranging two days](docs/media/planner.jpg)
 
-Generated interfaces are fully usable:
+The Kyoto Planner in the table above is a live generation: the model chose a Planner for the goal and built it from the guide's own sights. Every generated interface is usable as soon as it appears:
 
 - **Planner.** Place items on a day, reorder them, then clear the board or undo the clear.
 - **Shopping view.** Search, filter and sort the products.
 - **Citations.** Any citation opens the exact passage it came from.
 
-These actions run locally, with no further model requests. <sub>The Planner captures above use the real app with a plan replayed from the test harness. The live Planner is in the table.</sub>
+These actions run locally, with no further model requests. <sub>The image above is a recorded interaction demonstration: the real app on the live Kyoto page, with the Planner rendered from a replayed plan in the test harness rather than a model run.</sub>
 
 ## Many tabs, one workspace
 
@@ -118,12 +118,13 @@ flowchart TB
 
 ## Try MORPH
 
-1. **Download** `MORPH-macOS-arm64.zip` from the [v1.0.0 release](../../releases/tag/v1.0.0) and unzip it. It runs on macOS with Apple silicon. The app is unsigned, so macOS blocks the first launch: choose **Open Anyway** in **System Settings → Privacy & Security**.
+1. **Download** `MORPH-macOS-arm64.zip` from the [v1.0.0 release](../../releases/tag/v1.0.0) and unzip it. It runs on macOS with Apple silicon. The app is ad-hoc signed but not notarized by Apple, so macOS blocks the first launch: choose **Open Anyway** in **System Settings → Privacy & Security**.
 2. **Add your OpenUI Gateway key** in **Settings → API connection**. The key is encrypted on your Mac and used only by MORPH's local service.
 3. **Open a public page**, for example `https://en.wikivoyage.org/wiki/Kyoto`.
-4. **Click Morph** and type your goal.
+4. **Click Morph.** The first time, MORPH explains what it sends to the OpenUI Gateway; choose **Continue**. From then on, one click builds an interface for what the page is about.
+5. **Refine** to change the goal. Open the **Refine** bar at the bottom of the result and type what you want, for example *Help me organize a two-day visit*. Your current result stays on screen until the refined one is complete and validated.
 
-To try the **Planner**, use the goal *Help me organize a two-day visit*, then place sights on Day 1 and Day 2. For a **Workspace**, open two related pages, click **New workspace from tabs**, select both tabs, and describe the comparison you want.
+To try the **Planner**, refine the Kyoto page with the goal above, then place sights on Day 1 and Day 2. For a **Workspace**, open two related pages, click **New workspace from tabs**, select both tabs, and describe the comparison you want.
 
 To build from source and run the tests, see [DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
@@ -132,20 +133,20 @@ To build from source and run the tests, see [DEVELOPMENT.md](docs/DEVELOPMENT.md
 | Verification | Latest result |
 | --- | --- |
 | Unit tests | 602 passed (21 Dec 2026) |
-| Electron end-to-end | 83 passed, 0 failed on local fixtures (21 Dec 2026); public-page and live suites are opt-in |
-| Real-page replays | 17 tests on live Wikipedia and Wikivoyage pages (Phase 14H): real capture and rendering, with a recorded plan |
+| Electron end-to-end | 83 passed, 0 failed on local fixtures (21 Dec 2026). The 81 opt-in public-page and live tests are skipped in a default run and not counted. |
+| Real-page replays | 17 passed on live Wikipedia and Wikivoyage pages (Phase 14H, opt-in): real capture, validation and rendering, with a recorded plan |
 | Live model runs | Every MORPH result in the comparison table, recorded with model, timing and outcome in the [showcase manifest](docs/design/showcase/MANIFEST.md) |
 | Packaged app | 4 of 4 tests pass on a fresh build (21 Dec 2026), including a check that no credentials are bundled |
 
 **Security.**
 - Electron runs sandboxed, with context isolation.
 - The local service accepts loopback connections only and requires a token for each session.
-- The Gateway key never reaches the browser UI.
-- Signed-in, private and password pages are never sent.
+- The Gateway key is held by the local service and is not passed to the browser UI.
+- Only public HTTPS pages are captured. Pages with password, one-time-code or payment fields, signs of a signed-in session, authenticated requests or private-network addresses are excluded, and a page whose eligibility is uncertain is treated as ineligible ([policy](packages/capture-engine/src/eligibility.ts)).
 
 **Limitations.**
-- On unfamiliar page types, generation can fail validation (1 of 3 new workflows completed in the final live check). MORPH then offers the original page.
-- Results last for the session only.
-- MORPH runs on macOS with Apple silicon only, unsigned.
+- **Validated fallback.** Every program is checked against the component schemas and citation rules before MORPH keeps it as a result. Generation is less reliable on unfamiliar page types; when a program fails validation, MORPH discards it, says why and offers **Try again** or **Back to original**, which returns the tab to the Original view. Per-run live results are in the [Phase 14H report](docs/engineering/P14H_REPORT.md).
+- **Session results.** Results are kept for the current session, so switching tabs or returning to an earlier goal reuses them without a new request. They are not saved across restarts.
+- **Platform.** macOS on Apple silicon only. The app is ad-hoc signed, not notarized.
 
-Evidence for each judging criterion: [docs/JUDGING.md](docs/JUDGING.md). Engineering report: [Phase 14H](docs/engineering/P14H_REPORT.md).
+Evidence for each judging criterion: [docs/JUDGING.md](docs/JUDGING.md).
